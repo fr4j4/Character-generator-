@@ -46,6 +46,23 @@ class Recipes(unittest.TestCase):
         self.assertEqual(level(params(detail='high'),30000),'high')
         self.assertEqual(level(params(detail='low'),180000),'low')
 
+    def test_watch_wrap(self):
+        import numpy as np
+        import geometry
+        from atlas import watch_patch
+        for sex in ['male','female']:
+            for hand_size,medium in [(.92,False),(1.08,True)]:
+                cfg=params(sex=sex,hand_size=hand_size,watch=True)
+                parts=[(k,v,[p for f in faces for p in f])
+                       for section,k,v,faces in geometry.surfaces(cfg,15000)
+                       if section.startswith('ACC/watch/')]
+                image,verts,faces,uv=watch_patch(parts,geometry.mats,cfg,medium,512)
+                n=len(faces)
+                self.assertLessEqual(2*n,80)
+                np.testing.assert_allclose(np.array(verts)[[0,n+1]],np.array(verts)[[n,-1]])
+                np.testing.assert_allclose(uv[[0,n]],[[0,0],[1,0]])
+                self.assertEqual(np.asarray(image)[256,:,3].min(),255)
+
     def test_sample_glbs(self):
         folder = ROOT/'examples/Accesorios'
         cfg = params(base=folder/'Ana-receta.json')

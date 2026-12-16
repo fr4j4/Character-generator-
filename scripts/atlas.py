@@ -34,7 +34,6 @@ def sheet(area,lo,hi,cloud,back,medium,recipe):
     nx,ny=1,1
     if area=='crown':nx,ny=(5,4) if medium else (5,3)
     if area in ('sling','return','chain') or area.startswith(('strap','yoke')):ny=7 if medium else 4
-    if area=='dial':nx=4 if medium else 2
     # Warp low-detail supports by the same displacement as the corresponding
     # high-detail accessory at that height. The projection already handles X/Z.
     from anatomy import spine_offset
@@ -58,7 +57,6 @@ def sheet(area,lo,hi,cloud,back,medium,recipe):
             elif area=='pack':depth=-20.6+spine_offset(125,recipe)-7*(recipe['adiposity']-1)
             elif area=='case':depth=13.45
             elif area=='mobile':depth=cloud[:,1].mean()+.4
-            elif area=='dial':depth=y_max-.07-2.7*(abs(u-.24)**2)
             elif area.startswith('ear'):
                 anchor=ear_offset(int(area[3:]),recipe)
                 depth=1.5+size*(2.63+anchor[1])
@@ -83,6 +81,49 @@ def sheet(area,lo,hi,cloud,back,medium,recipe):
                 faces.append(f[::-1] if back>0 else f)
     return vertices,faces,np.array(uv)
 
+def watch_patch(parts, mats, recipe, medium, resolution):
+    """Unroll the strap and bake the real dial into the same texture tile."""
+    from anatomy import WRIST, ELBOW, fit_arm
+    axis = WRIST-ELBOW
+    axis /= np.linalg.norm(axis)
+    y = np.cross(axis,[.44,.89,.04])
+    y /= np.linalg.norm(y)
+    x = np.cross(y,axis)
+    basis = np.stack([x,y,axis])
+    centre = WRIST-4.33*axis
+    # Express the metal case in the wrist frame, facing the viewer.
+    fitted = fit_arm(centre,recipe)
+    transform = fit_arm(centre+basis,recipe)-fitted
+    inverse = np.linalg.inv(transform)
+    face = [(k,((np.asarray(v)-fitted)@inverse)*[1,-1,1],f)
+            for k,v,f in parts if k not in ('Cuero','Pespunte')]
+    dial,lo,hi,_ = project(face,mats,1,resolution)
+    image = Image.new('RGBA',(resolution,resolution))
+    draw = ImageDraw.Draw(image)
+    colour = lambda key: tuple(bytes.fromhex(mats[key][0]))
+    draw.rectangle((0,resolution//4,resolution-1,3*resolution//4),fill=colour('Cuero'))
+    for row in (.29,.71):
+        draw.line((0,row*resolution,resolution,row*resolution),
+                  fill=colour('Pespunte'),width=max(1,resolution//55))
+    # A full turn represents approximately 23 cm along the leather.
+    w,h = np.rint((hi-lo)*resolution/[23,5.5]).astype(int)
+    left,top = np.rint((.5+np.array([lo[0]/23,-hi[1]/5.5]))*resolution).astype(int)
+    image.alpha_composite(dial.resize((w,h),Image.Resampling.LANCZOS),(int(left),int(top)))
+    n = 24 if medium else 16
+    u = np.linspace(0.,1.,n+1)
+    t = 2*np.pi*(u-.5)
+    # Slightly taper the band toward the hand. Use the same fit as the skin.
+    verts,uv,faces = [],[],[]
+    for v in (0.,1.):
+        ring = np.stack([(4.19-.48*v)*np.sin(t),-(3.64-.57*v)*np.cos(t),
+                         np.full_like(t,5.5*(v-.5))],axis=-1)
+        verts.extend(fit_arm(centre+ring@basis,recipe).tolist())
+        uv.extend((a,v) for a in u)
+    for i in range(n):
+        faces.append([i,i+1,i+n+2,i+n+1])
+    return image,verts,faces,np.asarray(uv)
+
+
 def make_atlas(data,mats,mode,destination,recipe):
     groups=defaultdict(list)
     result=[];mapping={}
@@ -101,7 +142,11 @@ def make_atlas(data,mats,mode,destination,recipe):
             slot=len(mapping)
             if slot>=columns**2:raise ValueError('Atlas lleno')
             x0=slot%columns*tile+5;y0=slot//columns*tile+5
-            image,lo,hi,cloud=project(parts,mats,back,2*tile)
+            if area=='dial':
+                image,verts,faces,uv=watch_patch(parts,mats,recipe,medium,2*tile)
+            else:
+                image,lo,hi,cloud=project(parts,mats,back,2*tile)
+                verts,faces,uv=sheet(area,lo,hi,cloud,back,medium,recipe)
             if area=='crown':
                 # Wrap the opaque crown over a curved UV strip. Transparent space
                 # outside the projected outline must not open a seam at the temples.
@@ -114,7 +159,6 @@ def make_atlas(data,mats,mode,destination,recipe):
                 image=Image.fromarray(pixels)
             dim=tile-10
             atlas.paste(image.resize((dim,dim),Image.Resampling.LANCZOS),(x0,y0))
-            verts,faces,uv=sheet(area,lo,hi,cloud,back,medium,recipe)
             key=section+('_back' if back<0 else '_front')
             coords=(uv*(dim-1)+[x0+.5,atlas.height-y0-dim+.5])/atlas.width
             mapping[key]=coords.tolist()
