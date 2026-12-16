@@ -123,7 +123,7 @@ def main():
  except ValueError as e:ap.error(str(e))
  blender=shutil.which('blender')
  if not blender:raise SystemExit('Requiere Blender 4.3 en PATH')
- import geometry
+ import geometry,joints
  from verify import verify
  out=args.out.resolve();out.mkdir(exist_ok=True,parents=True)
  name=c['name']
@@ -141,7 +141,10 @@ def main():
    with logfile.open('w') as log:
     result=subprocess.run(cmd,cwd=tmp,stdout=log,stderr=subprocess.STDOUT)
    if result.returncode:raise SystemExit(logfile.read_text(errors='replace')[-3500:]+'\nFalló Blender')
+   skeleton=json.loads((tmp/'skeleton.json').read_text())
+   limits=joints.embed(skeleton,tmp/(stem+'.glb'),c['joint_laxity'])
    report=verify(tmp/(stem+'.glb'),cap,args.demo,selected(c),level(c,cap),clips=list(clips))
+   report['joint_limits']=limits
    report['hands']=json.loads((tmp/'hands.json').read_text())
    report['hands']['warnings']=[w for clip in clips.values() for k in clip['keys'] for w in k.get('warnings',[])]
    report['clothes']={k:c[k] for k in GARMENTS}
@@ -151,6 +154,7 @@ def main():
    if results and results[0]['hierarchy']!=report['hierarchy']:raise ValueError('Jerarquía inconsistente entre LOD')
    if results and results[0]['anatomy_cm']!=report['anatomy_cm']:raise ValueError('Cambió el reposo entre LOD')
    if results and results[0]['hands']['axes']!=report['hands']['axes']:raise ValueError('Cambiaron los ejes de la mano entre LOD')
+   if results and results[0]['joint_limits']!=report['joint_limits']:raise ValueError('Cambiaron los límites articulares entre LOD')
    results.append(report)
    print(stem,report['triangles'],'triángulos',len(report['hierarchy']),'huesos',flush=True)
   (tmp/(name+'-control.json')).write_text(json.dumps(results,indent=2,ensure_ascii=False))
