@@ -41,7 +41,7 @@ def recipe(args):
  c={**DEFAULT,**PRESETS[args.preset]}
  if args.base:
   new=json.loads(Path(args.base).read_text())
-  if not isinstance(new,dict) or set(new)-set(DEFAULT):raise ValueError('Usar una receta .json creada por este generador')
+  if not isinstance(new,dict) or set(new)-set(DEFAULT)-{'assets'}:raise ValueError('Usar una receta .json creada por este generador')
   c.update(new)
  if args.sex and args.sex!=c['sex']:
   if args.sex=='female':
@@ -63,6 +63,9 @@ def recipe(args):
   if not re.fullmatch('[a-f0-9]{6}',c[key]):raise ValueError(key+' requiere 6 dígitos hexadecimales')
  for key,choices in GARMENTS.items():
   if c[key] not in choices:raise ValueError(key+' debe ser uno de '+', '.join(choices))
+ if getattr(args,'assets',None) or 'assets' in c:
+  from assets import configure
+  configure(c,getattr(args,'assets',None),args.base)
  validate(c)
  if type(c['seed'])!=int or not 0<=c['seed']<=2**32-1:raise ValueError('Semilla fuera de rango')
  if c['face_shape'] not in PROFILES:raise ValueError('Usar una forma de rostro válida: '+', '.join(PROFILES))
@@ -76,6 +79,7 @@ def main():
  ap.add_argument('--list-controls',action='store_true',help='Mostrar los controles anatómicos y sus límites')
  ap.add_argument('--list-outfits',action='store_true',help='Mostrar conjuntos y cortes')
  ap.add_argument('--outfit',choices=OUTFITS,help='Aplicar el conjunto antes de las prendas y colores individuales')
+ ap.add_argument('--assets',type=Path,help='Lista JSON de prendas y accesorios externos')
  ap.add_argument('--out',type=Path)
  src=ap.add_mutually_exclusive_group()
  src.add_argument('--base');src.add_argument('--preset',choices=PRESETS,default='mateo')
@@ -103,7 +107,7 @@ def main():
   return
  if args.out is None:ap.error('Falta --out')
  try:c=recipe(args)
- except ValueError as e:ap.error(str(e))
+ except (OSError,ValueError) as e:ap.error(str(e))
  blender=shutil.which('blender')
  if not blender:raise SystemExit('Requiere Blender 4.3 en PATH')
  import geometry
@@ -113,17 +117,25 @@ def main():
  if any(out.glob(name+'-*')):raise SystemExit('Usar otro directorio o nombre para conservar la versión anterior.')
  with tempfile.TemporaryDirectory(dir=out) as tmp:
   tmp=Path(tmp)
-  (tmp/(name+'-receta.json')).write_text(json.dumps(c,indent=2))
+  from assets import stage,portable
+  try:stage(c.get('assets',[]),tmp)
+  except (OSError,ValueError) as exc:ap.error(str(exc))
+  (tmp/(name+'-receta.json')).write_text(json.dumps(portable(c,out),indent=2))
   results=[]
   for cap in c['triangles']:
    stem=name+'-'+str(cap)
    geometry.build(c,cap,tmp/'data.gz')
-   cmd=[blender,'-b','--factory-startup','-t','6','--python-exit-code','1','-P',str(ROOT/'export.py'),'--',stem,str(cap),str(int(args.demo)),str(max(2,args.samples)),str(int(args.portrait))]
+   cmd=[blender,'-b','--factory-startup','--disable-autoexec','-t','6','--python-exit-code','1','-P',str(ROOT/'export.py'),'--',stem,str(cap),str(int(args.demo)),str(max(2,args.samples)),str(int(args.portrait))]
    logfile=tmp/'build.log'
    with logfile.open('w') as log:
     result=subprocess.run(cmd,cwd=tmp,stdout=log,stderr=subprocess.STDOUT)
    if result.returncode:raise SystemExit(logfile.read_text(errors='replace')[-3500:]+'\nFalló Blender')
    report=verify(tmp/(stem+'.glb'),cap,args.demo,selected(c),level(c,cap))
+   if c.get('assets'):
+    fit=json.loads((tmp/'fit.json').read_text())
+    if set(fit)!=set(report['external']):raise ValueError('Faltan recursos externos en GLB')
+    for slot,value in fit.items():
+     report['external'][slot].update(value)
    report['clothes']={k:c[k] for k in GARMENTS}
    report['sex']=c['sex']
    report['face_shape']=c['face_shape']
