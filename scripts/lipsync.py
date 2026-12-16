@@ -1,10 +1,12 @@
 """Pista facial por cuadro a partir de palabras con tiempos (sincronía de labios en español).
 
 python3 scripts/lipsync.py palabras.json pista.json [--fps 24] [--base sad] [--strength .9]
+        [--duration s] [--acting actuacion.json] [--gestures 1] [--seed 7]
 
 palabras.json: lista [{"text": "Nadie", "start": 0.30, "end": 0.56}, ...] en segundos, el formato que
-devuelven los servicios de voz con marcas por palabra (ElevenLabs, Whisper). Las palabras entre
-corchetes ([pausa], [susurra]) son indicaciones de actuación y se ignoran.
+devuelven los servicios de voz con marcas por palabra (por ejemplo ElevenLabs o Whisper). Las
+indicaciones entre corchetes ([pausa], [en voz baja]) no se pronuncian y se ignoran, aunque vengan
+partidas en varias entradas.
 
 Cada letra se convierte en un visema de presets/face_expressions.json (viseme_a ... viseme_ch) y se
 reparte dentro de la duración de su palabra (las vocales duran más). Los visemas vecinos se mezclan
@@ -64,10 +66,8 @@ def phonemes(word):
 def keys(words):
     """Lista (tiempo central, semiduración, visema) para todas las palabras habladas."""
     out = []
-    for item in words:
+    for item in spoken(words):
         text = str(item['text'])
-        if text.startswith('[') or text.endswith(']'):
-            continue
         ph = phonemes(text)
         if not ph:
             continue
@@ -105,7 +105,19 @@ def _ease(u):
 
 
 def spoken(words):
-    return [w for w in words if not (str(w['text']).startswith('[') or str(w['text']).endswith(']'))]
+    """Palabras que se pronuncian. Una indicación entre corchetes se omite entera, también cuando el
+    servicio de voz la parte en varias entradas ("[en", "voz", "baja]")."""
+    texts = [str(w['text']).strip() for w in words]
+    out, i = [], 0
+    while i < len(words):
+        if texts[i].startswith('[') and not texts[i].endswith(']'):
+            close = next((j for j in range(i+1, len(words)) if texts[j].endswith(']')), i)
+            i = close+1
+            continue
+        if not (texts[i].startswith('[') or texts[i].endswith(']')):
+            out.append(words[i])
+        i += 1
+    return out
 
 
 def acting_keys(acting, words, presets):

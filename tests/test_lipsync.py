@@ -23,6 +23,16 @@ class Lipsync(unittest.TestCase):
         self.assertGreater(max(press[6:12]), .3)  # la «m» cierra los labios
         self.assertEqual(frames, lipsync.track(words, fps=24, duration=1.5))
 
+    def test_bracket_tags_split_in_several_words(self):
+        # Los servicios de voz parten "[en voz baja]" en varias entradas: ninguna se pronuncia.
+        words = [{'text': '[en', 'start': 0, 'end': .05}, {'text': 'voz', 'start': .06, 'end': .1},
+                 {'text': 'baja]', 'start': .11, 'end': .2}, {'text': 'mapa', 'start': .5, 'end': 1.},
+                 {'text': '[sin', 'start': 1.1, 'end': 1.2}, {'text': 'cierre', 'start': 1.3, 'end': 1.6}]
+        self.assertEqual([w['text'] for w in lipsync.spoken(words)], ['mapa', 'cierre'])
+        frames = lipsync.track(words, fps=24, duration=2., amount=0.)
+        self.assertLess(max(f['jaw_open'] for f in frames[:7]), .05)
+        self.assertEqual(lipsync.acting_keys([{'word': 0, 'pose': 'sad'}], words, lipsync.fc.load_presets())[0][0], .5)
+
 
 if __name__ == '__main__':
     unittest.main()

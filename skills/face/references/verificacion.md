@@ -1,6 +1,20 @@
 # Verificación en primeros planos
 
-Revisar cada expresión entregada con `tools/face_render.py closeup` de ojos y de boca, de frente (0°) y a 35°, con al menos 32 muestras y 512 px. Comparar siempre con `neutral` con la misma luz y ángulo.
+Los números dicen si una expresión es válida. Si se ve humana solo se sabe mirando: abrir cada imagen renderizada antes de entregar.
+
+## Qué renderizar
+
+```bash
+# Ojos y boca de las expresiones entregadas, de frente y a 35°, siempre con neutral al lado.
+blender -b X.blend -t 0 -P "$ROOT/tools/face_render.py" -- "$PWD/revision" closeup 32 512 eyes neutral,blink,smile 0,35
+blender -b X.blend -t 0 -P "$ROOT/tools/face_render.py" -- "$PWD/revision" closeup 32 512 mouth neutral,smile,viseme_a,viseme_mbp 0,35
+```
+
+- Regiones: `eyes` (los dos ojos y las cejas), `eye` (el ojo izquierdo del personaje, muy de cerca) y `mouth`.
+- Deja `<región>_<expresión>_<ángulo>.png` en la carpeta. Cada imagen tarda uno o dos segundos en CPU.
+- `closeup` y `sheet` solo aceptan nombres de presets incluidos. Una expresión propia se revisa a cara completa con el modo `video` y un solo paso (`"blend": 1, "hold": 0`), con 720 px o más, o comparando el preset del que parte.
+- Usar un personaje de 150.000 triángulos: con menos, los labios se ven facetados y el defecto no es de la expresión.
+- Comparar siempre con `neutral` con la misma luz y el mismo ángulo.
 
 ## Ojos
 
@@ -22,8 +36,18 @@ Revisar cada expresión entregada con `tools/face_render.py closeup` de ojos y d
 
 ## Expresión completa
 
-- Se entiende la emoción sin el nombre: probarlo con la lámina de `face_sheet.py`.
-- Los dos lados son simétricos salvo en las expresiones de un lado (`wink_*`, `smirk_*`, `contempt_*`, `doubt`).
+- Se entiende la emoción sin el nombre: probarlo con la lámina de `face_sheet.py`, tapando los títulos.
+- La emoción está en toda la cara: cejas, párpados y boca dicen lo mismo. Una boca que sonríe con ojos neutros se lee como falsa.
+- Los dos lados son simétricos salvo en las expresiones asimétricas a propósito (`wink_*`, `smirk_*`, `contempt_right`, `doubt`, `confused`, `flirty`, `thinking`).
 - La barba y el bigote siguen a la boca sin dejar mechones flotando sobre la abertura.
 
-`tests/test_face.py` comprueba lo medible: pesos de comisura iguales arriba y abajo, campos que no tocan otras regiones, párpados que cubren el globo al parpadear y el interior visible con la boca abierta. `tests/check_face.py` lanza rayos desde nueve direcciones contra cada expresión con `eyeBlink` ≥ 0,9 y falla si alguno llega al globo.
+## Videos
+
+- Mirar cuadros sueltos de la carpeta de cuadros, no solo el primero y el último. Una hoja de contacto muestra el arco: `ffmpeg -y -loglevel error -i video.mp4 -vf "fps=2,scale=240:-1,tile=8x3" -frames:v 1 hoja.jpg`.
+- Revisar los cuadros centrales de cada transición: ahí aparecen los cruces entre morfos (por ejemplo, sonrisa amplia con la boca muy abierta).
+- Comprobar que hay parpadeos y que ninguno queda a medio cerrar durante varios cuadros.
+- Para habla, seguir la lista de [habla.md](habla.md).
+
+## Pruebas automáticas
+
+`tests/test_face.py` comprueba lo medible: pesos de comisura iguales arriba y abajo, campos que no tocan otras regiones, párpados que cubren el globo al parpadear y el interior visible con la boca abierta. `tests/check_face.py` lanza rayos desde nueve direcciones contra cada expresión con `eyeBlink` ≥ 0,9 y falla si alguno llega al globo. `tests/test_lipsync.py` comprueba los visemas, las indicaciones entre corchetes, el guion de actuación y los gestos. Después de tocar `scripts/` o `presets/`, correr `python3 -m pytest -q tests/`.
