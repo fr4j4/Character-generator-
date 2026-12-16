@@ -11,6 +11,7 @@ from anatomy import arms, legs, fit_arm, SHOULDER, ELBOW, WRIST, PALM, finger_ra
 from create import DEFAULT, PRESETS
 from options import selected, level
 from shape import morph
+from grip import phone_pose
 from verify import verify
 
 
@@ -39,10 +40,30 @@ class Anatomy(unittest.TestCase):
                 np.testing.assert_allclose(arms(cfg),arms(reference))
                 np.testing.assert_allclose(fit_arm(points,cfg)-wrist,raw*factor*size)
                 self.assertAlmostEqual(finger_radius(1.,cfg)*hand_scale(cfg),.94*size)
-                for section,mirror in [('ACC/bag/RightHand/tote',[1,1,1]),
-                                       ('ACC/phone/LeftHand/mobile',[-1,1,1])]:
-                    shift = morph(section,points,cfg)-morph(section,points,reference)
-                    np.testing.assert_allclose(shift,np.tile(raw[0]*(factor*size-1)*mirror,(3,1)))
+                section='ACC/bag/RightHand/tote'
+                shift = morph(section,points,cfg)-morph(section,points,reference)
+                np.testing.assert_allclose(shift,np.tile(raw[0]*(factor*size-1),(3,1)))
+                centre,axes=phone_pose(cfg)
+                np.testing.assert_allclose(axes.T@axes,np.eye(3),atol=1e-8)
+                self.assertAlmostEqual(np.linalg.det(axes),1.)
+                self.assertLess(np.linalg.norm(centre-wrist*[-1,1,1]),12.)
+
+    def test_grip_and_free_hand(self):
+        import geometry
+        for preset in ('ana','mateo'):
+            cfg = {**DEFAULT,**PRESETS[preset]}
+            def sample(phone):
+                mesh = {s:v for s,k,v,_ in geometry.surfaces(dict(cfg,phone=phone),15000)
+                        if s.startswith('10') and k=='Piel'}
+                return mesh, np.array(geometry.digits)
+            free,neutral=sample(False)
+            held,grip=sample(True)
+            np.testing.assert_array_equal(free['10 Antebrazos R'],held['10 Antebrazos R'])
+            np.testing.assert_array_equal(grip[:5],neutral)
+            self.assertEqual(grip.shape,(10,4,3))
+            def lengths(points):
+                return np.linalg.norm(np.diff(fit_arm(points,cfg),axis=1),axis=2).sum(axis=1)
+            np.testing.assert_allclose(lengths(grip[5:]),lengths(neutral),rtol=.04)
 
     def test_build_preserves_head_reach_and_props(self):
         for preset in PRESETS.values():
@@ -52,7 +73,7 @@ class Anatomy(unittest.TestCase):
                 sh, el, wr = arms(cfg)
                 face = morph('01 Rostro', np.array([[4.,10.,164.]]), cfg)
                 bag = morph('ACC/bag/RightHand/tote', np.array([[-49.,6.4,84.4]]), cfg)
-                phone = morph('ACC/phone/LeftHand/mobile', np.array([[46.94,7.5,80.63]]), cfg)
+                phone,_ = phone_pose(cfg)
                 values.append(np.vstack((el-sh, wr-el, face, bag-wr, phone-wr*[-1,1,1])))
             np.testing.assert_allclose(*values)
 

@@ -1,7 +1,7 @@
 """Inspect exported GLB, including actual topology and bone influences."""
 import json,struct,numpy as np
 
-def measure_rest(joints, stature):
+def measure_rest(joints, stature, phone=False):
  """Read segment lengths from GLB bind joints (centimetres, Y up)."""
  def require(ok, message):
   if not ok:raise ValueError('Anatomía en reposo: '+message)
@@ -11,6 +11,12 @@ def measure_rest(joints, stature):
   require(abs(joints[name][0])<.01,'eje desplazado en '+name)
  for name in ('UpperArm','LowerArm','Hand','UpperLeg','LowerLeg','Foot','Toes','MiddleDistal'):
   left,right=joints['Left'+name],joints['Right'+name]
+  if phone and name=='MiddleDistal':
+   # The left fingers wrap around the phone. Check reach from both wrists.
+   for side in ('Left','Right'):
+    reach=np.linalg.norm(joints[side+name]-joints[side+'Hand'])/stature
+    require(.045<reach<.115,'alcance de la mano '+side)
+   continue
   require(left[0]>0 and np.allclose(left, right*[-1,1,1],atol=.01),'asimetría en '+name)
  upper=segment('UpperArm','LowerArm')
  lower=segment('LowerArm','Hand')
@@ -19,7 +25,7 @@ def measure_rest(joints, stature):
  require(1.16<upper/lower<1.29 and .305<(upper+lower)/stature<.34,'longitud de brazos')
  require(1.02<thigh/shin<1.13 and .45<(thigh+shin)/stature<.48,'longitud de piernas')
  require(.49<joints['Hips'][1]/stature<.54,'altura de pelvis')
- require(.38<joints['LeftMiddleDistal'][1]/stature<.45,'posición de los dedos')
+ require(.38<joints['RightMiddleDistal'][1]/stature<.45,'posición de los dedos')
  return {k:round(float(v),2) for k,v in dict(upper_arm=upper,forearm=lower,thigh=thigh,
          shin=shin,hip_height=joints['Hips'][1],wrist_height=joints['LeftHand'][1]).items()}
 
@@ -85,13 +91,15 @@ def verify(path,cap,demo,items=None,level=None):
  for sign in [-1,1]:
   foot=feet[sign*feet[:,0]>0]
   check(len(foot) and abs(foot[:,1].min())<.003,'pie fuera del suelo')
- anatomy=measure_rest(anchors,stature)
+ anatomy=measure_rest(anchors,stature,'phone' in accessories)
  moving=set()
  for animation in doc.get('animations',[]):
   for ch in animation['channels']:
    values=acc(animation['samplers'][ch['sampler']]['output'])
    if np.ptp(values,axis=0).max()>.01:moving.add(nodes[ch['target']['node']]['name'])
- if demo:check({'Head','LeftLowerArm','RightLowerLeg','LeftIndexProximal'}<=moving,'clip sin movimiento')
+ if demo:
+  indices={'LeftIndexProximal','RightIndexProximal'} if 'phone' in accessories else {'LeftIndexProximal'}
+  check({'Head','LeftLowerArm','RightLowerLeg'}<=moving and indices & moving,'clip sin movimiento')
  else:check(not doc.get('animations'),'animación inesperada')
  if items is not None:
   check(set(items)==set(accessories),'accesorios distintos de la receta')

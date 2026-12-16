@@ -122,9 +122,11 @@ Elegir una plantilla de la tabla para empezar. Cada fila ofrece una forma de car
 | Mochila con dos tirantes | `--backpack` | `--no-backpack` |
 | Cartera cruzada | `--purse` | `--no-purse` |
 | Bolsa en la derecha | `--bag` | `--no-bag` |
-| Teléfono en la izquierda | `--phone` | `--no-phone` |
+| Teléfono con agarre en la mano izquierda | `--phone` | `--no-phone` |
 | Reloj en la muñeca derecha | `--watch` | `--no-watch` |
 | Aros y collar | `--jewelry` | `--no-jewelry` |
+
+Con `--phone`, la mano izquierda tiene una pose de agarre específica. La prueba de movimiento mantiene ese agarre y mueve los dedos libres de la derecha. Al importar otro clip, revisar las rotaciones de las falanges. Para abrir la mano y quitar el teléfono usar `--no-phone`.
 
 Para tres niveles, usar `--triangles 120000 45000 15000 --detail auto`. Desde 100.000 corresponde alta, con objetos 3D. De 30.000 a 99.999 corresponde media, con texturas de 512 píxeles por recorte. En baja, de 10.000 a 29.999, usar 256 píxeles por recorte. Se comparte un atlas RGBA integrado en el GLB y el Blender. Las superficies de soporte se incluyen en el presupuesto. En vista de perfil los recortes pueden perder volumen. Inspeccionar la silueta a la distancia de uso, especialmente en gorra y correas. Comprobar que `accessories` en el informe tenga todas las piezas y muestre `mesh` en alta o `texture` en las demás. Conservar todas las banderas al generar los niveles del mismo personaje.
 
