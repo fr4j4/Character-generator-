@@ -25,6 +25,7 @@ Usar el generador incluido. Resolver pedidos sencillos sin escribir código 3D. 
 | Variante sin barba y pelo corto | `--preset leo --name Leo` |
 | Variante alta de camisa azul | `--preset tomas --outfit office --tee 5684ac` |
 | Un personaje con tres LOD | `--preset mateo --triangles 120000 45000 15000` |
+| Manos en puño, señalando o en pinza | `--preset ana --poses /ruta/poses.json` |
 
 3. Ejecutar una vez por identidad. Si no hay instrucciones adicionales, este comando produce un personaje animable con un máximo de 80.000 triángulos.
 
@@ -77,6 +78,10 @@ Usar el [catálogo de 100 controles](references/parametros.md) o ejecutar `pytho
 | Afinar punta nasal y labios | `--tip-width 0.96 --upper-lip 0.98 --lower-lip 0.97 --portrait` |
 
 En una variante nueva, mover pocos controles a la vez y conservar la semilla. Para cambios pequeños usar pasos de 0.02 a 0.04. Guardar la receta resuelta con todos sus valores. Para detalles de ojos, cejas, nariz, boca u orejas, revisar retratos de frente y tres cuartos, preferiblemente con 100.000 triángulos o más. En baja se pierden detalles pequeños. La edición define la geometría en reposo. El rig corporal anima el resultado.
+
+## Manos
+
+Para poses de mano, escribir un archivo de clips y pasarlo con `--poses`. Leer [references/manos.md](references/manos.md) antes de la primera pose. Partir de un preset (`python3 -B "$SKILL/scripts/create.py" --list-poses`) y cambiar solo lo pedido: un dedo con `curl`, la apertura con `spread`, un ángulo con `overrides`. Probar la pose sin Blender con `python3 -B "$SKILL/scripts/hand.py" '<pose>'`. Revisar `hands.warnings` y `hands.contacts` del informe: un recorte significa que se pidió algo imposible; un contacto sobre 3 mm entre dedos, 5 mm del pulgar o 4 mm contra la palma significa que la pose atraviesa la piel. Corregir la pose, no los límites. Para una persona más rígida o más laxa, usar `joint_laxity` en la receta.
 
 ## Rostros
 
@@ -133,4 +138,4 @@ Para tres niveles, usar `--triangles 120000 45000 15000 --detail auto`. Desde 10
 - Tomar como base la última receta aprobada en pedidos de continuidad. Si solo se pidió cambiar la camisa, mantener cara, cuerpo, pelo, semilla y accesorios. Si falta la receta, buscarla con los archivos del personaje. Para un modelo externo conservar la fuente y trabajar sobre una copia.
 - Distinguir personajes de variaciones de vestuario. Para una persona nueva de la misma serie variar dos o tres rasgos del rostro, un rasgo de la silueta y un color. Conservar estilo semirrealista, escala, acabado, proporciones anatómicas, jerarquía y luces salvo pedido explícito.
 - Mantener la identidad al cambiar de LOD. Cambiar solo el límite. Compartir jerarquía y reposo, evitando prometer índices de vértices idénticos.
-- Las plantillas representan hombres y mujeres adultos con prendas combinables y zapatillas en pose A relajada. El rig es corporal FK con dedos. No incluye controles faciales, IK, física textil ni simulación de agarre. Para otra anatomía, vestuario o accesorios seguir el procedimiento de extensión de la referencia y verificar el resultado. No presentar un cambio de color como una nueva prenda.
+- Las plantillas representan hombres y mujeres adultos con prendas combinables y zapatillas en pose A relajada. El rig es corporal FK con dedos y poses de mano anatómicas. No incluye controles faciales, IK, física textil ni agarre automático. Para otra anatomía, vestuario o accesorios seguir el procedimiento de extensión de la referencia y verificar el resultado. No presentar un cambio de color como una nueva prenda.

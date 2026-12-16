@@ -9,6 +9,7 @@ class Control(NamedTuple):
     low: float
     high: float
     default: float = 1.
+    affects_mesh: bool = True
 
 
 CONTROLS = {
@@ -112,6 +113,15 @@ CONTROLS = {
     'chin_cleft': Control('Detalle', 'Contorno', 'Hendidura de mentón', 0.9, 1.1),
     'chin_roundness': Control('Detalle', 'Contorno', 'Redondez del mentón', 0.9, 1.1),
     'chin_fold': Control('Detalle', 'Contorno', 'Profundidad del surco bajo el labio', 0.9, 1.1),
+    'palm_width': Control('Mano', 'Palma', 'Ancho de palma y separación de nudillos', 0.92, 1.08),
+    'finger_length': Control('Mano', 'Dedos', 'Largo de los cuatro dedos', 0.92, 1.08),
+    'digit_ratio': Control('Mano', 'Dedos', 'Proporción índice/anular (2D:4D)', 0.92, 1.04),
+    'thumb_length': Control('Mano', 'Dedos', 'Largo del pulgar', 0.92, 1.08),
+    'finger_girth': Control('Mano', 'Dedos', 'Grosor de dedos', 0.9, 1.1),
+    'knuckle_size': Control('Mano', 'Dedos', 'Volumen de nudillos', 0.9, 1.1),
+    'nail_length': Control('Mano', 'Uñas', 'Largo libre de la uña', 0.9, 1.2),
+    'joint_laxity': Control('Mano', 'Articulaciones', 'Escala de los rangos articulares de la mano', 0.85, 1.15,
+                            affects_mesh=False),
 }
 
 
