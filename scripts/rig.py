@@ -125,7 +125,8 @@ def weights(section,points,bones):
         ii=ids[owner==j];prev=np.ones(len(ii))
         for m,n in enumerate(chain):
             h,t,_=bones[n];d=t-h
-            transition=ramp((((points[ii]-h)@(d/np.linalg.norm(d)))+(1.3 if not m else .73))/(2.6 if not m else 1.46))
+            # Narrow blends keep each phalanx rigid and fold the skin at the joint.
+            transition=ramp((((points[ii]-h)@(d/np.linalg.norm(d)))+(.6 if not m else .32))/(1.2 if not m else .64))
             active=np.minimum(prev,transition)
             if m==0:active*=b[ii]
             w[hand if not m else chain[m-1]][ii]-=active

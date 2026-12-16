@@ -419,15 +419,33 @@ nail=mat('Uñas','d79880',.37);moon=mat('Borde ungueal','e1b399',.42);wrinkle=ma
 HAND=dict(palm=recipe['palm_width'],girth=recipe['finger_girth'],knuckle=recipe['knuckle_size'],nail=recipe['nail_length'])
 def finger(points,r,ref,thumb=False):
  p=path(points,51)
+ # Straight phalanges: the spline only sets the joints, each segment between
+ # them is a rigid bone and the bend gathers in a short rounded corner.
+ rigid=p.copy()
+ for a,b in [(5,22),(22,35),(35,50)]:
+  rigid[a:b+1]=p[a]+(p[b]-p[a])*L(0,1,b-a+1)[:,None]
+ p=np.concatenate([p[:5],gaussian_filter1d(rigid,1.6,axis=0,mode='nearest')[5:]])
  r=r*HAND['girth']
  u=L(0,1,len(p));profile=PC([0,.13,.28,.43,.51,.63,.72,.83,.91,.964,.99,1],[1.19,1.04,.99,1.016,.954,.873,.891,.824,.78,.647,.39,.076])
  w=r*profile(u)
- tube(skin,p,w,w*.95,24,ref=ref,q=.9)
  c=unit(np.gradient(p,axis=0));b=unit(np.cross(c,ref));a=unit(np.cross(b,c))
  # nail plates
- if np.dot(b[-1],np.array([0,1,0]))<0 and not grip:b*=-1
+ flip=np.dot(b[-1],np.array([0,1,0]))<0 and not grip
+ if flip:b*=-1
+ # Same section as tube(), then local relief: each phalanx stays a rigid segment,
+ # the dorsal knuckles protrude, the palmar creases sink at the joints and the
+ # fingertip pad is fuller and broader than its dorsal side under the nail.
+ t=polar(24);cs,sn=powr(cos(t),.9),powr(sin(t),.9)
+ dorsal=sn*(-1 if flip else 1)
+ i=np.arange(len(p))[:,None]
+ relief=np.zeros((len(p),len(t)))
+ for j,amount in ([(22,.12),(35,.1)] if thumb else [(22,.15),(35,.1)]):
+  relief+=amount*HAND['knuckle']*g((i-j)/2.1)*np.maximum(dorsal,0)**2-.06*g((i-j+1)/1.3)*np.maximum(-dorsal,0)**2
+ relief+=.11*g((i-44.5)/3.4)*np.maximum(-dorsal,0)**1.5+.05*g((i-44)/4)*cs**2
+ bt=b*(-1 if flip else 1)
+ grid(skin,p[:,None,:]+(1+relief)[...,None]*(a[:,None,:]*cs[None,:,None]*w[:,None,None]+bt[:,None,:]*sn[None,:,None]*(w*.95)[:,None,None]),True,True)
  # Joints, then the dorsal direction at each bone midpoint. The rig rolls each bone from it.
- geo.digits.append((p[[5,22,35,50]]@geo.M.T+geo.D).tolist())
+ geo.digits.append((rigid[[5,22,35,50]]@geo.M.T+geo.D).tolist())
  geo.dorsal.append((b[[13,28,42]]@geo.M.T).tolist())
  k=43
  m=stack([a[k],b[k],c[k]],-1)
