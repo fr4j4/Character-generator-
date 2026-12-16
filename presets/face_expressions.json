@@ -1,0 +1,13 @@
+{
+ "neutral": {},
+ "smile": {"mouthSmileLeft": 0.8, "mouthSmileRight": 0.8, "eyeBlinkLeft": 0.12, "eyeBlinkRight": 0.12, "browOuterUpLeft": 0.15, "browOuterUpRight": 0.15},
+ "sad": {"mouthFrownLeft": 0.7, "mouthFrownRight": 0.7, "browInnerUp": 0.8, "eyeBlinkLeft": 0.15, "eyeBlinkRight": 0.15},
+ "angry": {"browDownLeft": 1, "browDownRight": 1, "mouthFrownLeft": 0.35, "mouthFrownRight": 0.35, "eyeBlinkLeft": 0.25, "eyeBlinkRight": 0.25},
+ "surprised": {"browInnerUp": 1, "browOuterUpLeft": 0.9, "browOuterUpRight": 0.9, "jaw_open": 14},
+ "blink": {"eyeBlinkLeft": 1, "eyeBlinkRight": 1},
+ "wink_left": {"eyeBlinkLeft": 1, "mouthSmileLeft": 0.3, "mouthSmileRight": 0.2},
+ "wink_right": {"eyeBlinkRight": 1, "mouthSmileRight": 0.3, "mouthSmileLeft": 0.2},
+ "pucker": {"mouthPucker": 1},
+ "talk_a": {"jaw_open": 16, "mouthSmileLeft": 0.1, "mouthSmileRight": 0.1},
+ "talk_o": {"jaw_open": 10, "mouthPucker": 0.8}
+}
