@@ -235,3 +235,16 @@ Ejecutar `python -m unittest discover -s tests` para verificar recetas, cambios 
 Las bases son adultos en pose A relajada con ropa casual. Cada personaje incluye un esqueleto corporal de cinemática directa (FK) con los diez dedos articulados. Los controles faciales, la cinemática inversa y la simulación de tela quedan fuera de esta versión.
 
 [Licencia MIT](LICENSE)
+
+## Inspección de contenido personalizado
+
+Con las dependencias de Python instaladas, genera una prenda de prueba original y revisa sus recursos.
+
+```sh
+python examples/demo_package.py chaleco.package
+python scripts/ts4.py chaleco.package
+```
+
+El lector acepta DBPF 2.1 sin compresión o con zlib y archivos .simgeom. Enumera geometrías GEOM 12–15 con posición y UV0, y candidatos a textura RLE2 DXT5 o DDS. Los índices parten en cero y siguen el orden del paquete dentro de cada tipo, primero RLE2 y luego DDS. No interpreta las relaciones CASP, las dependencias del juego ni sus scripts. La muestra es una prueba del formato y carece de ficha CAS para instalarla en el juego. Usa archivos de confianza con autorización para el destino previsto.
+
+Referencias de formato [DBPF](https://thesims4moddersreference.org/reference/dbpf-format/), [GEOM y recursos](https://github.com/blancodagoat/blender-sims4-geom) y [RLE2](https://modthesims.info/wiki.php?title=Sims_4%3A0x3453CF95).
