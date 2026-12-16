@@ -114,6 +114,10 @@ Elegir una plantilla de la tabla para empezar. Cada fila ofrece una forma de car
 | `--triangles` | Uno o varios máximos enteros por personaje completo, sin separadores. Cada máximo genera un archivo independiente |
 | `--samples` | Muestras del render. Usar 4 para inspección rápida y 24 o más para presentación |
 
+## Rig facial opcional
+
+`--face-rig basic` (receta `face_rig`) añade los huesos `Jaw`, `LeftEye` y `RightEye` (56 en total), una boca con interior y 12 morfos ARKit. Las expresiones se resuelven con `python scripts/face.py <preset>` desde `presets/face_expressions.json`, que se puede ampliar con `--presets`. Sin la opción, la salida no cambia (53 huesos). Detalles en `references/cara.md`.
+
 ## Accesorios y resolución
 
 | Accesorio | Activar | Quitar |

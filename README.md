@@ -86,6 +86,15 @@ python tests/audit_controls.py mateo > mateo.csv
 
 La auditoría recorre los dos extremos de los 100 controles, detecta geometría no finita, falta de efecto y desplazamientos idénticos. Para probar un teléfono con la animación de diagnóstico, ejecutar `blender -b modelo.blend -t 4 --python-exit-code 1 -P tests/check_phone.py`. El generador calcula la separación respecto de la mano ya simplificada. Las poses propias pueden requerir ajustar el agarre. En combinaciones extremas revisar la ropa y los accesorios en movimiento.
 
+## Rig facial opcional
+
+`--face-rig basic` añade mandíbula y ojos (56 huesos), una boca con interior y 12 morfos ARKit (parpadeo, cejas, sonrisa, ceño, beso), con expresiones listas en `presets/face_expressions.json`. Por defecto es `none` y el resultado es idéntico al anterior. Ver [references/cara.md](references/cara.md).
+
+```bash
+python scripts/create.py --out salida --preset ana --face-rig basic
+python scripts/face.py smile
+```
+
 ## Doce personajes y seis formas de rostro
 
 ![Retratos de los doce personajes](examples/Rostros/Rostros.jpg)
