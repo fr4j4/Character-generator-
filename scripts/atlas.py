@@ -28,13 +28,18 @@ def project(parts, mats, back, resolution):
         draw.polygon(xy[i].tolist(),fill=tuple(rgb[i]))
     return image,lo,hi,points.reshape(-1,3)
 
-def sheet(area,lo,hi,cloud,back,medium):
+def sheet(area,lo,hi,cloud,back,medium,recipe):
     # Each patch is an open UV surface, without sides, hardware or interior.
     # Fit bands around the support to avoid floating transparent rectangles.
     nx,ny=1,1
     if area=='crown':nx,ny=(5,4) if medium else (5,3)
     if area in ('sling','return','chain') or area.startswith(('strap','yoke')):ny=7 if medium else 4
     if area=='dial':nx=4 if medium else 2
+    # Warp low-detail supports by the same displacement as the corresponding
+    # high-detail accessory at that height. The projection already handles X/Z.
+    from anatomy import spine_offset
+    from features import ear_offset
+    size=recipe['head_scale']
     y_min,y_max=cloud[:,1].min(),cloud[:,1].max()
     uv=[];vertices=[];faces=[]
     for j in range(ny+1):
@@ -47,14 +52,16 @@ def sheet(area,lo,hi,cloud,back,medium):
             if area=='crown':
                 # Meet the opposite side at the silhouette without exposing hair.
                 radius=np.sqrt(max(0,1-(2*u-1)**2))
-                depth=1.6+back*13.12*radius*np.sqrt(max(.0,1-v**4))
-                if v==1:depth=1.6
+                depth=1.5+.1*size+back*13.12*size*radius*np.sqrt(max(.0,1-v**4))
+                if v==1:depth=1.5+.1*size
                 x=(lo[0]+hi[0])/2+(x-(lo[0]+hi[0])/2)*1.08*np.sqrt(max(.005,1-v**4))
-            elif area=='pack':depth=-20.6
+            elif area=='pack':depth=-20.6+spine_offset(125,recipe)-7*(recipe['adiposity']-1)
             elif area=='case':depth=13.45
             elif area=='mobile':depth=cloud[:,1].mean()+.4
             elif area=='dial':depth=y_max-.07-2.7*(abs(u-.24)**2)
-            elif area.startswith('ear'):depth=4.13
+            elif area.startswith('ear'):
+                anchor=ear_offset(int(area[3:]),recipe)
+                depth=1.5+size*(2.63+anchor[1])
             elif ny>1:
                 row=cloud[np.argsort(abs(cloud[:,2]-z))[:max(12,len(cloud)//26)]]
                 depth=(row[:,1]*back).max()*back+.12*back
@@ -63,6 +70,12 @@ def sheet(area,lo,hi,cloud,back,medium):
                 if area.startswith('yoke'):depth=np.interp(z,[138,146,150,152],[-17,-12,-8,1])
                 if area=='sling':depth=np.interp(z,[95,109,131,141,148,152],[13.5,15.9,18,16.13,12.02,4])
                 if area=='return':depth=np.interp(z,[95,107,125,141,149,152],[12.4,0,-16,-14,-8,4])
+                if area.startswith(('strap','yoke','sling','return')):
+                    depth+=spine_offset(z,recipe)
+                    if depth>0:
+                        depth+=12*(recipe['chest_depth']-1)*np.exp(-((z-132)/10)**2)
+                        depth+=12*(recipe['abdomen']-1)*np.exp(-((z-107)/12)**2)
+                        depth+=16*(recipe['adiposity']-1)*np.exp(-((z-112)/25)**2)
             vertices.append([x,depth,z]);uv.append([u,v])
             if i and j:
                 t=j*(nx+1)+i
@@ -70,7 +83,7 @@ def sheet(area,lo,hi,cloud,back,medium):
                 faces.append(f[::-1] if back>0 else f)
     return vertices,faces,np.array(uv)
 
-def make_atlas(data,mats,mode,destination):
+def make_atlas(data,mats,mode,destination,recipe):
     groups=defaultdict(list)
     result=[];mapping={}
     for entry in data:
@@ -101,7 +114,7 @@ def make_atlas(data,mats,mode,destination):
                 image=Image.fromarray(pixels)
             dim=tile-10
             atlas.paste(image.resize((dim,dim),Image.Resampling.LANCZOS),(x0,y0))
-            verts,faces,uv=sheet(area,lo,hi,cloud,back,medium)
+            verts,faces,uv=sheet(area,lo,hi,cloud,back,medium,recipe)
             key=section+('_back' if back<0 else '_front')
             coords=(uv*(dim-1)+[x0+.5,atlas.height-y0-dim+.5])/atlas.width
             mapping[key]=coords.tolist()

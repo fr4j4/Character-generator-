@@ -1,6 +1,7 @@
 """Parametric geometry. Author in centimetres, +Y forward. Export in metres."""
 import gzip,json,math
 from shape import morph
+from features import deform, ear_offset
 from options import level
 import numpy as np
 from scipy.interpolate import PchipInterpolator as PC,CubicSpline as CS
@@ -61,7 +62,8 @@ def loft(k,P,n=64,h=48,q=1,deform=None,cap=True):
  grid(k,p,True,cap,True)
 
 digits=[]
-def build(config,limit,destination):
+def surfaces(config,limit):
+ """Yield the exact rest surfaces before topology reduction and texture baking."""
  global rng,R,meshes,mats,recipe,budget
  meshes={};mats={};recipe=config;budget=limit
  digits.clear()
@@ -86,13 +88,13 @@ def build(config,limit,destination):
   for key,tint in [('Labio','963e44'),('Bermellón','bd5054')]:
    palette[key]=bytes(((rgb(palette[key])+rgb(tint))/2).astype('uint8')).hex()
  for key,c in palette.items():mats[key]=(c,*mats[key][1:])
- data=[]
  for (s,k),(vs,fs,l) in meshes.items():
   if s.startswith('02') and not recipe['beard']:continue
   if s.startswith('03') and recipe['cut']=='bald':continue
   if s.startswith('11') and not recipe['watch']:continue
   v=np.concatenate(vs)
   if s[:2] in ('01','02','03'):
+   v=deform(v,recipe)
    chin=smooth((164-v[:,2])/7)
    v[:,0]=(v[:,0]+1)*recipe['face']*(1+chin*(recipe['jaw']-1))-1
    nose=g((v[:,0]+1)/2.1)*g((v[:,2]-164)/2.25)*smooth((v[:,1]-9)/3)
@@ -100,15 +102,23 @@ def build(config,limit,destination):
   if s.startswith('03') and recipe['cap']:
    # Keep the upper locks under the cap even at coarse LODs.
    v[:,2]-=.94*smooth((v[:,2]-172)/5)
+  if s.startswith('ACC/jewelry/Head/ear'):
+   v+=ear_offset(int(s.split('ear')[-1]),recipe)
   v=morph(s,v,recipe)
   if s.startswith('11'):s='ACC/watch/RightLowerArm/dial'
   if not np.isfinite(v).all():raise ValueError(s)
+  yield s,k,v,fs
+
+def build(config,limit,destination):
+ from pathlib import Path
+ data=[]
+ for s,k,v,fs in surfaces(config,limit):
   f=[]
   for batch in fs:f.extend(batch.tolist())
   data.append([s,k,v.round(5).tolist(),f])
- mode=level(recipe,limit)
+ mode=level(config,limit)
  uv={}
  if mode!='high' and any(d[0].startswith('ACC/') for d in data):
   from atlas import make_atlas
-  data,uv=make_atlas(data,mats,mode,Path(destination).with_name('atlas.png'))
+  data,uv=make_atlas(data,mats,mode,Path(destination).with_name('atlas.png'),config)
  with gzip.open(destination,'wt',compresslevel=1) as file:json.dump([recipe,mats,data,digits,uv],file,separators=(',',':'))

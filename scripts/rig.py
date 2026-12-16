@@ -1,5 +1,5 @@
 """Anatomical FK rig. All weights evaluated in the common source coordinate system."""
-from anatomy import arms, legs, fit_arm, PALM
+from anatomy import arms, legs, fit_arm, PALM, head_size, spine_offset
 import bpy, numpy as np
 from mathutils import Vector,Quaternion
 A=np.array
@@ -12,12 +12,15 @@ def skeleton(digits,recipe):
     bone('Root',[0,0,0],[0,0,12],None)
     names=['Hips','Spine','Chest','UpperChest','Neck','Head']
     spine=[[0,0,93],[0,0,105],[0,-.7,118],[0,-1.4,132],[0,0,148],[0,1.5,159],[0,2.55,178]]
+    for joint in spine[1:5]:
+        joint[1]+=spine_offset(joint[2],recipe)
+    spine[-1]=head_size(np.array(spine[-1]),recipe)
     for j,n in enumerate(names):bone(n,spine[j],spine[j+1],names[j-1] if j else 'Root')
     for side,s in [('Left',1),('Right',-1)]:
         mirror=A([-s,1,1])
         sh,el,wr=A(arms(recipe))*mirror
         palm=fit_arm(PALM,recipe)*mirror
-        bone(side+'Shoulder',[s*3.3,0,145],sh,'UpperChest')
+        bone(side+'Shoulder',[s*3.3,spine_offset(145,recipe),145],sh,'UpperChest')
         bone(side+'UpperArm',sh,el,side+'Shoulder')
         bone(side+'LowerArm',el,wr,side+'UpperArm')
         bone(side+'Hand',wr,palm,side+'LowerArm')
@@ -151,3 +154,46 @@ def movement(arm,include):
             if include:p.keyframe_insert(data_path='rotation_quaternion',frame=frame,group=name)
     if include:arm.animation_data.action.name='Prueba_movimiento'
     sc.frame_set(1)
+
+
+def seat_phone(parts, scale):
+    """Place rigid phone against the hand after remeshing and LOD reduction.
+
+    Measure in design centimetres for consistent clearance at different heights.
+    For textured LODs the whole support is tested, including transparent margins.
+    """
+    from mathutils.bvhtree import BVHTree
+    phones = [o for o,s,_ in parts if s.startswith('ACC/phone/')]
+    if not phones:
+        return
+    skin = next(o for o,s,k in parts if s=='10 Antebrazos L' and k=='Piel')
+    def surface(obj):
+        mesh = obj.data
+        xyz = np.empty(3*len(mesh.vertices), dtype=np.float32)
+        mesh.vertices.foreach_get('co', xyz)
+        return xyz.reshape(-1,3)/scale, [p.vertices[:] for p in mesh.polygons]
+    hand = BVHTree.FromPolygons(*surface(skin))
+    cases = [surface(o) for o in phones]
+    normal = np.array([-.53,.85,0.])
+    def overlaps(distance):
+        return any(hand.overlap(BVHTree.FromPolygons(v+distance*normal, f))
+                   for v,f in cases)
+    if not overlaps(0):
+        return
+    # Bracket the first clear position, then converge to within 0.1 mm.
+    low, high = 0., .5
+    while overlaps(high):
+        low,high = high,high+.5
+        if high>7.:
+            raise ValueError('Revisar el contacto entre teléfono y mano')
+    for _ in range(6):
+        mid = (low+high)/2
+        if overlaps(mid):
+            low=mid
+        else:
+            high=mid
+    shift = Vector((high+.025)*normal*scale)
+    for obj in phones:
+        for vertex in obj.data.vertices:
+            vertex.co += shift
+        obj.data.update()

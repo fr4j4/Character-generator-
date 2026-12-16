@@ -1,6 +1,6 @@
 """Shared transformations for clothing, body landmarks and rig coordinates."""
 import numpy as np
-from anatomy import arms
+from anatomy import arms, head_size, spine_offset, PALM, fit_arm
 from faces import sculpt
 
 # Wrist in the coordinate system of the bag handle and phone case.
@@ -15,16 +15,23 @@ def morph(section, points, recipe):
     gauss=lambda center, radius: np.exp(-((z-center)/radius)**2)
     if section.startswith(('ACC/bag/', 'ACC/phone/')):
         mirror=np.array([-1 if 'LeftHand' in section else 1,1,1])
-        return points+(arms(recipe)[2]-PROP_WRIST)*mirror
+        anchor=arms(recipe)[2]-PROP_WRIST
+        if recipe['hand_size']!=1.:
+            anchor+=fit_arm(PALM,recipe)-fit_arm(PALM,dict(recipe,hand_size=1.))
+        return points+anchor*mirror
     if group in ('01','02','03') or '/Head/' in section:
         if female:
             q=face(points,gauss)
         q=sculpt(q,recipe)
         q[:,0]=(q[:,0]+1)*(1.065 if female else 1.04)
         q[:,1]-=1.15
+        q=head_size(q,recipe)
     elif group=='04':
         q[:,0]=(x+np.clip((z-147)/13,0,1))*(.83 if female else 1)*(1+.34*build)
         q[:,1]=(y-1.15*np.clip((z-147)/13,0,1))*(.91 if female else 1)
+        q[:,0]*=recipe['neck_width']
+        q[:,1]*=recipe['neck_depth']
+        q[:,1]+=spine_offset(z,recipe)*np.clip((159-z)/11,0,1)
     elif group in ('05','06') or section=='07 Pantalón' or group=='AC':
         if female and group!='AC':
             q[:,0]*=1+.105*gauss(92,12)-.087*gauss(110,10)-.1*gauss(141,14)
@@ -33,7 +40,49 @@ def morph(section, points, recipe):
             q[:,1]+=chest*np.clip((y-3)/6,0,1)
         q[:,0]*=1+build*(.63+.37*gauss(109,23))
         q[:,1]*=1+.48*build
+        q=torso(section,q,recipe)
+    if group=='07':
+        # The rear panel and both legs receive the same offset at the seat.
+        rear=np.clip(-y/8,0,1)
+        q[:,1]-=(recipe['seat']-1+.46*(recipe['adiposity']-1))*17*gauss(87,9)*rear
     return q
+
+
+def torso(section, points, r):
+    """Apply the same local field to the shirt, pockets, seams and soft straps."""
+    x,y,z=points.T
+    fat,muscle=r['adiposity']-1,r['muscle']-1
+    q=points.copy()
+    if section.endswith('/pack'):
+        q[:,1]+=spine_offset(125,r)-7*fat
+        return q
+    if section.endswith('/case'):
+        q[:,0]+=15*(r['hips']-1)
+        return q
+    def band(center,radius):
+        return np.exp(-((z-center)/radius)**2)
+    front=np.clip(y/8,0,1)
+    chest=band(132,10)
+    waist=band(110,11)
+    sh=band(143,12)
+    # Ease extreme combined adjustments into the neighbouring profiles.
+    width=((r['shoulders']-1)*sh+(r['waist']-1)*waist+(r['hips']-1)*band(92,10)
+           +(r['chest_width']-1)*chest + fat*(.95*waist+.48*band(100,26))
+           +muscle*(.7*chest-.36*waist))
+    depth=(.6*(r['waist']-1)*waist+(r['abdomen']-1)*band(107,12)*front
+           +chest*((r['chest_depth']-1)*front+.62*muscle)
+           +fat*(.54*band(116,26)+1.32*band(107,15)*front))
+    q[:,0]*=1+np.clip(width,-.26,.32)
+    q[:,1]*=1+np.clip(depth,-.26,.36)
+    q[:,1]+=spine_offset(z,r)
+    q[:,2]+=22*(r['chest_height']-1)*front*chest
+    q[:,2]-=16*(r['shoulder_slope']-1)*sh*np.clip((abs(x)-6)/11,0,1)
+    if section.endswith('/return'):
+        q[:,0]+=15*(r['hips']-1)*np.clip((110-z)/12,0,1)
+    if section.endswith('/sling'):
+        q[:,0]+=6*(r['hips']-1)*np.clip((110-z)/12,0,1)
+    return q
+
 
 def face(points,gauss):
     q=points.copy()

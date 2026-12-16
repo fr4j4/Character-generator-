@@ -1,6 +1,7 @@
 """Mateo family. Anatomical landmarks use the same coordinates as rig.py."""
 from geometry import *
-from anatomy import legs, TOE_OUT, fit_arm, fit_sleeve, WRIST, ELBOW
+from features import ear_points
+from anatomy import legs, TOE_OUT, leg_gain, fit_arm, fit_sleeve, WRIST, ELBOW
 import geometry as geo
 feminine=recipe['sex']=='female'
 
@@ -36,15 +37,21 @@ for s in [-1,1]:
  # nostrils, alar folds
  ball(ink,[s*.94,front(.94,-4.13)+.02,-4.13],[.395,.095,.145],rot(36,-s*14,-s*7))
  t=L(0,1,24);line(crease,on(s*(1.5+.32*sin(t*pi)), -3.39-1.07*t),[.004,.028,.006])
+ # Keep ear vertices together for the same deformation as the earring anchor.
+ ear_start={key:len(meshes[(geo.sec,key)][0]) if (geo.sec,key) in meshes else 0 for key in (skin,blush,crease)}
  # contoured ears
  center=A([s*7.23,-.95,-1.0]);B=rot(-9,0,-s*61)
  def ear(a,b,c):return xyz(a*s,b,c)@B.T+center
  ball(skin,center,[1.69,.77,3.08],B,40,32)
  ball(blush,ear(.14,.62,.3),[1.18,.18,2.17],B)
  ball(crease,ear(-.12,.795,-.24),[.58,.07,.94],B)
- t=L(-1.16,3.74,55);tube(skin,ear(1.41*cos(t)+.22*sin(t),.53+.14*sin(t),2.64*sin(t)),[.05,.24,.26,.18,.08],n=12)
+ t=L(-1.16,3.74,55);tube(skin,ear(1.41*cos(t)+.22*sin(t),.53+.14*sin(t),2.64*sin(t)),A([.05,.24,.26,.18,.08])*(1+2.7*(recipe["helix_width"]-1)),n=12)
  for p in [[(.17,-1.86),(.34,-1.05),(.67,.3),(.31,1.17),(-.13,1.44)],[(.58,.54),(.72,1.16),(.56,1.79)],[(-.95,-.71),(-.52,-.4),(-.68,.34)]]:
   pp=path(p,23);tube(skin,ear(pp[:,0],.82,pp[:,1]),[.045,.19,.17,.05])
+ for key,first in ear_start.items():
+  chunks=meshes[(geo.sec,key)][0]
+  for j in range(first,len(chunks)):
+   chunks[j]=ear_points(chunks[j],recipe)
  # eye surface and eyelids
  def eye(t,f=1):
   dx=1.49*cos(t)*f;dz=(.494+.071*sin(t))*sin(t)*f+.083*dx-.035*dx*dx+.026
@@ -52,7 +59,10 @@ for s in [-1,1]:
  def eY(x,z):return 8.39-.342*(s*x-3.12)**2-.29*z*z-.17*(s*x-3.12)
  t=polar(88)[None,:];x,z=eye(t,L(.001,1,16)[:,None]);grid(white,xyz(x,eY(x,z),z),True,False,s==-1)
  for k,ri,ro,bias in [(dark,.55,.63,.015),(iris,.26,.56,.023),(honey,.235,.345,.026),(black,.0001,.27,.04)]:
-  r=L(ri,ro,7)[:,None];x=s*3.08+r*cos(t);z=clip(.085+r*sin(t),-.416+.08*(x*s-3.12),.576+.08*(x*s-3.12));grid(k,xyz(x,eY(x,z)+bias+.03*(1-r),z),True,False,False)
+  # Preserve the shared pupil/iris boundary and vary only the outer iris rings.
+  def iris_radius(r):
+   return r*(recipe['pupil_size'] if r<=.27 else recipe['iris_size'])
+  r=L(iris_radius(ri),iris_radius(ro),7)[:,None];x=s*3.08+r*cos(t);z=clip(.085+r*sin(t),-.416+.08*(x*s-3.12),.576+.08*(x*s-3.12));grid(k,xyz(x,eY(x,z)+bias+.03*(1-r),z),True,False,False)
  for dx,dz,rr in [(-.19,.28,.081),(.16,-.17,.03)]:
   x=s*3.08+dx;z=.06+dz;ball(shine,[x,eY(x,z)+.074,z],[rr,.031,rr],n=12,h=9)
  x,z=eye(t);y=eY(x,z);f=L(0,1,15)[:,None];xx=x+s*.89*f*cos(t);zz=z+f*(.88*sin(t))
@@ -60,13 +70,20 @@ for s in [-1,1]:
  grid(skin,xyz(xx,yy,zz),True,False,s==-1)
  for a,b,k,w in [(0,pi,hair,[.012,.068,.057,.023]),(pi,2*pi,blush,[.019,.038,.021])]:
   x,z=eye(L(a,b,38));tube(k,xyz(x,eY(x,z)+.067,z),w,n=8)
- t=L(.12,3.08,40);x,z=eye(t);x+=s*.46*cos(t);z+=.48*sin(t);tube(crease,xyz(x,.43*eY(*eye(t))+.57*front(x,z)+.125,z),[.01,.036,.027,.007])
+ t=L(.12,3.08,40);x,z=eye(t);x+=s*.46*cos(t);z+=(.48+1.65*(recipe["lid_crease"]-1))*sin(t);tube(crease,xyz(x,.43*eY(*eye(t))+.57*front(x,z)+.125,z),[.01,.036,.027,.007])
  # brows
  t=L(0,1,44)
- def brow(t):return s*(1.03+4.32*t),(1.42 if feminine else 1.22)+(.57 if feminine else .44)*sin(pi*t*.94)-.33*t**4+.09*s
- x,z=brow(t);tube(hair,on(x,z,.074),[.035,.13,.12,.085,.02],([.08,.235,.18,.11,.01] if feminine else [.12,.346,.27,.19,.01]),n=14,ref=[0,1,0])
+ def brow(t):
+  lateral=1.03+2.4*(recipe['brow_spacing']-1)+4.32*t*recipe['brow_span']
+  peak=t+3.6*(1-recipe['brow_peak'])*t*(1-t)
+  arch=(.57 if feminine else .44)+2.65*(recipe['brow_arch']-1)
+  elevation=(1.42 if feminine else 1.22)+3.6*(recipe['brow_height']-1)
+  tail=(3.1*(recipe['brow_tail']-1)-.33)*t**4
+  return s*lateral,elevation+arch*sin(pi*peak*.94)+tail+.09*s
+ brow_scale=1+3.2*(recipe['brow_thickness']-1)
+ x,z=brow(t);tube(hair,on(x,z,.074),A([.035,.13,.12,.085,.02])*brow_scale,A([.08,.235,.18,.11,.01] if feminine else [.12,.346,.27,.19,.01])*brow_scale,n=14,ref=[0,1,0])
  for i in range(min(94,budget//5500)):
-  a=R(0,.98);u=L(a,min(a+.126,1.02),6);x,z=brow(u);z+=R(-.32,.14)*(1-a)+L(-.03,.24*(1-a),6);tube(rng.choice([lock,hair,glint]),on(x,z,.19-.09*a),[.017,.024,.002],n=4,cap=False)
+  a=R(0,.98);u=L(a,min(a+.126,1.02),6);x,z=brow(u);z+=brow_scale*R(-.32,.14)*(1-a)+L(-.03,.24*(1-a),6);tube(rng.choice([lock,hair,glint]),on(x,z,.19-.09*a),[.017,.024,.002],n=4,cap=False)
 # lips
 t=L(-1,1,93)[None,:];f=L(0,1,14)[:,None];x=2.57*t
 z=-6.72+.25*t**2+.079*g(t/.19)-.06*g((abs(t)-.45)/.33)+.08*t
@@ -78,7 +95,7 @@ for up in [1,-1]:
 tube(ink,on(x,z,.288*(1-t*t))[0],[.014,.038,.046,.034,.01],n=8)
 for s in [-1,1]:
  for i in range(min(53,budget//7000)):
-  t=R(.18,2.91);x,z=eye(t);u=L(0,1,5);length=R(.18,.38)*(1-t/5)
+  t=R(.18,2.91);x,z=eye(t);u=L(0,1,5);length=R(.18,.38)*(1-t/5)*(1+3.8*(recipe["lash_length"]-1))
   tube(hair,xyz(x+s*length*.55*u,eY(x,z)+.055+u*length,z+.025+.42*length*u*u),[.018,.012,.003],n=4,cap=False)
 from scipy.ndimage import gaussian_filter1d
 part('02 Barba y bigote',geo.D,geo.M)
@@ -259,6 +276,10 @@ for s in [-1,1]:
  width=A([5.25,5.6,5.51,5.57,5.84,6.34,6.12,5.86,6.18,6.45,7.08,8.22,9.03,9.46,9.21,8.94,8.4])
  depth=A([6.1,6.25,6.49,6.56,6.94,7.85,7.48,7.14,7.3,7.76,8.32,9.7,10.57,11.31,11.56,11.1,10.3])
  width*=1+.62*(recipe['build']-1)+(.085*smooth((A(heights)-53)/29) if feminine else 0)
+ # Taper into the hip and calf. Keep the knee and hem stable.
+ gain=leg_gain(A(heights),recipe)
+ width*=gain
+ depth*=gain
  profile=PC(heights,stack([center,centers_y,width,depth*(1+.42*(recipe['build']-1))],-1))
  def pant(t,z,o=0):
   x,y,w,d=np.moveaxis(profile(z),-1,0)
@@ -274,7 +295,8 @@ for s in [-1,1]:
  z=L(10,14,13)[:,None];p=pant(t,z,.46+.13*g((z-12)/1.6));grid(tan2,p,True,False,True)
  for a in [p[0],p[-1]]:tube(tan2,close(a),.216,n=9)
  stitches(tanseam,close(p[3]),.045)
- part('08 Zapatillas',foot,rot(0,0,angle)@np.diag([.925,.92 if feminine else .945,1.]))
+ shoe_scale=recipe['foot_size']
+ part('08 Zapatillas',foot,rot(0,0,angle)@np.diag([.925*shoe_scale,(.92 if feminine else .945)*shoe_scale,1.]))
  def shoe(t,z,w,fore,rear,offset=0):
   x=w*powr(sin(t),.81)*(1+.1*sin(2*t+pi/2)-.06*cos(3*t)+.102*cos(t))
   y=4+powr(cos(t),.81)*np.where(cos(t)>0,fore-4,4+rear)

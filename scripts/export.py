@@ -3,6 +3,7 @@ from pathlib import Path
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import rig
+from anatomy import design_height
 from mathutils import Vector
 args=sys.argv[sys.argv.index('--')+1:];fn=args[0]
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -37,7 +38,7 @@ if uv:
  material.surface_render_method='DITHERED'
 root=bpy.data.collections.new('Personaje');sc.collection.children.link(root)
 height=recipe['height']*.01
-max_z={'swept':180.75,'ponytail':179.88,'short':179.88,'bald':178.65}[recipe['cut']]
+max_z=design_height(recipe)
 scale=np.array([1,-1,1])*height/max_z
 parts=[]
 def tri(ob):
@@ -94,6 +95,7 @@ if sum(counts)>cap:
   if number<=cap:break
   for ob,s,k in parts:
    if tri(ob)>100 and s not in uv:reduce_mesh(ob,cap/number*.95)
+rig.seat_phone(parts,scale)
 bones=rig.skeleton(digits,recipe)
 arm=rig.rig_scene(root,bones,scale)
 for ob,s,k in parts:

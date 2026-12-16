@@ -2,13 +2,15 @@
 import argparse, json, tempfile, subprocess, os, shutil, re, sys
 from pathlib import Path
 sys.dont_write_bytecode=True
+from controls import CONTROLS, validate, describe
 from faces import PROFILES
 from options import ITEMS,LEVELS,level,selected
 ROOT=Path(__file__).resolve().parent
-DEFAULT=dict(name='Mateo',sex='male',detail='auto',seed=42,height=181,build=1.0,face=1.0,jaw=1.0,nose=1.0,cut='swept',
-             face_shape='oval',cheeks=1.,eye_spacing=1.,mouth=1.,
+DEFAULT=dict(name='Mateo',sex='male',detail='auto',seed=42,cut='swept',
+             face_shape='oval',
              beard=True,watch=True,cap=False,backpack=False,purse=False,bag=False,phone=False,jewelry=False,skin='c48260',hair='251a19',eyes='6b492e',
              shirt='245051',tee='eddfc6',pants='966042',triangles=[80000])
+DEFAULT.update({k:v.default for k,v in CONTROLS.items()})
 PRESETS={'ana':dict(name='Ana',sex='female',seed=21,height=167,build=.98,face=.98,jaw=.95,nose=.94,
               cut='ponytail',beard=False,watch=False,shirt='934052',pants='354454',hair='39241d'),
          'sofia':dict(name='Sofia',face_shape='diamond',sex='female',seed=51,height=172,face=.96,cut='short',beard=False,
@@ -54,8 +56,8 @@ def recipe(args):
  for key in ('skin','hair','eyes','shirt','tee','pants'):
   c[key]=c[key].lstrip('#').lower()
   if not re.fullmatch('[a-f0-9]{6}',c[key]):raise ValueError(key+' requiere 6 dígitos hexadecimales')
- for key,lo,hi in [('height',145,210),('build',.85,1.17),('face',.9,1.1),('jaw',.87,1.12),('nose',.8,1.2),('cheeks',.94,1.06),('eye_spacing',.94,1.06),('mouth',.9,1.1),('seed',0,2**32-1)]:
-  if not lo<=c[key]<=hi:raise ValueError(f'{key} fuera del rango {lo}–{hi}')
+ validate(c)
+ if type(c['seed'])!=int or not 0<=c['seed']<=2**32-1:raise ValueError('Semilla fuera de rango')
  if c['face_shape'] not in PROFILES:raise ValueError('Usar una forma de rostro válida: '+', '.join(PROFILES))
  if c['sex'] not in ('female','male') or c['detail'] not in LEVELS:raise ValueError('Revisar sex o detail')
  if type(c['seed'])!=int or c['cut'] not in ['swept','short','bald','ponytail'] or any(type(c[k])!=bool for k in ('beard',*ITEMS)):raise ValueError('Revisar seed, cut, beard y accesorios')
@@ -64,14 +66,17 @@ def recipe(args):
  return c
 def main():
  ap=argparse.ArgumentParser(description='Humanos 3D con rig FK y presupuesto por LOD.')
- ap.add_argument('--out',type=Path,required=True)
+ ap.add_argument('--list-controls',action='store_true',help='Mostrar los controles anatómicos y sus límites')
+ ap.add_argument('--out',type=Path)
  src=ap.add_mutually_exclusive_group()
  src.add_argument('--base');src.add_argument('--preset',choices=PRESETS,default='mateo')
  ap.add_argument('--accessories',nargs='+',choices=(*ITEMS,'none'),help='Reemplazar la selección completa. Usar --cap o --no-cap para cambios individuales.')
  for key,value in DEFAULT.items():
   if type(value)==bool:ap.add_argument('--'+key,action=argparse.BooleanOptionalAction,default=None)
   elif key=='face_shape':ap.add_argument('--face-shape',choices=PROFILES)
-  elif key=='eye_spacing':ap.add_argument('--eye-spacing',type=float)
+  elif key in CONTROLS:
+   spec=CONTROLS[key]
+   ap.add_argument('--'+key.replace('_','-'),type=type(value),help=f'{spec.label} ({spec.low}–{spec.high})')
   elif key=='sex':ap.add_argument('--sex',choices=['male','female'])
   elif key=='detail':ap.add_argument('--detail',choices=LEVELS)
   elif key=='triangles':ap.add_argument('--triangles',type=int,nargs='+')
@@ -79,7 +84,11 @@ def main():
  ap.add_argument('--portrait',action='store_true',help='Añadir retratos frontal y tres cuartos de cada nivel')
  ap.add_argument('--demo',action='store_true',help='Incluir el clip de diagnóstico en los archivos finales')
  ap.add_argument('--samples',type=int,default=8)
- args=ap.parse_args(); c=recipe(args)
+ args=ap.parse_args()
+ if args.list_controls:return describe()
+ if args.out is None:ap.error('Falta --out')
+ try:c=recipe(args)
+ except ValueError as e:ap.error(str(e))
  blender=shutil.which('blender')
  if not blender:raise SystemExit('Requiere Blender 4.3 en PATH')
  import geometry

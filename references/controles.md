@@ -1,5 +1,9 @@
 # Control de calidad y extensión
 
+## Cambios anatómicos
+
+Consultar [parámetros y rangos](parametros.md). Los campos se registran en `scripts/controls.py`. Las correcciones locales de la cara se aplican antes de los perfiles generales, en `features.py` y `human.py`. Los puntos del cuerpo y las articulaciones se comparten en `anatomy.py`. Verificar que las capas se muevan juntas en flexión, especialmente las mangas y el reloj. Si el personaje lleva mochila, inspeccionar ambos tirantes. Con gorra y aros, revisar también ambos perfiles y el movimiento de cabeza. Una prenda amplia puede ocultar parte de un cambio corporal.
+
 ## Presupuesto por personaje
 
 - Para un humano lejano partir con 15.000 a 30.000, para distancia media 45.000 a 90.000 y para primeros planos 150.000 a 400.000. En una solicitud de detalle máximo usar 3.000.000 como techo inicial. Respetar siempre el objetivo explícito y distinguir máximo por personaje de máximo del lote. Si se da un total de escena repartirlo primero.

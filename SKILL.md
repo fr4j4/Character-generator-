@@ -1,6 +1,6 @@
 ---
 name: crear-personajes-3d
-description: Crear hombres y mujeres 3D animables de una misma familia visual con doce plantillas, seis formas de rostro, gorras, mochilas, carteras, bolsas, teléfonos, relojes y joyería, NPC para simuladores, variantes del personaje Mateo, personajes con rig y pesos, niveles de detalle o presupuestos de triángulos. Usar para generar y verificar archivos Blender y GLB compatibles con Godot, conservar identidad visual y variar parámetros sin rediseñar el cuerpo.
+description: Crear hombres y mujeres 3D animables de una misma familia visual con 100 parámetros anatómicos, doce plantillas, seis formas de rostro, gorras, mochilas, carteras, bolsas, teléfonos, relojes y joyería, NPC para simuladores, variantes del personaje Mateo, personajes con rig y pesos, niveles de detalle o presupuestos de triángulos. Usar para generar y verificar archivos Blender y GLB compatibles con Godot, conservar identidad visual y variar parámetros sin rediseñar el cuerpo.
 ---
 
 # Crear personajes 3D animables
@@ -35,6 +35,20 @@ python3 -B "$SKILL/scripts/create.py" --out "$PWD/salida" --preset mateo --trian
 4. Usar `--demo` si se solicita una animación, una prueba de funcionamiento o un ejemplo inicial con rig. Genera un clip de dos segundos que vuelve al reposo. Sin ese argumento también se genera el esqueleto completo y los pesos, sin clips. Para otra acción animar el rig en una copia y comprobar la nueva acción.
 5. Leer el resultado de la consola y el archivo `*-control.json`. Comprobar que `anatomy_cm` coincida en todos los niveles de cada personaje. Abrir las imágenes de frente, espalda y prueba si existe. Revisar silueta, ojos, pelo, continuidad de hombros y ropa, manos, rodillas y contacto de los pies. Comparar variantes a igual encuadre. Corregir los defectos visibles y repetir la verificación antes de entregar. Para Godot, presupuestos ajustados, cambios de anatomía o errores consultar [references/controles.md](references/controles.md).
 6. Guardar y entregar los archivos solicitados. Por defecto incluir GLB, Blender, vista y receta reutilizable. En lotes grandes agrupar por identidad. Informar el número real de triángulos de cada GLB, si hay un clip y las limitaciones pertinentes. No incluir archivos temporales ni carpetas del motor.
+
+## Ajustar anatomía sin escribir código
+
+Usar el [catálogo de 100 controles](references/parametros.md) o ejecutar `python3 -B "$SKILL/scripts/create.py" --list-controls`. Hay 24 de cuerpo, 36 de rostro y 40 de detalle. Empezar por una plantilla o una receta anterior. Aplicar solo los cambios pedidos, con un directorio de salida distinto. Las claves JSON como `head_scale` se escriben `--head-scale` en el comando. El valor central general es 1 salvo la estatura en centímetros. Revisar los valores de la plantilla antes de cambiar un control.
+
+| Objetivo | Argumentos sugeridos |
+|---|---|
+| Hombros más amplios y brazos definidos | `--shoulders 1.06 --muscle 1.06 --upper-arm 1.04` |
+| Mayor volumen de cintura y abdomen | `--adiposity 1.06 --waist 1.04 --abdomen 1.04` |
+| Cambiar la silueta conservando el rostro | `--hips 1.05 --thighs 1.04 --calves 1.02` |
+| Mejillas más llenas y pómulos altos | `--cheeks 1.04 --malar-height 1.04 --portrait` |
+| Afinar punta nasal y labios | `--tip-width 0.96 --upper-lip 0.98 --lower-lip 0.97 --portrait` |
+
+En una variante nueva, mover pocos controles a la vez y conservar la semilla. Para cambios pequeños usar pasos de 0.02 a 0.04. Guardar la receta resuelta con todos sus valores. Para detalles de ojos, cejas, nariz, boca u orejas, revisar retratos de frente y tres cuartos, preferiblemente con 100.000 triángulos o más. En baja se pierden detalles pequeños. La edición define la geometría en reposo. El rig corporal anima el resultado.
 
 ## Rostros
 

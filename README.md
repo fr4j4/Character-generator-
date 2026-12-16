@@ -4,6 +4,40 @@ Generador de hombres y mujeres animables para Blender y Godot. Parte de una rece
 
 ![Mateo en reposo, en movimiento y de espaldas](examples/Mateo/vistas.jpg)
 
+## 100 controles anatómicos
+
+El [catálogo](references/parametros.md) reúne 24 controles corporales, 36 faciales y 40 de detalle. Cada clave se puede ajustar desde la línea de comandos o en la receta JSON. Las doce plantillas y las seis formas de cara son puntos de partida adicionales. Las recetas anteriores heredan valores neutros en las claves nuevas.
+
+![Rostros de Ana y Bruno en la base y dos variaciones](examples/Controles/Rostros-100.jpg)
+
+En cada fila se mantienen el peinado, los colores, la estatura y la ropa. A refuerza la musculatura, los hombros y la mandíbula. B añade volumen en el abdomen y modifica las mejillas, los ojos y los labios. Los cambios se aplican antes de simplificar cada malla. El GLB lleva la forma final y el esqueleto corporal de 53 huesos. La edición de rasgos se realiza al generar el modelo.
+
+![Siluetas de los mismos personajes](examples/Controles/Cuerpos-100.jpg)
+
+### Usar los controles
+
+Ejecutar desde la raíz del proyecto tras instalar las dependencias indicadas más abajo.
+
+```bash
+python scripts/create.py --list-controls
+python scripts/create.py --preset ana --name Ada --muscle 1.06 --shoulders 1.04 --iris-size 1.05 --chin-width 1.04 --portrait --demo --triangles 100000 15000 --out salida-ada
+python scripts/create.py --base examples/Controles/BrunoV-receta.json --name Luis --upper-lip 1.03 --portrait --out salida-luis
+```
+
+En JSON se escribe `upper_lip` y en el comando `--upper-lip`. El valor 1 es neutro salvo para la estatura, expresada en centímetros. Los valores son intensidades de deformación. Conservar la receta para generar todos los niveles de una misma identidad. Ver [seis recetas de ejemplo](examples/Controles/).
+
+### Medir los resultados
+
+La [tabla de mediciones](examples/Controles/Controles-100.csv) compara el mínimo y el máximo de cada control en Ana y Mateo. Las últimas columnas miden en milímetros el mayor desplazamiento de un vértice, incluyendo el cambio de escala por estatura. Se usa la superficie de diseño con presupuesto de 80.000 antes de reducir polígonos. Este dato no equivale a un cambio de perímetro ni garantiza que un detalle sea perceptible en todos los niveles.
+
+```bash
+python -m unittest discover -s tests
+python tests/audit_controls.py ana > ana.csv
+python tests/audit_controls.py mateo > mateo.csv
+```
+
+La auditoría recorre los dos extremos de los 100 controles, detecta geometría no finita, falta de efecto y desplazamientos idénticos. Para probar un teléfono con la animación de diagnóstico, ejecutar `blender -b modelo.blend -t 4 --python-exit-code 1 -P tests/check_phone.py`. El generador calcula la separación respecto de la mano ya simplificada. Las poses propias pueden requerir ajustar el agarre. En combinaciones extremas revisar la ropa y los accesorios en movimiento.
+
 ## Doce personajes y seis formas de rostro
 
 ![Retratos de los doce personajes](examples/Rostros/Rostros.jpg)
