@@ -10,6 +10,8 @@
 
 ## Habla
 
+Para un diálogo con voz, usar `scripts/lipsync.py` o `tools/face_talk.sh`, que ponen los visemas solos a partir de las palabras con tiempos y suman actuación y gestos. Ver [habla.md](habla.md). Lo que sigue sirve para armar a mano una secuencia corta sin audio.
+
 1. Pasar el texto a fonemas y cada fonema a su visema (`viseme_*`, ver `expresiones.md`).
 2. Poner cada visema en el centro de su fonema con `blend` de 3 a 4 cuadros. Las consonantes bilabiales (`viseme_mbp`) deben cerrar del todo aunque duren poco.
 3. Mezclar la emoción encima con `base`: `{"base": "viseme_a", "mouthSmileLeft": 0.3, "mouthSmileRight": 0.3, "cheekSquintLeft": 0.3, "cheekSquintRight": 0.3}`.

@@ -46,4 +46,4 @@ Huesos: `jaw_open` abre la boca con la mandíbula (los labios se separan en form
 - **Pensar**: `doubt`, `thinking`, `confused`, `concentration`.
 - **Visemas (español)**: `viseme_a`, `viseme_e`, `viseme_i`, `viseme_o`, `viseme_u`, `viseme_mbp`, `viseme_f`, `viseme_tdnl`, `viseme_s`, `viseme_ch`.
 
-Los visemas cubren el español: `viseme_a`, `viseme_e`, `viseme_i`, `viseme_o`, `viseme_u`, `viseme_mbp` (m, b, p, v), `viseme_f`, `viseme_tdnl` (t, d, n, l, r), `viseme_s` (s, z, c suave) y `viseme_ch` (ch, y, ll). Para k, g y j usar `viseme_e` con `strength` 0,6.
+Los visemas cubren el español: `viseme_a`, `viseme_e`, `viseme_i`, `viseme_o`, `viseme_u`, `viseme_mbp` (m, b, p, v), `viseme_f`, `viseme_tdnl` (t, d, n, l, r), `viseme_s` (s, z, c suave) y `viseme_ch` (ch, y, ll). `lipsync.py` lleva k, g, j y qu a `viseme_tdnl`, y ñ a `viseme_ch`.

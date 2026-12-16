@@ -1,6 +1,6 @@
 ---
 name: character-face
-description: Dar expresiones, gestos, parpadeos, mirada y visemas a la cara de un personaje del generador (rig facial basic con 31 morfos ARKit y mandíbula), crear expresiones propias, revisar párpados, boca y dientes en primeros planos y grabar videos de transiciones. Usar cuando el pedido es sobre la cara, las emociones o el habla de un personaje ya generado o por generar.
+description: Dar expresiones, gestos, parpadeos, mirada y visemas a la cara de un personaje del generador (rig facial basic con 31 morfos ARKit y mandíbula), crear expresiones propias, hacer hablar al personaje con una voz (labios sincronizados, emociones que cambian por palabra, cejas, mirada y cabeza que actúan solas), revisar párpados, boca y dientes en primeros planos y grabar videos. Usar cuando el pedido es sobre la cara, las emociones, el habla o la actuación de un personaje ya generado o por generar.
 ---
 
 # Caras y expresiones de personajes
@@ -27,7 +27,8 @@ La cara se anima con datos. Una expresión es un JSON con valores de 0 a 1 por m
 | Lámina de todas las expresiones | `blender -b X.blend -P "$ROOT/tools/face_render.py" -- lamina sheet 32 360 0,30` y luego `python3 "$ROOT/tools/face_sheet.py" lamina.jpg lamina` |
 | Video de transiciones | `blender -b X.blend -P "$ROOT/tools/face_render.py" -- cuadros video 64 720 secuencia.json`, luego ffmpeg a 24 fps |
 | Revisión completa (dos personajes) | `bash "$ROOT/tools/face_review.sh" revision 64 720` |
-| Personaje hablando con una voz | `bash "$ROOT/tools/face_talk.sh" salida voz.mp3 palabras.json mateo sad 64 720` (palabras con tiempos `[{"text","start","end"}]`, como las da ElevenLabs o Whisper; `scripts/lipsync.py` arma la pista de visemas). Para que actúe, el 9.º argumento es un guion `[{"word": "casa", "pose": "sad", "blend": .7}, ...]` (ejemplo en `examples/Habla/actuacion.json`); los gestos automáticos (cejas en el énfasis, mirada, cabeza) van siempre salvo `GESTURES=0` |
+| Personaje hablando con una voz y actuando | `bash "$ROOT/tools/face_talk.sh" salida voz.mp3 palabras.json mateo worried 64 720 10 actuacion.json` (ver [references/habla.md](references/habla.md); ejemplo en `examples/Habla/`) |
+| Solo la pista de habla, para otro motor | `python3 -B "$ROOT/scripts/lipsync.py" palabras.json pista.json --base worried --acting actuacion.json` |
 
 ## Flujo
 
@@ -37,9 +38,13 @@ La cara se anima con datos. Una expresión es un JSON con valores de 0 a 1 por m
 4. Resolver con `scripts/face.py`. Si hay avisos (clave desconocida, valor fuera de rango, ciclo de bases), corregir la expresión, no los rangos.
 5. Aplicar en Blender con `face.apply_pose(None, valores)` o en otro motor con los morph targets del GLB y los huesos `Jaw`, `LeftEye`, `RightEye`.
 6. Revisar en primeros planos de ojos y boca, de frente y a 35°, con la lista de [references/verificacion.md](references/verificacion.md).
-7. Para habla o animación, seguir [references/animacion.md](references/animacion.md): visemas, transiciones suaves y parpadeo.
+7. Para un personaje que habla, seguir [references/habla.md](references/habla.md). Escribir siempre un guion de actuación: la emoción cambia en las palabras que la provocan, y los gestos automáticos (cejas en el énfasis, mirada que se mueve y se aparta en las pausas, cabeza que asiente, parpadeos) se suman solos. Una sola expresión fija durante todo el diálogo se ve sin vida.
+8. Para animación sin voz (transiciones entre expresiones), seguir [references/animacion.md](references/animacion.md).
 
 ## Usar la cara en otro motor
+
+Para habla, la pista de `lipsync.py` ya trae cada cuadro resuelto, cabeza incluida (ver [references/habla.md](references/habla.md)).
+
 
 El GLB trae 31 morph targets con nombres ARKit en la piel, cejas, pestañas y labios, y los tres huesos hijos de `Head`. `Jaw` gira sobre su eje X local para abrir la boca; los ojos giran sobre Z (guiñada) y X (cabeceo). `resolve` suma un poco de `eyeBlink` al mirar abajo y de `eyeWide` al mirar arriba: si el motor mueve los ojos por su cuenta, hacer lo mismo para que el párpado siga al iris.
 
@@ -49,6 +54,7 @@ Entregar el GLB, el `.blend`, el JSON de expresiones propias y los primeros plan
 
 ## Límites
 
+- La cabeza solo se mueve en las pistas de habla (`track`). El cuerpo no acompaña.
 - No hay correctivos entre morfos (por ejemplo, sonrisa con la boca muy abierta) ni lengua móvil.
 - Los dos ojos comparten guiñada: no hay convergencia.
 - Con 30.000 triángulos los labios se ven facetados; para primeros planos usar 150.000 o más.
