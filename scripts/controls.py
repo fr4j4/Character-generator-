@@ -120,7 +120,7 @@ CONTROLS = {
     'finger_girth': Control('Mano', 'Dedos', 'Grosor de dedos', 0.9, 1.1),
     'knuckle_size': Control('Mano', 'Dedos', 'Volumen de nudillos', 0.9, 1.1),
     'nail_length': Control('Mano', 'Uñas', 'Largo libre de la uña', 0.9, 1.2),
-    'joint_laxity': Control('Mano', 'Articulaciones', 'Escala de los rangos articulares de la mano', 0.85, 1.15,
+    'joint_laxity': Control('Mano', 'Articulaciones', 'Escala de los rangos articulares de todo el cuerpo', 0.85, 1.15,
                             affects_mesh=False),
 }
 
