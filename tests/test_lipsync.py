@@ -26,3 +26,19 @@ class Lipsync(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Acting(unittest.TestCase):
+    def test_acting_and_gestures(self):
+        words = [{'text': 'Nadie', 'start': .1, 'end': .5}, {'text': 'volvió.', 'start': .6, 'end': 1.2},
+                 {'text': 'Pasos', 'start': 2., 'end': 2.5}]
+        acting = [{'word': 'pasos', 'pose': 'fear', 'blend': .4}]
+        frames = lipsync.track(words, fps=24, duration=3., acting=acting)
+        self.assertLess(frames[10]['eyeWideLeft'], .3)
+        self.assertGreater(frames[60]['eyeWideLeft'], .8)  # el miedo llega con «pasos»
+        self.assertTrue(any(abs(f['head_pitch']) > 1 for f in frames))
+        self.assertTrue(len({round(f['eye_yaw'], 1) for f in frames}) > 3)  # la mirada se mueve
+        still = lipsync.track(words, fps=24, duration=3., amount=0.)
+        self.assertEqual({f['head_yaw'] for f in still}, {0.})
+        with self.assertRaises(ValueError):
+            lipsync.track(words, acting=[{'word': 'casa', 'pose': 'sad'}])

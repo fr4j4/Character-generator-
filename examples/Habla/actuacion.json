@@ -1,0 +1,8 @@
+[
+ {"at": 0, "pose": {"base": "worried", "strength": 0.7}, "blend": 0.1},
+ {"word": "casa", "pose": {"base": "sad", "browInnerUp": 1}, "blend": 0.7},
+ {"word": "luces", "pose": {"base": "suspicious", "strength": 0.55}, "blend": 0.6},
+ {"word": "noche", "pose": {"base": "worried", "eyeWideLeft": 0.3, "eyeWideRight": 0.3}, "blend": 0.8},
+ {"word": "pasos", "pose": {"base": "fear", "strength": 0.75}, "blend": 0.5},
+ {"word": "piso", "pose": {"base": "fear", "strength": 0.55, "eye_pitch": 6}, "blend": 0.8}
+]
