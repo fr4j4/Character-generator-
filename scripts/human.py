@@ -415,7 +415,7 @@ for i,(el,wr,axis) in enumerate(zip(elbows[:1],[LW,RW],[[.44,.89,.04],[.47,.04,.
   for u in polar(12):tube(tee,o+xyz(sin(u)*A([1.54,1.84]),-.63,cos(u)*A([1.54,1.84])),.051,n=6)
   for u,r in [(.86,1.55),(-1.06,1.16)]:tube(brass,A([o+[0,-.7,0],o+[r*sin(u),-.7,r*cos(u)]]),.069,n=6)
   ball(steel,o+[2.22,0,0],[.24,.31,.34],n=12,h=9)
-nail=mat('Uñas','d79880',.37);moon=mat('Borde ungueal','e1b399',.42);wrinkle=mat('Nudillos','ad6950',.64)
+nail=mat('Uñas','dfa58f',.22);moon=mat('Borde ungueal','e1b399',.42);wrinkle=mat('Nudillos','ad6950',.64)
 HAND=dict(palm=recipe['palm_width'],girth=recipe['finger_girth'],knuckle=recipe['knuckle_size'],nail=recipe['nail_length'])
 def finger(points,r,ref,thumb=False):
  p=path(points,51)
@@ -435,36 +435,59 @@ def finger(points,r,ref,thumb=False):
  # Same section as tube(), then local relief: each phalanx stays a rigid segment,
  # the dorsal knuckles protrude, the palmar creases sink at the joints and the
  # fingertip pad is fuller and broader than its dorsal side under the nail.
- t=polar(24);cs,sn=powr(cos(t),.9),powr(sin(t),.9)
- dorsal=sn*(-1 if flip else 1)
+ sign=-1 if flip else 1
+ bt=b*sign
  i=np.arange(len(p))[:,None]
- relief=np.zeros((len(p),len(t)))
- for j,amount in ([(22,.12),(35,.1)] if thumb else [(22,.15),(35,.1)]):
-  relief+=amount*HAND['knuckle']*g((i-j)/2.1)*np.maximum(dorsal,0)**2-.06*g((i-j+1)/1.3)*np.maximum(-dorsal,0)**2
- # The pad is a long palmar dome from the distal crease up to the nail edge.
- relief+=.16*g((i-43.5)/4.6)*np.maximum(-dorsal,0)**1.3
- # Folds of skin rise along both sides of the nail.
- relief+=.07*g((i-41.5)/3.2)*g((dorsal-.6)/.2)
- bt=b*(-1 if flip else 1)
  # Distal phalanx: wider than deep, flat under the nail, its end lifted toward
  # the nail edge so the pad curls up to meet it instead of a centred round cap.
  tipzone=smooth((i[:,0]-37)/7)
  # The end tapers gently over the last centimetre, without a bulb.
  taper=1-.13*smooth((i[:,0]-41)/9)
  lateral=taper*(1-.04*tipzone)
- depth=np.where(dorsal[None,:]>0,1-.22*tipzone[:,None],1.)*taper[:,None]
  lift=(.42*w*smooth((i[:,0]-42)/8)**1.5)[:,None]*b
- grid(skin,p[:,None,:]+lift[:,None,:]+(1+relief)[...,None]*(a[:,None,:]*(cs[None,:]*lateral[:,None])[...,None]*w[:,None,None]+bt[:,None,:]*(sn[None,:]*depth)[...,None]*(w*.95)[:,None,None]),True,True)
+ def surface(t):
+  # Same section as tube(), then local relief: each phalanx stays a rigid segment,
+  # the dorsal knuckles protrude, the palmar creases sink at the joints.
+  cs,sn=powr(cos(t),.9),powr(sin(t),.9)
+  dorsal=sn*sign
+  relief=np.zeros((len(p),len(t)))
+  for j,amount in ([(22,.12),(35,.1)] if thumb else [(22,.15),(35,.1)]):
+   relief+=amount*HAND['knuckle']*g((i-j)/2.1)*np.maximum(dorsal,0)**2-.06*g((i-j+1)/1.3)*np.maximum(-dorsal,0)**2
+  # The pad is a long palmar dome from the distal crease up to the nail edge.
+  relief+=.16*g((i-43.5)/4.6)*np.maximum(-dorsal,0)**1.3
+  # Folds of skin rise along both sides of the nail.
+  relief+=.07*g((i-41.5)/3.2)*g((dorsal-.6)/.2)
+  depth=np.where(dorsal[None,:]>0,1-.22*tipzone[:,None],1.)*taper[:,None]
+  return p[:,None,:]+lift[:,None,:]+(1+relief)[...,None]*(a[:,None,:]*(cs[None,:]*lateral[:,None])[...,None]*w[:,None,None]+bt[:,None,:]*(sn[None,:]*depth)[...,None]*(w*.95)[:,None,None])
+ grid(skin,surface(polar(24)),True,True)
  # Joints, then the dorsal direction at each bone midpoint. The rig rolls each bone from it.
  geo.digits.append((rigid[[5,22,35,50]]@geo.M.T+geo.D).tolist())
  geo.dorsal.append((b[[13,28,42]]@geo.M.T).tolist())
- k=43
- m=stack([a[k],b[k],c[k]],-1)
- # A longer free edge grows past the fingertip, the cuticle stays in place.
- # The plate sits proud of the flattened dorsum and covers most of its width.
- pos=p[k]+lift[k]+b[k]*(.95*w[k]*(1-.22*tipzone[k])*taper[k]-.05*r)+c[k]*(.1*r+.77*r*(HAND['nail']-1))
- ball(nail,pos,[.6*r,.14*r,.8*r*HAND['nail']],m,24,14,.6)
- z=L(-.49,.49,17);tube(moon,pos+(xyz(z,.114-.19*z**2,.63-.51*z**2)*r)@m.T,.039,n=6)
+ # Nail plate: a thin shell that follows the dorsal curvature, sunk under the
+ # proximal and lateral folds, its free edge running a little past the pad.
+ from scipy.interpolate import RegularGridInterpolator as RGI
+ t0=sign*pi/2;T=L(t0-1.3,t0+1.3,105);S=surface(T);axis=p+lift
+ sample=RGI((np.arange(len(p)),T),S)
+ centre=RGI((np.arange(len(p)),),axis)
+ v=L(0,1,17)[:,None];phi=polar(20)[None,:];across=cos(phi)
+ span=1.02*(.84+.16*smooth(v/.3))
+ rows=np.broadcast_to(37.3+9.2*v,(17,20))
+ top=sample(np.stack([rows,t0+span*across],-1))
+ out=unit(top-centre(rows[...,None]))
+ offset=.048*r-.06*r*(1-smooth(v/.16))-.045*r*smooth((abs(across)-.72)/.28)
+ shell=top+out*(offset+.024*r*sin(phi))[...,None]
+ # Free edge: continue the last row along the finger and round its corners.
+ e=L(0,1,6)[1:,None]
+ grow=(.14+.55*(HAND['nail']-1))*r
+ edge=shell[-1][None]+c[49][None,None,:]*(e*grow)[...,None]
+ edge=shell[-1][None].mean(1,keepdims=True)+(edge-shell[-1][None].mean(1,keepdims=True))*np.sqrt(np.clip(1-(e*.93)**2,0,1))[...,None]+c[49]*(e*grow)[...,None]*(1-np.sqrt(np.clip(1-(e*.93)**2,0,1)))[...,None]
+ plate=np.concatenate([shell,edge])
+ normal=np.cross(plate[8,1]-plate[8,0],plate[9,0]-plate[8,0])
+ grid(nail,plate,True,True,np.dot(normal,out[8,0])<0)
+ # Lunula just in front of the cuticle.
+ k=4;arc=sample(np.stack([np.full(13,rows[k,0]),t0+span[k]*L(-.62,.62,13)],-1))
+ arc+=unit(arc-centre(np.full(13,rows[k,0])[:,None]))*(offset[k].max()+.026*r)
+ tube(moon,arc,.024,n=6)
  for j in ([22,35] if not thumb else [34]):
   for dz in [-.11,.11]:
    t=L(-.7,.7,14);s=.017

@@ -121,12 +121,23 @@ def weights(section,points,bones):
             err=rel-np.clip((rel@d)/(d@d),0,1)[:,None]*d
             distance=np.einsum('ij,ij->i',err,err)
             better=distance<nearest;nearest[better]=distance[better];owner[better]=j
+    # Dorsal normal of the palm. Over the knuckles the skin stretches across a
+    # longer span than in the palmar crease, so it never tears at the bend.
+    wr=bones[hand][0]
+    dorsal=np.cross(bones[side+'IndexProximal'][0]-wr,bones[side+'LittleProximal'][0]-wr)
+    dorsal/=np.linalg.norm(dorsal)
+    if (bones[side+'ThumbDistal'][1]-wr)@dorsal>0:dorsal=-dorsal
     for j,chain in enumerate(chains):
         ii=ids[owner==j];prev=np.ones(len(ii))
         for m,n in enumerate(chain):
             h,t,_=bones[n];d=t-h
             # Narrow blends keep each phalanx rigid and fold the skin at the joint.
-            transition=ramp((((points[ii]-h)@(d/np.linalg.norm(d)))+(.5 if not m else .32))/(2.4 if not m else .64))
+            along_bone=(points[ii]-h)@(d/np.linalg.norm(d))
+            if m==0:
+                top=ramp(((points[ii]-h)@dorsal+.2)/.8)
+                transition=ramp((along_bone+.5+.6*top)/(1.2+2.4*top))
+            else:
+                transition=ramp((along_bone+.32)/.64)
             active=np.minimum(prev,transition)
             if m==0:active*=b[ii]
             w[hand if not m else chain[m-1]][ii]-=active
