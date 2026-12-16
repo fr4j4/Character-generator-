@@ -53,12 +53,15 @@ class Neutral(unittest.TestCase):
 
     def test_basic_only_touches_the_face(self):
         none, basic = surfaces('mateo'), surfaces('mateo', face_rig='basic')
-        rest = lambda items: [(s, k, v) for s, k, v, _ in items if not s.startswith('01')]
+        # El cuello termina bajo la mandíbula (no asoma dentro de la boca abierta); el resto queda igual.
+        rest = lambda items: [(s, k, v) for s, k, v, _ in items if not s.startswith(('01', '04'))]
         for (s, k, v), (s2, k2, v2) in zip(rest(none), rest(basic)):
             self.assertEqual((s, k), (s2, k2))
             np.testing.assert_array_equal(v, v2)
+        neck = lambda items: next(v for s, k, v, _ in items if s.startswith('04'))
+        self.assertLess(neck(basic)[:, 2].max(), 159)
         names = {(s, k) for s, k, _, _ in basic}-{(s, k) for s, k, _, _ in none}
-        self.assertEqual(names, {('01 Rostro', k) for k in face.MOUTH_INNER})
+        self.assertEqual(names, {('01 Rostro', k) for k in (*face.MOUTH_INNER, 'Pestañas')})
 
 
 class Basic(unittest.TestCase):
@@ -115,7 +118,7 @@ class Basic(unittest.TestCase):
         low = face.jaw_weights('Piel', np.array([edge(t, -1) for t in (-.5, 0., .3)]+[[0., 8., seam-3]]))
         self.assertLess(up.max(), .01)
         self.assertGreater(low.min(), .9)
-        self.assertEqual(face.jaw_weights('Piel', np.array([[0., -3., seam-3]]))[0], 0)
+        self.assertEqual(face.jaw_weights('Piel', np.array([[0., -6., seam-3]]))[0], 0)
         p = np.array([[0., 7., seam+.5], [0., 7., seam-.9]])
         np.testing.assert_array_equal(face.jaw_weights('Dientes', p), [0, 0])
         np.testing.assert_array_equal(face.jaw_weights('Dientes inferiores', p), [1, 1])
@@ -142,6 +145,9 @@ class Basic(unittest.TestCase):
             if name.startswith('eyeBlink'):
                 self.assertEqual(np.abs(face.field(name, mouth, 'Piel')).max(), 0)
                 self.assertLess(np.abs(face.field(name, brow, 'Piel')).max(), 1e-6)
+        # Una ceja baja (cola a ,9 cm sobre el centro del ojo) no se mueve al parpadear.
+        tail = np.array([[5.3, 7.9, .9], [4.6, 8.3, 1.]])
+        self.assertEqual(np.abs(face.field('eyeBlinkLeft', tail, 'Cabello')).max(), 0)
         # Cada lado actúa sobre su propio ojo y su propia comisura (izquierda = +x).
         blink = face.field('eyeBlinkLeft', np.array([[3.12, 8.3, .6], [-3.12, 8.3, .6]]), 'Piel')
         self.assertLess(blink[0, 2], -.3)
@@ -160,7 +166,8 @@ class Basic(unittest.TestCase):
             zu, zl = face.lids(np.array(e))
             p = np.array([[3.12+e, 8.3, float(zu)], [3.12+e, 8.3, float(zl)]])
             moved = p[:, 2]+face.field('eyeBlinkLeft', p, 'Piel')[:, 2]
-            np.testing.assert_allclose(moved, zl+.12*(zu-zl), atol=1e-9)
+            zm = zl+.12*(zu-zl)  # el borde superior baja ,06 más y se solapa con el inferior
+            np.testing.assert_allclose(moved, [zm-.06, zm], atol=1e-9)
 
 
 class Expressions(unittest.TestCase):
@@ -250,6 +257,9 @@ class Character(unittest.TestCase):
         self.assertGreater(info['mouth_boundary_edges'], 10)  # la boca está abierta en la piel
         self.assertEqual(info['interior_covered'], 1.)  # cerrada, nada del interior asoma
         self.assertEqual((info['eyes_covered_blink_jaw18'], info['eyes_poking']), (1., []))
+        # Toda expresión con un ojo cerrado lo tapa entero, mirado de frente, de lado, desde arriba y desde abajo.
+        self.assertGreaterEqual(info['closed_checked'], 4)
+        self.assertEqual(info['eyes_visible_when_closed'], {})
 
     def test_default_character_keeps_53_bones(self):
         with tempfile.TemporaryDirectory() as tmp:

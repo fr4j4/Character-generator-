@@ -105,7 +105,7 @@ def surfaces(config,limit):
  palette={'Piel':recipe['skin'],'Cabello':recipe['hair'],'Avellana':recipe['eyes'],
           'Algodón':recipe['tee'],'Sarga verde petróleo':recipe['shirt'],'Chino':recipe['pants']}
  for base,family in [('Piel',['Pómulo','Pliegues','Labio','Bermellón','Nudillos','Uñas','Borde ungueal']),
-                     ('Cabello',['Mechones','Castaño','Puntas','Barba','Vello fino']),
+                     ('Cabello',['Mechones','Castaño','Puntas','Barba','Vello fino','Pestañas']),
                      ('Sarga verde petróleo',['Puños','Costura de sarga','Interior del puño','Vista']),
                      ('Chino',['Pespunte','Dobladillo','Sombra']),('Algodón',['Ribete'])]:
   rgb=lambda c:A(list(bytes.fromhex(c)),float)

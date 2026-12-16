@@ -2,7 +2,7 @@
 
 blender -b personaje.blend -P tools/face_render.py -- <salida> sheet <muestras> <lado_px> [ángulos]
 blender -b personaje.blend -P tools/face_render.py -- <salida> video <muestras> <lado_px> <secuencia.json>
-blender -b personaje.blend -P tools/face_render.py -- <salida> closeup <muestras> <lado_px> <eyes|mouth> <expresiones> [ángulos]
+blender -b personaje.blend -P tools/face_render.py -- <salida> closeup <muestras> <lado_px> <eyes|eye|mouth> <expresiones> [ángulos]
 
 La secuencia es una lista [{"pose": <expresión o {"base":..., ...}>, "hold": cuadros, "blend": cuadros}].
 Entre dos poses se interpola cada valor (morfos y grados de mandíbula y mirada) con una curva
@@ -35,11 +35,11 @@ cam = sc.camera
 
 
 def frame(angle, size=None, region=None):
-    """Cámara ortográfica sobre el rostro (de las cejas al mentón), los ojos o la boca, girada `angle` grados."""
+    """Cámara ortográfica sobre el rostro (de las cejas al mentón), los ojos, el ojo izquierdo o la boca, girada `angle` grados."""
     span = eye.z-chin.z
-    z = {'eyes': eye.z+.08*span, 'mouth': chin.z+.38*span}.get(region, (eye.z+chin.z)/2+.01)
-    size = size or {'eyes': .9*span, 'mouth': .9*span}.get(region, 2.15*span)
-    t = Vector((0, (head.y+chin.y)/2, z))
+    z = {'eyes': eye.z+.08*span, 'eye': eye.z, 'mouth': chin.z+.38*span}.get(region, (eye.z+chin.z)/2+.01)
+    size = size or {'eyes': .9*span, 'eye': .38*span, 'mouth': .9*span}.get(region, 2.15*span)
+    t = Vector((eye.x if region == 'eye' else 0, (head.y+chin.y)/2, z))
     a = math.radians(angle)
     cam.location = t+4*Vector((math.sin(a), -math.cos(a), .06))
     cam.rotation_euler = (t-cam.location).to_track_quat('-Z', 'Y').to_euler()

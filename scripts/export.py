@@ -18,6 +18,9 @@ def make(k,c,r,met,bump):
  bs.inputs['Base Color'].default_value=color(c);bs.inputs['Roughness'].default_value=r;bs.inputs['Metallic'].default_value=met
  if k=="Piel":bs.inputs["Subsurface Weight"].default_value=.08;bs.inputs["Subsurface Scale"].default_value=.003
  if k=="Boca":bs.inputs['Emission Color'].default_value=color('5a1f1d');bs.inputs['Emission Strength'].default_value=.25
+ # Inside the mouth the teeth get little direct light; a faint glow of their own colour keeps them readable
+ # (as subsurface light does in real teeth) without lighting the cavity.
+ if k in ("Dientes","Dientes inferiores"):bs.inputs['Emission Color'].default_value=color(c);bs.inputs['Emission Strength'].default_value=.22 if k=='Dientes inferiores' else .08
  if k=="Reflejo":bs.inputs['Emission Color'].default_value=color(c);bs.inputs['Emission Strength'].default_value=1.6
  if bump:
   tex=nodes.new('ShaderNodeTexNoise');tex.location=(-600,-200);tex.inputs['Scale'].default_value=1450 if bump<.2 else 950;tex.inputs['Detail'].default_value=3
@@ -76,6 +79,11 @@ for s,k,v,f in objs:
     e=(min(a,poly[i-1]),max(a,poly[i-1]));edges[e]=edges.get(e,0)+1
   edge=np.unique([i for e,c in edges.items() if c==1 for i in e]);edge=edge[((vv[edge]>=low)&(vv[edge]<=high))[:,[0,2]].all(1)]
   edge=set(edge.tolist());ring=edge|{i for poly in f if edge.intersection(poly) for i in poly}
+  # The eyelids too: their morphs fold and unfold small reliefs that a coarse mesh would turn into bumps.
+  # (Only with room to spare: at small budgets the rest of the skin would collapse into long slivers.)
+  bx,lo,hi=2.6,-1.6,2.2
+  for n in (('LeftEye','RightEye') if cap>=80000 else ()):
+   d=vv-np.array(face['bones'][n][0]);ring|=set(np.flatnonzero((abs(d[:,0])<bx)&(d[:,2]>lo)&(d[:,2]<hi)&(d[:,1]>-2)).tolist())
   ob.vertex_groups.new(name='protect').add(sorted(ring),1.,'REPLACE')
  if s.startswith('10') and k=='Piel':
   select(ob)

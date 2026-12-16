@@ -78,4 +78,44 @@ g = pose(jaw_open=16)
 out['open_centre_hit'] = centre_hit(g)
 g = pose(jaw_open=0, blink=0)
 out['closed_centre_hit'] = centre_hit(g)
+# Cada expresión con un ojo cerrado (eyeBlink >= ,9): ninguna parte del globo se ve desde 9 direcciones
+# (frente, ±35° a los lados, ±20° arriba y abajo y sus combinaciones). Mismo cálculo que el render.
+import os
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
+import face as fc
+presets = fc.load_presets()
+
+def eye_hits(graph, side):
+    verts, polys, labels = [], [], []
+    for name, ob in meshes.items():
+        if not name.startswith(('01', '02')):continue
+        ev = ob.evaluated_get(graph)
+        base = len(verts)
+        verts += [(ev.matrix_world @ v.co)[:] for v in ev.data.vertices]
+        for p in ev.data.polygons:
+            polys.append(tuple(base+i for i in p.vertices));labels.append(name.split(' · ')[1])
+    tree = BVHTree.FromPolygons(verts, polys)
+    c = rig.matrix_world @ rig.data.bones[side+'Eye'].head_local
+    r = (rig.matrix_world @ rig.data.bones[side+'Eye'].tail_local-c).length/1.6*1.814  # radio del globo
+    hits = 0
+    for yaw in (0, 35, -35):
+        for pitch in (0, 20, -20):
+            a, b = np.radians(yaw), np.radians(pitch)
+            d = Vector((np.sin(a)*np.cos(b), -np.cos(a)*np.cos(b), np.sin(b)))  # hacia la cámara (-Y es delante)
+            for u in np.linspace(-1.1, 1.1, 23):
+                for w in np.linspace(-.7, .7, 15):
+                    target = c+Vector((u*r, -.9*r, w*r))
+                    h = tree.ray_cast(target+d*10*r, -d)
+                    if h[0] is not None and labels[h[2]] in EYEBALL:hits += 1
+    return hits
+
+closed = {}
+for name in presets:
+    values = fc.resolve(name, presets)[0]
+    for side in ('Left', 'Right'):
+        if values['eyeBlink'+side] >= .9:
+            fc.apply_pose(None, values);bpy.context.view_layer.update()
+            closed[name+' '+side] = eye_hits(bpy.context.evaluated_depsgraph_get(), side)
+out['eyes_visible_when_closed'] = {k: v for k, v in closed.items() if v}
+out['closed_checked'] = len(closed)
 print('FACECHECK ' + json.dumps(out))
