@@ -85,6 +85,8 @@ Para poses, gestos, animación o videos de manos, usar la skill [skills/hands/SK
 
 ## Rostros
 
+Para expresiones, gestos, parpadeo, mirada y visemas de habla, usar la skill [character-face](skills/face/SKILL.md). Requiere `--face-rig basic`.
+
 Elegir una plantilla de la tabla para empezar. Cada fila ofrece una forma de cara en ambas bases adultas. La forma modifica el contorno, el volumen de las mejillas, la inclinación de los ojos, las cejas, la nariz y los labios. Para cambiar de forma sin cambiar el vestuario ni el cuerpo, usar `--face-shape` con la receta actual.
 
 | Forma | `--face-shape` | Mujer | Hombre |
@@ -118,6 +120,10 @@ Elegir una plantilla de la tabla para empezar. Cada fila ofrece una forma de car
 | `--seed` | Semilla entera para las variaciones finas del pelo y vello. Preservarla para la misma persona |
 | `--triangles` | Uno o varios máximos enteros por personaje completo, sin separadores. Cada máximo genera un archivo independiente |
 | `--samples` | Muestras del render. Usar 4 para inspección rápida y 24 o más para presentación |
+
+## Rig facial opcional
+
+`--face-rig basic` (receta `face_rig`) añade los huesos `Jaw`, `LeftEye` y `RightEye` (56 en total), una boca con interior anatómico (dientes, encías, lengua), párpados con grosor y pliegue, y 31 morfos ARKit con 47 expresiones (emociones, gestos y visemas del español). Para usarlos ver [skills/face](skills/face/SKILL.md). Revisión visual: `bash tools/face_review.sh <salida>`. Las expresiones se resuelven con `python scripts/face.py <preset>` desde `presets/face_expressions.json`, que se puede ampliar con `--presets`. Sin la opción, la salida no cambia (53 huesos). Detalles en `references/cara.md`.
 
 ## Accesorios y resolución
 

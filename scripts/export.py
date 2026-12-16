@@ -3,6 +3,7 @@ from pathlib import Path
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import rig
+import face as fc
 from anatomy import design_height
 from mathutils import Vector
 args=sys.argv[sys.argv.index('--')+1:];fn=args[0]
@@ -16,6 +17,7 @@ def make(k,c,r,met,bump):
  m=bpy.data.materials.new(k);m.diffuse_color=color(c);m.use_nodes=True;nodes=m.node_tree.nodes;link=m.node_tree.links.new;bs=nodes.get('Principled BSDF')
  bs.inputs['Base Color'].default_value=color(c);bs.inputs['Roughness'].default_value=r;bs.inputs['Metallic'].default_value=met
  if k=="Piel":bs.inputs["Subsurface Weight"].default_value=.08;bs.inputs["Subsurface Scale"].default_value=.003
+ if k=="Boca":bs.inputs['Emission Color'].default_value=color('5a1f1d');bs.inputs['Emission Strength'].default_value=.25
  if k=="Reflejo":bs.inputs['Emission Color'].default_value=color(c);bs.inputs['Emission Strength'].default_value=1.6
  if bump:
   tex=nodes.new('ShaderNodeTexNoise');tex.location=(-600,-200);tex.inputs['Scale'].default_value=1450 if bump<.2 else 950;tex.inputs['Detail'].default_value=3
@@ -24,7 +26,7 @@ def make(k,c,r,met,bump):
  return m
 
 cap=int(args[1]);demo=bool(int(args[2]));sc.cycles.samples=int(args[3])
-with gzip.open('data.gz','rt') as file:recipe,mats,objs,hand,uv=json.load(file)
+with gzip.open('data.gz','rt') as file:recipe,mats,objs,hand,uv,face=json.load(file)
 mt={k:make(k,*v) for k,v in mats.items()}
 if uv:
  atlas=bpy.data.images.load(os.path.abspath('atlas.png'));atlas.pack()
@@ -40,7 +42,7 @@ root=bpy.data.collections.new('Personaje');sc.collection.children.link(root)
 height=recipe['height']*.01
 max_z=design_height(recipe)
 scale=np.array([1,-1,1])*height/max_z
-parts=[]
+parts=[];source={}
 def tri(ob):
  return sum(len(p.vertices)-2 for p in ob.data.polygons)
 def select(ob):
@@ -50,6 +52,7 @@ def reduce_mesh(ob,ratio):
  select(ob)
  mod=ob.modifiers.new('Presupuesto','DECIMATE')
  mod.ratio=ratio;mod.use_collapse_triangulate=True
+ if 'protect' in ob.vertex_groups:mod.vertex_group='protect';mod.invert_vertex_group=True
  bpy.ops.object.modifier_apply(modifier=mod.name)
  ob.select_set(False)
 for s,k,v,f in objs:
@@ -64,6 +67,16 @@ for s,k,v,f in objs:
  if s in uv:
   layer=mesh.uv_layers.new(name='UVMap')
   for loop in mesh.loops:layer.data[loop.index].uv=uv[s][loop.vertex_index]
+ if face and s=='01 Rostro' and k=='Piel':
+  # Decimation would close the mouth opening: keep the vertices around its edge.
+  lips=np.concatenate([np.array(o[2]) for o in objs if o[0]=='01 Rostro' and o[1] in ('Labio','Bermellón')])
+  low,high=lips.min(0)-.5,lips.max(0)+.5;vv=np.array(v);edges={}
+  for poly in f:
+   for i,a in enumerate(poly):
+    e=(min(a,poly[i-1]),max(a,poly[i-1]));edges[e]=edges.get(e,0)+1
+  edge=np.unique([i for e,c in edges.items() if c==1 for i in e]);edge=edge[((vv[edge]>=low)&(vv[edge]<=high))[:,[0,2]].all(1)]
+  edge=set(edge.tolist());ring=edge|{i for poly in f if edge.intersection(poly) for i in poly}
+  ob.vertex_groups.new(name='protect').add(sorted(ring),1.,'REPLACE')
  if s.startswith('10') and k=='Piel':
   select(ob)
   mesh.remesh_voxel_size=np.clip(.0017*(90000/cap)**.37,.00059,.0023)*height/1.81
@@ -72,6 +85,7 @@ for s,k,v,f in objs:
   bpy.ops.object.modifier_apply(modifier=m.name)
   ob.select_set(False)
  parts.append((ob,s,k))
+ if face and s[:2] in ('01','02') and (s+'|'+k in face['jaw'] or k in fc.EYEBALL):source[ob.name]=(np.array(v)*scale,f)
 # Allocate more faces to facial landmarks and articulated regions than to small trim.
 counts=np.array([tri(ob) for ob,s,k in parts])
 priorities=np.array([{'01':1.7,'02':.7,'03':.73,'04':.5,'05':.75,'06':1.04,'07':1.15,'08':.62,'09':1.1,'10':.44 if k=='Piel' else .36,'11':.38,'AC':1.12}[s[:2]] for ob,s,k in parts])
@@ -83,6 +97,9 @@ if cap<32000:
   if s.startswith('06') and k=='Sarga verde petróleo':priorities[i]=2.1
   if s=='06 Bomber' and k=='Vista':priorities[i]=2.8
   if s=='07 Falda' and k=='Chino':priorities[i]=2.6
+for i,(ob,s,k) in enumerate(parts):
+ # The unthinned face skin must not take budget from the rest of the character.
+ if face and s+'|'+k in face.get('equivalent',{}):priorities[i]*=face['equivalent'][s+'|'+k]/counts[i]
 if sum(counts)>cap:
  low,high=0,5
  for _ in range(32):
@@ -97,14 +114,41 @@ if sum(counts)>cap:
   if number<=cap:break
   for ob,s,k in parts:
    if tri(ob)>100 and s not in uv:reduce_mesh(ob,cap/number*.95)
+for ob,s,k in parts:
+ if 'protect' in ob.vertex_groups:ob.vertex_groups.remove(ob.vertex_groups['protect'])
+def face_setup(ob,s,k):
+ """Transfer jaw weights and morph deltas from the full source mesh to the reduced one."""
+ mesh=ob.data;n=len(mesh.vertices);co=np.empty(3*n,np.float32);mesh.vertices.foreach_get('co',co);co=co.reshape(-1,3)
+ if k in fc.EYEBALL:
+  left=(co[:,0]>0).astype(float);return {'LeftEye':left,'RightEye':1-left}
+ key=s+'|'+k;sv,sf=source[ob.name]
+ from mathutils.bvhtree import BVHTree
+ from mathutils.interpolate import poly_3d_calc
+ tree=BVHTree.FromPolygons(sv.tolist(),[tuple(p) for p in sf])
+ jaw=np.array(face['jaw'][key]);morphs={}
+ for name,m in face['morphs'].get(key,{}).items():
+  dense=np.zeros((len(sv),3));dense[m['i']]=np.array(m['d'])*scale;morphs[name]=dense
+ weight=np.zeros(n);delta={name:np.zeros((n,3)) for name in morphs}
+ for i,p in enumerate(co):
+  where,_,index,_=tree.find_nearest(Vector(p.tolist()));poly=sf[index]
+  w=poly_3d_calc([Vector(sv[j].tolist()) for j in poly],where)
+  weight[i]=sum(a*jaw[j] for a,j in zip(w,poly))
+  for name,dense in morphs.items():delta[name][i]=sum(a*dense[j] for a,j in zip(w,poly))
+ live={name:d for name,d in delta.items() if np.abs(d).max()>1e-7}
+ if live:
+  ob.shape_key_add(name='Basis',from_mix=False)
+  for name in fc.MORPHS:
+   if name in live:
+    block=ob.shape_key_add(name=name,from_mix=False);block.data.foreach_set('co',(co+live[name]).astype(np.float32).ravel());block.value=0
+ return {'Jaw':weight,'Head':1-weight}
 rig.seat_phone(parts,scale)
-bones=rig.skeleton(hand['joints'],recipe)
+bones=rig.skeleton(hand['joints'],recipe,face)
 arm=rig.rig_scene(root,bones,scale)
 for ob,s,k in parts:
  ob.data.validate(verbose=False)
  if not len(ob.data.polygons):raise ValueError('Pieza vacía '+ob.name)
  ob.data.polygons.foreach_set('use_smooth',[True]*len(ob.data.polygons))
- rig.bind(ob,s,arm,bones,scale)
+ rig.bind(ob,s,arm,bones,scale,face_setup(ob,s,k) if ob.name in source else None)
 rig.movement(arm,demo)
 frames=rig.hand_frames(hand,recipe,bones,scale)
 clips=json.loads(Path('poses.json').read_text()) if Path('poses.json').exists() else {}
@@ -122,7 +166,7 @@ for clip,data in clips.items():
 rig.bake_clips(arm,clips,frames)
 Path('hands.json').write_text(json.dumps(report))
 bpy.context.view_layer.update()
-bpy.ops.export_scene.gltf(filepath=os.path.abspath(fn+'.glb'),export_format='GLB',export_yup=True,export_materials='EXPORT',export_skins=True,export_animations=demo or bool(clips),export_def_bones=False,export_animation_mode='ACTIONS')
+bpy.ops.export_scene.gltf(filepath=os.path.abspath(fn+'.glb'),export_format='GLB',export_yup=True,export_materials='EXPORT',export_skins=True,export_morph=True,export_animations=demo or bool(clips),export_def_bones=False,export_animation_mode='ACTIONS')
 studio=bpy.data.collections.new('Estudio');sc.collection.children.link(studio)
 def aim(ob,t):ob.rotation_euler=(Vector(t)-ob.location).to_track_quat('-Z','Y').to_euler()
 def light(name,loc,energy,sz,col):

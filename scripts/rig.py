@@ -5,7 +5,7 @@ from mathutils import Vector,Quaternion
 A=np.array
 deg=np.deg2rad
 
-def skeleton(digits,recipe):
+def skeleton(digits,recipe,face=None):
     bones={}
     def bone(name,head,tail,parent):
         bones[name]=(A(head,float),A(tail,float),parent)
@@ -16,6 +16,9 @@ def skeleton(digits,recipe):
         joint[1]+=spine_offset(joint[2],recipe)
     spine[-1]=head_size(np.array(spine[-1]),recipe)
     for j,n in enumerate(names):bone(n,spine[j],spine[j+1],names[j-1] if j else 'Root')
+    # Optional face rig: design positions come through the same chain as the meshes.
+    for name,(head,tail) in (face or {}).get('bones',{}).items():
+        bone(name,head,tail,'Head')
     for side,s in [('Left',1),('Right',-1)]:
         mirror=A([-s,1,1])
         sh,el,wr=A(arms(recipe))*mirror
@@ -49,6 +52,10 @@ def rig_scene(root,bones,scale):
         b.head=h*scale;b.tail=t*scale
         if parent:b.parent=data.edit_bones[parent]
         if parent and (b.parent.tail-b.head).length<.00001:b.use_connect=True
+        if name in ('Jaw','LeftEye','RightEye'):
+            # Local X follows the world X, so poses are symmetric and readable.
+            direction=(b.tail-b.head).normalized()
+            b.align_roll(Vector((1,0,0)).cross(direction))
     bpy.ops.object.mode_set(mode='OBJECT')
     obj.show_in_front=True;data.display_type='STICK';obj.select_set(False)
     return obj
@@ -150,10 +157,10 @@ def weights(section,points,bones):
             w[n][ii]+=active*part;prev=active
     return w
 
-def bind(obj,section,armature,bones,scale):
+def bind(obj,section,armature,bones,scale,override=None):
     mesh=obj.data;v=np.empty(3*len(mesh.vertices),np.float32)
     mesh.vertices.foreach_get('co',v)
-    groups=weights(section,v.reshape(-1,3)/scale,bones)
+    groups=override or weights(section,v.reshape(-1,3)/scale,bones)
     total=np.zeros(len(mesh.vertices),int)
     for name,values in groups.items():
         q=np.rint(np.clip(values,0,1)*1000).astype(int)

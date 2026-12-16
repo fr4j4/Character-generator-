@@ -100,6 +100,15 @@ python scripts/create.py --out salida-manos --preset ana --poses examples/Manos/
 
 Un preset es un punto de partida: cualquier instancia puede cambiar un dedo o un ángulo, y los presets propios se suman con `--pose-presets`. Ocho controles de identidad ajustan la mano en la receta, del ancho de la palma a la proporción entre índice y anular, y `joint_laxity` escala los rangos de esa persona. El informe agrega los ejes anatómicos de cada hueso, el ángulo del reposo y cuánto se tocan los dedos en cada pose. Ver [la skill de manos](skills/hands/SKILL.md), [la guía de poses de mano](skills/hands/references/poses.md) y el [archivo de ejemplo](examples/Manos/poses.json).
 
+## Rig facial opcional
+
+`--face-rig basic` añade mandíbula y ojos (56 huesos), una boca con interior anatómico (dientes, encías, lengua) párpados con grosor y pliegue, y 31 morfos ARKit (parpadeo, ojos, mejillas, nariz, cejas, labios) con 47 expresiones listas, incluidos visemas del español, con expresiones listas en `presets/face_expressions.json`. Por defecto es `none` y el resultado es idéntico al anterior. Ver [references/cara.md](references/cara.md).
+
+```bash
+python scripts/create.py --out salida --preset ana --face-rig basic
+python scripts/face.py smile
+```
+
 ## Doce personajes y seis formas de rostro
 
 ![Retratos de los doce personajes](examples/Rostros/Rostros.jpg)
