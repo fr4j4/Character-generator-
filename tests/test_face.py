@@ -136,7 +136,8 @@ class Basic(unittest.TestCase):
             if name.startswith('mouth'):
                 self.assertEqual(np.abs(face.field(name, mouth, 'Dientes')).max(), 0)
                 self.assertEqual(np.abs(face.field(name, mouth, 'Boca')).max(), 0)
-                self.assertGreater(np.abs(face.field(name, mouth, 'Labio')).max(), 0)
+                lip = 'Bermellón' if any(k in name for k in ('LowerDown', 'ShrugLower', 'RollLower')) else 'Labio'
+                self.assertGreater(np.abs(face.field(name, mouth, lip)).max(), 0, name)
                 self.assertLess(np.abs(face.field(name, eyes, 'Piel')).max(), 1e-3)
             if name.startswith('eyeBlink'):
                 self.assertEqual(np.abs(face.field(name, mouth, 'Piel')).max(), 0)
@@ -178,6 +179,23 @@ class Expressions(unittest.TestCase):
         self.assertEqual(face.resolve('wink_left')[0]['eyeBlinkRight'], 0)
         self.assertEqual(face.resolve('wink_left')[0]['eyeBlinkLeft'], 1)
 
+    def test_gaze_moves_the_upper_lid(self):
+        down, up = face.resolve({'eye_pitch': -8})[0], face.resolve({'eye_pitch': 8})[0]
+        self.assertAlmostEqual(down['eyeBlinkLeft'], .2)
+        self.assertAlmostEqual(up['eyeWideRight'], .16)
+        self.assertEqual(face.resolve('neutral')[0]['eyeBlinkLeft'], 0)
+
+    def test_face_skill_documents_every_morph_and_preset(self):
+        doc = (ROOT/'skills/face/references/expresiones.md').read_text()
+        for name in face.MORPHS:
+            base = name[:-4] if name.endswith('Left') else name[:-5] if name.endswith('Right') else name
+            self.assertIn(base, doc, name)
+        for name in face.load_presets():
+            self.assertIn('`'+name+'`', doc, name)
+        skill = (ROOT/'skills/face/SKILL.md').read_text()
+        self.assertTrue(skill.startswith('---\nname: character-face\n'))
+        self.assertLess(len(skill.splitlines()), 150)
+
     def test_resolve_rules(self):
         presets = {'a': {'mouthSmileLeft': .8, 'jaw_open': 10}, 'b': {'base': 'a', 'jaw_open': 20},
                    'loop': {'base': 'loop'}}
@@ -201,7 +219,7 @@ class Expressions(unittest.TestCase):
             out = subprocess.check_output([sys.executable, '-B', str(ROOT/'scripts/face.py'), 'mio', '--presets', str(path)], text=True)
             self.assertEqual(json.loads(out)['values'], {'mouthSmileLeft': .1, 'jaw_open': 5.})
         out = subprocess.check_output([sys.executable, '-B', str(ROOT/'scripts/face.py'), 'smile', '--strength', '.5'], text=True)
-        self.assertEqual(json.loads(out)['values']['mouthSmileLeft'], .45)
+        self.assertEqual(json.loads(out)['values']['mouthSmileLeft'], .35)
 
 
 @unittest.skipUnless(shutil.which('blender'), 'requiere Blender en PATH')

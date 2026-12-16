@@ -2,6 +2,7 @@
 
 blender -b personaje.blend -P tools/face_render.py -- <salida> sheet <muestras> <lado_px> [ángulos]
 blender -b personaje.blend -P tools/face_render.py -- <salida> video <muestras> <lado_px> <secuencia.json>
+blender -b personaje.blend -P tools/face_render.py -- <salida> closeup <muestras> <lado_px> <eyes|mouth> <expresiones> [ángulos]
 
 La secuencia es una lista [{"pose": <expresión o {"base":..., ...}>, "hold": cuadros, "blend": cuadros}].
 Entre dos poses se interpola cada valor (morfos y grados de mandíbula y mirada) con una curva
@@ -33,10 +34,12 @@ eye = rig.matrix_world @ rig.data.bones['LeftEye'].head_local
 cam = sc.camera
 
 
-def frame(angle, size=None):
-    """Cámara ortográfica sobre el rostro (de las cejas al mentón), girada `angle` grados."""
-    size = size or 2.15*(eye.z-chin.z)
-    t = Vector((0, (head.y+chin.y)/2, (eye.z+chin.z)/2+.01))
+def frame(angle, size=None, region=None):
+    """Cámara ortográfica sobre el rostro (de las cejas al mentón), los ojos o la boca, girada `angle` grados."""
+    span = eye.z-chin.z
+    z = {'eyes': eye.z+.08*span, 'mouth': chin.z+.38*span}.get(region, (eye.z+chin.z)/2+.01)
+    size = size or {'eyes': .9*span, 'mouth': .9*span}.get(region, 2.15*span)
+    t = Vector((0, (head.y+chin.y)/2, z))
     a = math.radians(angle)
     cam.location = t+4*Vector((math.sin(a), -math.cos(a), .06))
     cam.rotation_euler = (t-cam.location).to_track_quat('-Z', 'Y').to_euler()
@@ -59,6 +62,12 @@ if mode == 'sheet':
         for name in presets:
             still(out/f'{name}_{int(angle)}.png', fc.resolve(name, presets)[0])
     (out/'names.json').write_text(json.dumps({'presets': list(presets), 'angles': angles}))
+elif mode == 'closeup':
+    region, names = args[4], args[5].split(',')
+    for angle in [float(a) for a in (args[6] if len(args) > 6 else '0,35').split(',')]:
+        frame(angle, region=region)
+        for name in names:
+            still(out/f'{region}_{name}_{int(angle)}.png', fc.resolve(name, presets)[0])
 elif mode == 'video':
     seq = json.loads(Path(args[4]).read_text())
     frame(float(seq[0].get('angle', 12)) if isinstance(seq[0], dict) else 12)
@@ -83,4 +92,4 @@ elif mode == 'video':
         prev = values
     print('FRAMES', n-1)
 else:
-    raise SystemExit('modo: sheet o video')
+    raise SystemExit('modo: sheet, closeup o video')

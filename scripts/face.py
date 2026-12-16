@@ -15,7 +15,11 @@ EYEBALL = ('Esclerótica', 'Avellana', 'Limbo', 'Miel', 'Pupila', 'Reflejo')
 MOUTH_INNER = ('Boca', 'Dientes', 'Dientes inferiores', 'Encía', 'Lengua')
 MORPHS = ('eyeBlinkLeft', 'eyeBlinkRight', 'eyeWideLeft', 'eyeWideRight', 'browInnerUp', 'browDownLeft', 'browDownRight',
           'browOuterUpLeft', 'browOuterUpRight', 'mouthSmileLeft', 'mouthSmileRight',
-          'mouthFrownLeft', 'mouthFrownRight', 'mouthPucker')
+          'mouthFrownLeft', 'mouthFrownRight', 'mouthPucker',
+          'eyeSquintLeft', 'eyeSquintRight', 'cheekSquintLeft', 'cheekSquintRight',
+          'noseSneerLeft', 'noseSneerRight', 'mouthUpperUpLeft', 'mouthUpperUpRight',
+          'mouthLowerDownLeft', 'mouthLowerDownRight', 'mouthStretchLeft', 'mouthStretchRight',
+          'mouthPressLeft', 'mouthPressRight', 'mouthFunnel', 'mouthShrugLower', 'mouthRollLower')
 BONES = ('Jaw', 'LeftEye', 'RightEye')
 # Rango de cada valor de expresión.
 RANGES = {**{n: (0., 1.) for n in MORPHS}, 'jaw_open': (0., 25.), 'eye_yaw': (-12., 12.), 'eye_pitch': (-10., 10.)}
@@ -293,7 +297,7 @@ def _smile(s, p):
     w = _corner(s, p)
     cheek = g(sqrt(((x-s*4.3)/1.9)**2+((z+4.6)/2.1)**2))*smooth((y-3)/3)*(1-smooth((z+1.6)/1.2))  # el ojo lo cierran eyeBlink*
     # La comisura sube, se abre y se hunde hacia la mejilla; la mejilla sube y se abulta.
-    return np.column_stack((s*.62*w+s*.08*cheek, -.5*w+.3*cheek, .95*w+.5*cheek))
+    return np.column_stack((s*.75*w+s*.08*cheek, -.5*w+.3*cheek, .65*w+.5*cheek))
 
 
 def _frown(s, p):
@@ -305,7 +309,124 @@ def _pucker(p):
     x, y, z = p.T
     w = exp(-(abs(x)/3.6)**4)*g((z+6.7)/2.3)*smooth((y-3)/3)
     # Labios hacia delante y hacia el centro (orbicular), algo más altos.
-    return np.column_stack((-.5*x*w, .8*w, .15*(z+6.7)*w))
+    return np.column_stack((-.3*x*w, .8*w, .25*(z+6.7)*w))
+
+
+def _blob(x, z, cx, cz, r):
+    return g(sqrt((x-cx)**2+(z-cz)**2)/r)
+
+
+def _upper_side(material, z, zs):
+    """Lado de la boca: los materiales de labio mandan; el resto, por la línea de cierre."""
+    if material == 'Labio':
+        return np.ones(len(z), bool)
+    if material == 'Bermellón':
+        return np.zeros(len(z), bool)
+    return z >= zs
+
+
+def _eye_squint(s, p):
+    """AU7: párpado inferior tenso que sube y va hacia medial; el superior baja apenas."""
+    x, y, z = p.T
+    e = s*x-3.12
+    zu, zl = lids(e)
+    mid = (zu+zl)/2
+    wx = smooth((2.4-abs(e))/.9)
+    dl, d = zl-z, z-zu
+    low = (z < mid)*(1-smooth(dl/.7))*wx
+    up = (z >= mid)*(1-smooth(d/.5))*wx
+    dz = .14*low*(.6+.4*g(e/1.))-.05*up+.04*smooth((e-1.1)/.4)*(low+up)
+    dy = (eY(s, x, z+dz)-eY(s, x, z))*(low+up)+.04*g((dl-.2)/.15)*(z < mid)*wx
+    return np.column_stack((-s*.05*low, dy, dz))
+
+
+def _cheek_squint(s, p):
+    """AU6: la mejilla sube y se abulta bajo el ojo; patas de gallo en el canto lateral."""
+    x, y, z = p.T
+    front = smooth((y-3)/3)
+    w = _blob(x, z, s*4.2, -2.6, 1.8)*front
+    crow = _blob(x, z, s*5.2, 0., .6)*front
+    groove = _blob(x, z, s*3.4, -1.3, .7)*front
+    return np.column_stack((s*.05*w, .22*w-.04*crow, .35*w+.15*groove))
+
+
+def _nose_sneer(s, p):
+    """AU9: alas de la nariz y labio superior de ese lado arriba; cabeza de la ceja abajo."""
+    x, y, z = p.T
+    front = smooth((y-3)/3)
+    ala = _blob(x, z, s*1.7, -3.6, .7)
+    flank = _blob(x, z, s*1., -1.5, .6)
+    brow = _blob(x, z, s*1.5, 1.4, .7)
+    lip = _blob(x, z, s*1.2, seam(.47)+.3, .8)*(z >= seam(clip(x/2.57, -1, 1))-.05)
+    infra = _blob(x, z, s*2.2, -1.6, .8)
+    dz = .32*ala+.15*flank-.15*brow+.2*lip
+    return np.column_stack((s*.08*ala, (.05*ala+.1*infra)*1., dz))*front[:, None]
+
+
+def _lip_side(s, p, material, upper, peak, lift, dx, dy, reach):
+    """Borde de un labio que sube (o baja) con máximo a `peak` cm de la línea media y 0 en la comisura."""
+    x, y, z = p.T
+    u = clip(s*x/2.57, 0, 1.15)
+    # Campana centrada en `peak` que no se anula en la línea media (sin muesca central) y se apaga en la comisura.
+    wx = g((abs(x)-peak)/1.4)*(1-smooth((u-.8)/.2))*(s*x > -.6)*smooth((s*x+.6)/.6)
+    zs = seam(clip(x/2.57, -1, 1))
+    side = _upper_side(material, z, zs) if upper else ~_upper_side(material, z, zs)
+    dist = (z-zs) if upper else (zs-z)
+    w = wx*side*(1-smooth(np.maximum(dist, 0)/reach))*smooth((y-3)/3)
+    return np.column_stack((s*dx*w, dy*w, (lift if upper else -lift)*w))
+
+
+def _stretch(s, p):
+    """AU20: la comisura se estira hacia atrás y afuera; la mejilla baja la acompaña."""
+    x, y, z = p.T
+    w = _corner(s, p)
+    low = _blob(x, z, s*3.8, -8., 1.4)*smooth((y-3)/3)
+    return np.column_stack((s*.55*w+s*.2*low, -.3*w, -.15*w))
+
+
+def _press(s, p, material):
+    """AU24: los labios se aprietan; el bermellón visible pierde un 40 %."""
+    x, y, z = p.T
+    t = clip(x/2.57, -1, 1)
+    zs = seam(t)
+    lips = material in ('Labio', 'Bermellón')
+    near = np.ones(len(z)) if lips else g((z-zs)/.9)*(abs(x) < 3.2)
+    w = near*_side(s, x)*smooth((y-3)/3)
+    c = _corner(s, p)
+    return np.column_stack((s*.05*c, -.12*w-.05*c, -.4*(z-zs)*w))
+
+
+def _funnel(p, material):
+    """AU22: labios hacia delante y abiertos en embudo."""
+    x, y, z = p.T
+    w = exp(-(abs(x)/3.6)**4)*g((z+6.7)/1.6)*smooth((y-3)/3)
+    up = _upper_side(material, z, seam(clip(x/2.57, -1, 1)))
+    return np.column_stack((-.14*x*w, .55*w, np.where(up, .18, -.22)*w))
+
+
+def _shrug_lower(p, material):
+    """AU17: el mentón sube y empuja el labio inferior hacia arriba y afuera."""
+    x, y, z = p.T
+    front = smooth((y-3)/3)
+    zs = seam(clip(x/2.57, -1, 1))
+    up = _upper_side(material, z, zs)
+    chin = _blob(x, z, 0, -9.2, 1.6)
+    lower = _blob(x, z, 0, seam(0.)-.4, 1.)*~up
+    upper = _blob(x, z, 0, seam(0.)+.3, 1.2)*up
+    sulcus = _blob(x, z, 0, -8., .6)
+    return np.column_stack((np.zeros_like(z), .2*chin+.25*lower-.08*sulcus, .45*chin+.3*lower+.08*upper))*front[:, None]
+
+
+def _roll_lower(p, material):
+    """El labio inferior se mete bajo los incisivos: sube y va hacia atrás."""
+    x, y, z = p.T
+    t = clip(x/2.57, -1, 1)
+    zs = seam(t)
+    up = _upper_side(material, z, zs)
+    cover = lip_cover(t)[1]+1e-6
+    inside = (~up)*(1-smooth(((zs-z)-cover)/.4))*(1-t**2)*smooth((y-3)/3)
+    frac = clip((zs-z)/cover, 0, 1)
+    return np.column_stack((np.zeros_like(z), -.35*inside*(1-.5*frac), (.25+.7*(zs-z))*inside))
 
 
 def field(name, p, material, crease=1.):
@@ -323,7 +444,7 @@ def field(name, p, material, crease=1.):
     if name == 'browInnerUp':
         return _brow(p, 1.7, 1.5, .8, pull=.1)
     if name.startswith('browDown'):
-        return _brow(p, 3., 2.6, -.62, s, pull=.3)
+        return _brow(p, 1.9, 1.8, -.62, s, pull=.35)
     if name.startswith('browOuterUp'):
         return _brow(p, 4.3, 1.6, .75, s)
     if name.startswith('mouthSmile'):
@@ -332,6 +453,26 @@ def field(name, p, material, crease=1.):
         return _frown(s, p)
     if name == 'mouthPucker':
         return _pucker(p)
+    if name.startswith('eyeSquint'):
+        return _eye_squint(s, p)
+    if name.startswith('cheekSquint'):
+        return _cheek_squint(s, p)
+    if name.startswith('noseSneer'):
+        return _nose_sneer(s, p)
+    if name.startswith('mouthUpperUp'):
+        return _lip_side(s, p, material, True, 1.2, .45, .02, .08, 2.4)
+    if name.startswith('mouthLowerDown'):
+        return _lip_side(s, p, material, False, 1.1, .5, .1, .1, 2.)
+    if name.startswith('mouthStretch'):
+        return _stretch(s, p)
+    if name.startswith('mouthPress'):
+        return _press(s, p, material)
+    if name == 'mouthFunnel':
+        return _funnel(p, material)
+    if name == 'mouthShrugLower':
+        return _shrug_lower(p, material)
+    if name == 'mouthRollLower':
+        return _roll_lower(p, material)
     raise KeyError(name)
 
 
@@ -445,6 +586,13 @@ def resolve(spec, presets=None):
     presets = load_presets() if presets is None else presets
     warnings = []
     raw = _expand(spec, presets, warnings, ())
+    # El párpado superior acompaña la mirada: baja al mirar abajo y sube al mirar arriba.
+    pitch = raw.get('eye_pitch', 0.)
+    for side in ('Left', 'Right'):
+        if pitch < 0:
+            raw['eyeBlink'+side] = min(1., raw.get('eyeBlink'+side, 0.)+.025*-pitch)
+        elif pitch > 0:
+            raw['eyeWide'+side] = min(1., raw.get('eyeWide'+side, 0.)+.02*pitch)
     values = {}
     for key, (low, high) in RANGES.items():
         v = raw.get(key, 0.)

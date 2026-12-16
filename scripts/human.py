@@ -120,7 +120,7 @@ if basic:
  for up in (1,-1):tube(ink,on(.94*x,fc.seam(.94*t)+up*.03,.2*(1-t*t))[0],[.01,.02,.022,.018,.006],n=6)
 else:tube(ink,on(x,z,.288*(1-t*t))[0],[.014,.038,.046,.034,.01],n=8)
 if basic:
- cavity=mat('Boca','2a1012',.7);teeth=mat('Dientes','e9e2cf',.3);lower=mat('Dientes inferiores','e4dcc8',.3);gum=mat('Encía','b4585a',.36);tongue=mat('Lengua','ae5257',.45)
+ cavity=mat('Boca','2a1012',.7);teeth=mat('Dientes','e9e2cf',.3);lower=mat('Dientes inferiores','f2ebdc',.28);gum=mat('Encía','b4585a',.36);tongue=mat('Lengua','ae5257',.45)
  behind=[]
  def inside(p,first=0):
   # Everything in the mouth stays behind the skin surface: y < front-.2.

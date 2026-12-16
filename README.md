@@ -88,7 +88,7 @@ La auditoría recorre los dos extremos de los 100 controles, detecta geometría 
 
 ## Rig facial opcional
 
-`--face-rig basic` añade mandíbula y ojos (56 huesos), una boca con interior anatómico (dientes, encías, lengua) y 14 morfos ARKit (parpadeo, ojos abiertos, cejas, sonrisa, tristeza, beso), con expresiones listas en `presets/face_expressions.json`. Por defecto es `none` y el resultado es idéntico al anterior. Ver [references/cara.md](references/cara.md).
+`--face-rig basic` añade mandíbula y ojos (56 huesos), una boca con interior anatómico (dientes, encías, lengua) párpados con grosor y pliegue, y 31 morfos ARKit (parpadeo, ojos, mejillas, nariz, cejas, labios) con 47 expresiones listas, incluidos visemas del español, con expresiones listas en `presets/face_expressions.json`. Por defecto es `none` y el resultado es idéntico al anterior. Ver [references/cara.md](references/cara.md).
 
 ```bash
 python scripts/create.py --out salida --preset ana --face-rig basic
