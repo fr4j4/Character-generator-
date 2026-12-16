@@ -1,5 +1,28 @@
 """Inspect exported GLB, including actual topology and bone influences."""
 import json,struct,numpy as np
+
+def measure_rest(joints, stature):
+ """Read segment lengths from GLB bind joints (centimetres, Y up)."""
+ def require(ok, message):
+  if not ok:raise ValueError('Anatomía en reposo: '+message)
+ def segment(a,b):
+  return float(np.linalg.norm(joints['Left'+a]-joints['Left'+b]))
+ for name in ('Hips','Spine','Chest','UpperChest','Neck','Head'):
+  require(abs(joints[name][0])<.01,'eje desplazado en '+name)
+ for name in ('UpperArm','LowerArm','Hand','UpperLeg','LowerLeg','Foot','Toes','MiddleDistal'):
+  left,right=joints['Left'+name],joints['Right'+name]
+  require(left[0]>0 and np.allclose(left, right*[-1,1,1],atol=.01),'asimetría en '+name)
+ upper=segment('UpperArm','LowerArm')
+ lower=segment('LowerArm','Hand')
+ thigh=segment('UpperLeg','LowerLeg')
+ shin=segment('LowerLeg','Foot')
+ require(1.16<upper/lower<1.29 and .305<(upper+lower)/stature<.34,'longitud de brazos')
+ require(1.02<thigh/shin<1.13 and .45<(thigh+shin)/stature<.48,'longitud de piernas')
+ require(.49<joints['Hips'][1]/stature<.54,'altura de pelvis')
+ require(.38<joints['LeftMiddleDistal'][1]/stature<.45,'posición de los dedos')
+ return {k:round(float(v),2) for k,v in dict(upper_arm=upper,forearm=lower,thigh=thigh,
+         shin=shin,hip_height=joints['Hips'][1],wrist_height=joints['LeftHand'][1]).items()}
+
 def verify(path,cap,demo,items=None,level=None):
  raw=path.read_bytes()
  magic,ver,size,n,kind=struct.unpack_from('<4s4I',raw)
@@ -14,7 +37,7 @@ def verify(path,cap,demo,items=None,level=None):
   if not ok:raise ValueError(path.name+' '+msg)
  check(not any('uri' in r for field in ['buffers','images'] for r in doc.get(field,[])),'recurso externo')
  parents={j:i for i,node in enumerate(nodes) for j in node.get('children',[])}
- accessories={}
+ accessories={};anchors={};stature=0;soles=[]
  total=0;hierarchy={};influenced=set();maxerr=0;vertices=0
  for node in nodes:
   if 'mesh' not in node:continue
@@ -22,6 +45,9 @@ def verify(path,cap,demo,items=None,level=None):
   skin=doc['skins'][node['skin']];joints=skin['joints']
   rest=acc(skin['inverseBindMatrices'])
   check(len(rest)==len(joints) and np.isfinite(rest).all() and (np.abs(np.linalg.det(rest.reshape(-1,4,4)))>1e-9).all(),'matrices de reposo inválidas')
+  if not anchors:
+   xyz=np.linalg.inv(rest.reshape(-1,4,4).transpose(0,2,1))[:,:3,3]*100
+   anchors={nodes[j]['name']:pt for j,pt in zip(joints,xyz)}
   for j in joints:
    hierarchy[nodes[j]['name']]=nodes[parents[j]]['name'] if parents.get(j) in joints else None
   for p in doc['meshes'][node['mesh']]['primitives']:
@@ -32,6 +58,9 @@ def verify(path,cap,demo,items=None,level=None):
    err=np.max(np.abs(w.sum(axis=1)-1))
    check(j.max()<len(joints) and err<.0001 and w.min()>=0 and len(w)==len(j)==len(v),'pesos')
    influenced.update(nodes[joints[k]]['name'] for k in np.unique(j[w>0]))
+   if not node['name'].startswith('ACC/'):
+    stature=max(stature,float(v[:,1].max())*100)
+   if node['name'].startswith('08 '):soles.append(v)
    if node['name'].startswith('ACC/'):
     _,item,bone,area=node['name'].split('/',3)
     used={nodes[joints[k]]['name'] for k in np.unique(j[w>0])}
@@ -51,6 +80,12 @@ def verify(path,cap,demo,items=None,level=None):
  check(0<total<=cap,'presupuesto excedido '+str(total))
  check(len(hierarchy)==53 and hierarchy.get('Hips')=='Root' and hierarchy.get('Head')=='Neck','jerarquía')
  check(not (set(hierarchy)-influenced-{'Root'}),'sin influencias '+str(set(hierarchy)-influenced-{'Root'}))
+ check(soles,'sin calzado')
+ feet=np.concatenate(soles)
+ for sign in [-1,1]:
+  foot=feet[sign*feet[:,0]>0]
+  check(len(foot) and abs(foot[:,1].min())<.003,'pie fuera del suelo')
+ anatomy=measure_rest(anchors,stature)
  moving=set()
  for animation in doc.get('animations',[]):
   for ch in animation['channels']:
@@ -72,4 +107,4 @@ def verify(path,cap,demo,items=None,level=None):
    check(width==height==expected,'resolución de atlas incorrecta')
   for name,info in accessories.items():
    check(info['triangles']>20 if level=='high' else info['triangles']<=80,'geometría de accesorio '+name)
- return dict(file=path.name,detail=level,accessories=accessories,limit=cap,triangles=total,vertices=vertices,max_error=maxerr,hierarchy=hierarchy,moving=sorted(moving))
+ return dict(anatomy_cm=anatomy,file=path.name,detail=level,accessories=accessories,limit=cap,triangles=total,vertices=vertices,max_error=maxerr,hierarchy=hierarchy,moving=sorted(moving))

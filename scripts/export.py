@@ -38,7 +38,7 @@ if uv:
 root=bpy.data.collections.new('Personaje');sc.collection.children.link(root)
 height=recipe['height']*.01
 max_z={'swept':180.75,'ponytail':179.88,'short':179.88,'bald':178.65}[recipe['cut']]
-scale=np.array([recipe['build'],-1,1])*height/max_z
+scale=np.array([1,-1,1])*height/max_z
 parts=[]
 def tri(ob):
  return sum(len(p.vertices)-2 for p in ob.data.polygons)

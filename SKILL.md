@@ -31,7 +31,7 @@ python3 -B "$SKILL/scripts/create.py" --out "$PWD/salida" --preset mateo --trian
 ```
 
 4. Usar `--demo` si se solicita una animación, una prueba de funcionamiento o un ejemplo inicial con rig. Genera un clip de dos segundos que vuelve al reposo. Sin ese argumento también se genera el esqueleto completo y los pesos, sin clips. Para otra acción animar el rig en una copia y comprobar la nueva acción.
-5. Leer el resultado de la consola y el archivo `*-control.json`. Abrir las imágenes de frente, espalda y prueba si existe. Revisar silueta, ojos, pelo, continuidad de hombros y ropa, manos, rodillas y contacto de los pies. Comparar variantes a igual encuadre. Corregir los defectos visibles y repetir la verificación antes de entregar. Para Godot, presupuestos ajustados, cambios de anatomía o errores consultar [references/controles.md](references/controles.md).
+5. Leer el resultado de la consola y el archivo `*-control.json`. Comprobar que `anatomy_cm` coincida en todos los niveles de cada personaje. Abrir las imágenes de frente, espalda y prueba si existe. Revisar silueta, ojos, pelo, continuidad de hombros y ropa, manos, rodillas y contacto de los pies. Comparar variantes a igual encuadre. Corregir los defectos visibles y repetir la verificación antes de entregar. Para Godot, presupuestos ajustados, cambios de anatomía o errores consultar [references/controles.md](references/controles.md).
 6. Guardar y entregar los archivos solicitados. Por defecto incluir GLB, Blender, vista y receta reutilizable. En lotes grandes agrupar por identidad. Informar el número real de triángulos de cada GLB, si hay un clip y las limitaciones pertinentes. No incluir archivos temporales ni carpetas del motor.
 
 ## Cambios que admite el comando
@@ -44,7 +44,7 @@ python3 -B "$SKILL/scripts/create.py" --out "$PWD/salida" --preset mateo --trian
 | `--accessories` | Lista completa separada por espacios. Usar `none` para quitar todos. Para modificar un solo accesorio activar o quitar la bandera individual |
 | `--detail` | `auto` por defecto, o elegir `high`, `medium`, `low`. Solo controla la representación de accesorios |
 | `--height` | Altura aproximada de pie en cm, entero de 145 a 210 |
-| `--build`, `--face`, `--jaw`, `--nose` | Multiplicadores de ancho corporal, rostro, mandíbula y proyección nasal. Usar 1 como referencia y cambios de 0.03 a 0.08 para parientes |
+| `--build`, `--face`, `--jaw`, `--nose` | Contextura, ancho del rostro, mandíbula y proyección nasal. La contextura conserva la longitud de los brazos y el tamaño de la cabeza y el calzado. Usar 1 como referencia y cambios de 0.03 a 0.08 para parientes |
 | `--cut` | `swept` peinado lateral, `short` corto, `ponytail` coleta o `bald` calvo |
 | `--beard`, `--no-beard`, `--watch`, `--no-watch` | Activar o quitar barba con bigote o reloj |
 | `--skin`, `--hair`, `--eyes`, `--shirt`, `--tee`, `--pants` | Color hexadecimal RGB de seis dígitos sin numeral. Se calculan tonos complementarios para costuras, labios, uñas y mechones |

@@ -1,41 +1,49 @@
 [
   {
+    "anatomy_cm": {
+      "upper_arm": 29.22,
+      "forearm": 23.95,
+      "thigh": 39.97,
+      "shin": 37.21,
+      "hip_height": 86.34,
+      "wrist_height": 85.37
+    },
     "file": "Ana-120000.glb",
     "detail": "high",
     "accessories": {
       "backpack": {
-        "triangles": 6828,
+        "triangles": 7246,
         "mode": "mesh"
       },
       "bag": {
-        "triangles": 2620,
+        "triangles": 2776,
         "mode": "mesh"
       },
       "cap": {
-        "triangles": 2940,
+        "triangles": 3117,
         "mode": "mesh"
       },
       "jewelry": {
-        "triangles": 1868,
+        "triangles": 1982,
         "mode": "mesh"
       },
       "phone": {
-        "triangles": 2742,
+        "triangles": 2906,
         "mode": "mesh"
       },
       "purse": {
-        "triangles": 3268,
+        "triangles": 3464,
         "mode": "mesh"
       },
       "watch": {
-        "triangles": 746,
+        "triangles": 788,
         "mode": "mesh"
       }
     },
     "limit": 120000,
-    "triangles": 118830,
-    "vertices": 62112,
-    "max_error": 5.960464477539063e-08,
+    "triangles": 118694,
+    "vertices": 62067,
+    "max_error": 1.1920928955078125e-07,
     "hierarchy": {
       "Root": null,
       "Hips": "Root",
@@ -116,6 +124,14 @@
     "sex": "female"
   },
   {
+    "anatomy_cm": {
+      "upper_arm": 29.22,
+      "forearm": 23.95,
+      "thigh": 39.97,
+      "shin": 37.21,
+      "hip_height": 86.34,
+      "wrist_height": 85.37
+    },
     "file": "Ana-45000.glb",
     "detail": "medium",
     "accessories": {
@@ -149,8 +165,8 @@
       }
     },
     "limit": 45000,
-    "triangles": 44529,
-    "vertices": 23903,
+    "triangles": 44520,
+    "vertices": 23910,
     "max_error": 5.960464477539063e-08,
     "hierarchy": {
       "Root": null,
@@ -232,6 +248,14 @@
     "sex": "female"
   },
   {
+    "anatomy_cm": {
+      "upper_arm": 29.22,
+      "forearm": 23.95,
+      "thigh": 39.97,
+      "shin": 37.21,
+      "hip_height": 86.34,
+      "wrist_height": 85.37
+    },
     "file": "Ana-15000.glb",
     "detail": "low",
     "accessories": {
@@ -265,8 +289,8 @@
       }
     },
     "limit": 15000,
-    "triangles": 14947,
-    "vertices": 8463,
+    "triangles": 14940,
+    "vertices": 8470,
     "max_error": 5.960464477539063e-08,
     "hierarchy": {
       "Root": null,

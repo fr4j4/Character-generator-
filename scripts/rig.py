@@ -1,13 +1,9 @@
 """Anatomical FK rig. All weights evaluated in the common source coordinate system."""
+from anatomy import arms, legs, fit_arm, PALM
 import bpy, numpy as np
 from mathutils import Vector,Quaternion
 A=np.array
 deg=np.deg2rad
-def transform_arm(v,sign):
-    a=deg(25)
-    C,S=np.cos(a),np.sin(a)
-    pivot=A([-19.,0,141.])
-    return ((A(v)-pivot)@A([[C,0,-S],[0,1,0],[S,0,C]])+pivot)*[-sign,1,1]
 
 def skeleton(digits,recipe):
     bones={}
@@ -15,37 +11,29 @@ def skeleton(digits,recipe):
         bones[name]=(A(head,float),A(tail,float),parent)
     bone('Root',[0,0,0],[0,0,12],None)
     names=['Hips','Spine','Chest','UpperChest','Neck','Head']
-    spine=[[-2.5,0,92],[-2,0,105],[-1.6,0,118],[-.5,0,132],[0,0,147],[-1,2.6,159],[-1,3.7,178]]
+    spine=[[0,0,93],[0,0,105],[0,-.7,118],[0,-1.4,132],[0,0,148],[0,1.5,159],[0,2.55,178]]
     for j,n in enumerate(names):bone(n,spine[j],spine[j+1],names[j-1] if j else 'Root')
     for side,s in [('Left',1),('Right',-1)]:
-        sh,el,wr,palm=transform_arm([[-19,0,141],[-25.04,-1.32,117.68],[-25.76,5.2,90.12],[-26,6.2,81.7]],s)
-        bone(side+'Shoulder',[s*4,0,143],sh,'UpperChest')
+        mirror=A([-s,1,1])
+        sh,el,wr=A(arms(recipe))*mirror
+        palm=fit_arm(PALM,recipe)*mirror
+        bone(side+'Shoulder',[s*3.3,0,145],sh,'UpperChest')
         bone(side+'UpperArm',sh,el,side+'Shoulder')
         bone(side+'LowerArm',el,wr,side+'UpperArm')
         bone(side+'Hand',wr,palm,side+'LowerArm')
         for j,name in enumerate(['Index','Middle','Ring','Little','Thumb']):
-            path=transform_arm(digits[j],s)
+            path=fit_arm(digits[j],recipe)*mirror
             suffix=['Proximal','Intermediate','Distal'] if j!=4 else ['Metacarpal','Proximal','Distal']
             parent=side+'Hand'
             for i,seg in enumerate(suffix):
                 n=side+name+seg
                 bone(n,path[i],path[i+1],parent)
                 parent=n
-        hip=[-2.5+s*8.6,0,92];knee=[-1+s*12.69,3.63+3.6*s,50]
-        ankle=[s*16-1,2+6*s,10];toe=[ankle[0]+s*3,ankle[1]+12,4]
+        hip,knee,ankle,toe,tip=legs(recipe,s)
         bone(side+'UpperLeg',hip,knee,'Hips')
         bone(side+'LowerLeg',knee,ankle,side+'UpperLeg')
         bone(side+'Foot',ankle,toe,side+'LowerLeg')
-        bone(side+'Toes',toe,[toe[0]+s*2,toe[1]+7,3],side+'Foot')
-    if recipe['sex']=='female':
-        for name,(h,t,parent) in bones.items():
-            if name.startswith(('Left','Right')):
-                direction=1 if name.startswith('Left') else -1
-                if name.endswith('UpperLeg'):
-                    h[0]*=1.125
-                elif not name.endswith(('LowerLeg','Foot','Toes')):
-                    if not name.endswith('Shoulder'):h[0]-=direction*1.86
-                    t[0]-=direction*1.86
+        bone(side+'Toes',toe,tip,side+'Foot')
     return bones
 
 def rig_scene(root,bones,scale):

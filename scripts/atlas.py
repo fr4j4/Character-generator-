@@ -47,12 +47,12 @@ def sheet(area,lo,hi,cloud,back,medium):
             if area=='crown':
                 # Meet the opposite side at the silhouette without exposing hair.
                 radius=np.sqrt(max(0,1-(2*u-1)**2))
-                depth=2.75+back*13.12*radius*np.sqrt(max(.0,1-v**4))
-                if v==1:depth=2.75
+                depth=1.6+back*13.12*radius*np.sqrt(max(.0,1-v**4))
+                if v==1:depth=1.6
                 x=(lo[0]+hi[0])/2+(x-(lo[0]+hi[0])/2)*1.08*np.sqrt(max(.005,1-v**4))
             elif area=='pack':depth=-20.6
             elif area=='case':depth=13.45
-            elif area=='mobile':depth=7.9
+            elif area=='mobile':depth=cloud[:,1].mean()+.4
             elif area=='dial':depth=y_max-.07-2.7*(abs(u-.24)**2)
             elif area.startswith('ear'):depth=4.13
             elif ny>1:

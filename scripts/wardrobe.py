@@ -10,7 +10,6 @@ def circle(k,center,u,v,r):
 
 def make(recipe):
     female=recipe['sex']=='female'
-    shift=1.86 if female else 0.
     def group(item,bone,area):
         geo.part('ACC/'+item+'/'+bone+'/'+area)
     navy=mat('Lona índigo','243c54',.7,0,.27)
@@ -91,7 +90,7 @@ def make(recipe):
         line(wine,[[-12,1,150],[-11,-9,144],[-4,-15,133],[6,-15,122],[19,-9,111],[27,1,104],[29,10.5,97.6]],1.06,.34,h=48,ref=[1,0,0],q=.46)
     if recipe['bag']:
         group('bag','RightHand','tote')
-        x=-49+shift
+        x=-49
         box(mint,[x,6.39,58],[12.42,4.36,14],.29)
         box(ecru,[x,6.39,70.48],[12.57,4.4,1.62],.3)
         for s in [-1,1]:
@@ -102,7 +101,7 @@ def make(recipe):
                 ball(mint,[x+1.65*d,6.4+s*4.6,57.67],[1.23,.15,3.24],rot(0,d*29,0))
     if recipe['phone']:
         group('phone','LeftHand','mobile')
-        origin=A([46.94-shift,7.5,80.63])
+        origin=A([46.94,7.5,80.63])
         m=rot(-5,-22,32)
         def pt(x,y,z):return origin+m@A([x,y,z])
         box(steel,origin,[3.64,.51,7.56],.21,m)

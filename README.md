@@ -4,6 +4,20 @@ Generador de hombres y mujeres animables para Blender y Godot. Parte de una rece
 
 ![Mateo en reposo, en movimiento y de espaldas](examples/Mateo/vistas.jpg)
 
+## Proporciones y pose de reposo
+
+![Comparación de Mateo y Ana antes y después de la corrección anatómica](examples/Anatomia.jpg)
+
+Las vistas se generaron sin accesorios, con el mismo encuadre ortográfico y un máximo de 80.000 triángulos por modelo. Las cinco bases comparten una pose A centrada. El ancho corporal se ajusta por región para conservar el largo de los brazos y el tamaño de la cabeza, las manos y el calzado.
+
+| Medida entre articulaciones del modelo | Mateo anterior | Mateo actual | Ana anterior | Ana actual |
+|---|---:|---:|---:|---:|
+| Hombro a codo | 24,2 cm | 32,2 cm | 22,2 cm | 29,2 cm |
+| Codo a muñeca | 28,4 cm | 26,4 cm | 26,2 cm | 24,0 cm |
+| Muñeca sobre el suelo en pose A | 97,9 cm | 91,3 cm | 90,7 cm | 85,4 cm |
+
+El informe `*-control.json` contiene las medidas del esqueleto en `anatomy_cm`. El control usa las matrices de enlace del GLB y verifica simetría, longitudes, apoyo y coherencia entre niveles. Para actualizar un personaje, regenerar todos sus niveles desde la misma receta. Se conservan nombres y jerarquía de los huesos. Revisar contactos con objetos al reutilizar animaciones hechas para la postura anterior.
+
 ## Personajes y accesorios
 
 ![Lucía con cartera y teléfono, Pablo con mochila y Ana en tres niveles de detalle](examples/Accesorios/variantes.jpg)
@@ -46,8 +60,8 @@ Abrir la [escena editable en Blender](examples/Mateo/Mateo-Rig-120000.blend) o i
 
 | Modelo | Límite de triángulos | Triángulos exportados |
 |---|---:|---:|
-| [Mateo detallado](examples/Mateo/Mateo-Rig-120000.glb) | 120.000 | 118.737 |
-| [Mateo ligero](examples/Mateo/Mateo-Rig-30000.glb) | 30.000 | 29.726 |
+| [Mateo detallado](examples/Mateo/Mateo-Rig-120000.glb) | 120.000 | 118.734 |
+| [Mateo ligero](examples/Mateo/Mateo-Rig-30000.glb) | 30.000 | 29.773 |
 
 [Ver el movimiento](examples/Mateo/Mateo-Movimiento.mp4) · [Receta de Mateo](examples/Mateo/Mateo-Rig-receta.json) · [Informe de verificación](examples/Mateo/Mateo-Rig-control.json)
 
@@ -63,7 +77,7 @@ blender -v
 python scripts/create.py --out salida --base examples/Mateo/Mateo-Rig-receta.json --demo
 ```
 
-El ejemplo original de Mateo conserva su reloj 3D. Para mantener ese detalle también al regenerar el nivel de 30.000, añadir `--detail high`.
+El reloj de Mateo se genera en 3D en alta y con textura en media. Para mantener la geometría en el nivel de 30.000, añadir `--detail high`.
 
 El generador guarda en `salida/` una receta, un informe de control y, por cada límite, un GLB, un archivo de Blender y vistas PNG. Con `--demo` agrega el clip y una vista del movimiento. Sin ese argumento conserva el esqueleto y los pesos. Para repetir la generación elegir otra carpeta o un nombre distinto.
 
@@ -95,9 +109,9 @@ printf 'config_version=5\n' > "$CHECK/project.godot"
 godot --headless --path "$CHECK" --script "$PWD/scripts/check_godot.gd" -- "$PWD/examples/Mateo/Mateo-Rig-30000.glb" --demo
 ```
 
-El resultado esperado incluye `OK`, 29.726 triángulos y 53 huesos. Para un personaje sin clip, omitir `--demo`. Revisar visualmente los contactos de la ropa, manos, hombros y pies al añadir nuevas poses.
+El resultado esperado incluye `OK`, 29.773 triángulos y 53 huesos. Para un personaje sin clip, omitir `--demo`. Revisar visualmente los contactos de la ropa, manos, hombros y pies al añadir nuevas poses.
 
-Ejecutar `python -m unittest discover -s tests` para verificar recetas, cambios individuales, umbrales y los tres GLB de Ana.
+Ejecutar `python -m unittest discover -s tests` para verificar recetas, cambios individuales, umbrales, proporciones de las cinco plantillas y los GLB de Ana y Mateo.
 
 ## Alcance
 

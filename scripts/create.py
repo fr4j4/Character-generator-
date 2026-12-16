@@ -79,6 +79,7 @@ def main():
    report=verify(tmp/(stem+'.glb'),cap,args.demo,selected(c),level(c,cap))
    report['sex']=c['sex']
    if results and results[0]['hierarchy']!=report['hierarchy']:raise ValueError('Jerarquía inconsistente entre LOD')
+   if results and results[0]['anatomy_cm']!=report['anatomy_cm']:raise ValueError('Cambió el reposo entre LOD')
    results.append(report)
    print(stem,report['triangles'],'triángulos',len(report['hierarchy']),'huesos',flush=True)
   (tmp/(name+'-control.json')).write_text(json.dumps(results,indent=2,ensure_ascii=False))

@@ -7,6 +7,14 @@
 - Interpretar una cifra sin indicación de exactitud como techo. Si se pide una cantidad exacta medir el déficit sobre el GLB final y ajustar detalle visible localizado. Declarar cualquier diferencia. Evitar vértices duplicados, caras invisibles y subdivisión sin efecto.
 - Para `--build` admitir 0.85–1.17, para `--face` 0.90–1.10, para `--jaw` 0.87–1.12 y para `--nose` 0.80–1.20. Revisar la unión de mandíbula y cuello en los extremos. La semilla va de 0 a 4294967295.
 
+## Proporciones en reposo
+
+Las cinco plantillas comparten puntos de referencia en `scripts/anatomy.py`. Cambiar los centros de articulación allí para que el esqueleto, las mangas, las manos y los accesorios conserven sus anclajes. La contextura modifica el volumen del cuerpo y la separación de los hombros y las caderas. Usar `--face` para el ancho de cara y `--height` para la estatura.
+
+Leer `anatomy_cm` de cada nivel. El informe mide desde las matrices de enlace del GLB. Compara hombro a codo con codo a muñeca, cadera a rodilla con rodilla a tobillo, y registra la altura de la pelvis y las muñecas en pose A. Las distancias son entre articulaciones internas. Los márgenes de control corresponden a estas bases adultas y esta pose. Revisarlos si se cambia de estilo o postura.
+
+Comparar el frente y el perfil con cámara ortográfica, escala común, suelo visible y sin accesorios. Comprobar la caída de las mangas, el espacio entre manos y muslos, la transición de la cadera a las piernas y el apoyo de las suelas. Repetir con accesorios y en flexión. Al importar animaciones anteriores, revisar la pose de enlace y adaptar el alcance de las manos a los nuevos largos.
+
 ## Comprobar el rig
 
 El generador calcula 53 huesos, incluidos Root, Hips, columna, cuello, cabeza, clavículas, brazos, manos, tres segmentos por dedo, piernas, pies y puntas. Mantener la escala en metros, el origen en el suelo y la orientación glTF estándar. El lado Left corresponde a la izquierda del personaje.

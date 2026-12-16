@@ -1,5 +1,6 @@
 """Mateo family. Anatomical landmarks use the same coordinates as rig.py."""
 from geometry import *
+from anatomy import legs, TOE_OUT, fit_arm, fit_sleeve, WRIST, ELBOW
 import geometry as geo
 feminine=recipe['sex']=='female'
 
@@ -178,7 +179,7 @@ part('04 Cuello')
 loft(skin,[(141,0,0,10,7),(147,0,0,8.2,6.9),(151,-.4,.6,6.29,6.15),(155,-.76,1.33,5.91,5.9),(160,-.94,2.4,6.01,6.3),(163,-1,2.7,5.47,6.24)],80)
 part('05 Polera')
 tor=PC([88,92,98,103,110,119,126,134,140,144,147,149,151,152],[
-[-2.7,.1,17.9,12.44],[-2.7,.2,17.34,12.1],[-2.6,0,16.69,11.42],[-2.54,.24,16.43,11.37],[-2,.42,15.78,11.16],[-1.61,.43,16.65,11.56],[-1,0,18.07,12.2],[-.51,-.24,20.2,13.06],[-.36,-.49,21.79,11.99],[-.3,-.84,21.6,10.42],[-.25,-.61,19.56,8.82],[-.25,-.22,14,7.99],[-.26,0,8.5,7.53],[-.3,0,7.64,7.1]])
+[0,.1,18.2,12.44],[0,.2,17.9,12.1],[0,0,17.2,11.7],[0,.24,16.62,11.56],[0,.42,15.78,11.3],[0,.43,16.65,11.56],[0,0,18.07,12.2],[0,-.24,19.45,13.06],[0,-.49,20.2,11.99],[0,-.84,19.82,10.42],[0,-.61,17.84,8.82],[0,-.22,13.75,7.99],[0,0,8.5,7.53],[0,0,7.64,7.1]])
 def folds(z,t):
  y=np.zeros_like(t+z)
  for a,b,c,d,f in [(94,.6,4,.95,.97),(99,-.5,-4,1.6,.57),(106,1.2,4,1.48,.78),(111,-1.6,-5,1.94,.46),(117,.92,-6,2.45,.56),(130,1.29,4,1.77,.51),(141,-1.1,4,2.1,.35)]:
@@ -245,12 +246,19 @@ for s in [-1,1]:
  for a in [p[:,0],p[0],p[-1]]:tube(facing,a,.21);stitches(edge,a+xyz(0,.15,.12))
 sole=mat('Goma','d9c7aa',.66,0,.19);rubber=mat('Caucho','433730',.72,0,.14);suede=mat('Gamuza','9f6344',.88,0,.33);canvas=mat('Lona cruda','ece1c7',.74,0,.31)
 part('07 Pantalón')
-loft(tan,[(81,-2.5,-1,4,4),(84,-2.58,-1,11,9.6),(88,-2.58,-.82,15.92,11.7),(92,-2.59,-.61,16.54,10.76),(98,-2.64,-.24,15.24,9.97),(103,-2.63,0,15,9)],92,41,.86)
+loft(tan,[(80,0,-.7,3.7,3.7),(84,0,-.8,11.8,8.67),(88,0,-.82,16.25,10.89),(92,0,-.61,17.6,11.3),(98,0,-.24,16.4,10.52),(103,0,0,15.5,9.8)],92,41,.86)
 for s in [-1,1]:
  part('07 Pierna'+(' L' if s==1 else ' R'))
- foot=A([s*16-1,2+s*6,0]);angle=-s*(14 if s<0 else 20)
- profile=PC([9,12,15,19,25,34,41,46,50,53,58,67,76,83,89,95,101],[
- [foot[0],foot[1],5.66,6.45],[foot[0],foot[1],6.41,7.14],[foot[0],foot[1],6.31,7.29],[foot[0],foot[1]-.53,6.74,7.78],[s*15-1,1+5*s,6.46,7.31],[s*14-1,1.2+4*s,6.74,7.93],[s*13.5-1,1.87+3.8*s,6.43,7.34],[s*13-1,3+3.68*s,6.31,7.81],[s*12.69-1,3.63+3.6*s,6.72,7.72],[s*12.46-1,3.7+3.32*s,6.83,7.96],[s*11.82-1,3.33+2.94*s,7.23,8.18],[s*10.84-1.42,2.28+2.05*s,7.9,9.6],[s*9.7-2,1.2+1.15*s,8.76,10.45],[s*8.9-2.29,.15+.57*s,9.43,11.36],[s*8.52-2.53,-.34,9.4,11.67],[s*8-2.56,-.56,9.13,11.31],[s*7.74-2.64,-.33,8.63,10.3]])
+ hip,knee,ankle,_,_=legs(recipe,s)
+ foot=ankle*[1,1,0];angle=-s*TOE_OUT
+ # Knee, calf, lower thigh and seat share the leg's centre line.
+ heights=[9,12,15,19,25,34,41,46,50,53,58,67,76,83,89,95,101]
+ center=np.interp(heights,[10,50,93],[ankle[0],knee[0],hip[0]])
+ centers_y=[0,0,0,-.46,-.59,-.7,-.14,.92,knee[1],1.77,1.27,.89,.04,-.65,-.8,-.56,-.33]
+ width=A([5.25,5.6,5.51,5.57,5.84,6.34,6.12,5.86,6.18,6.45,7.08,8.22,9.03,9.46,9.21,8.94,8.4])
+ depth=A([6.1,6.25,6.49,6.56,6.94,7.85,7.48,7.14,7.3,7.76,8.32,9.7,10.57,11.31,11.56,11.1,10.3])
+ width*=1+.62*(recipe['build']-1)+(.085*smooth((A(heights)-53)/29) if feminine else 0)
+ profile=PC(heights,stack([center,centers_y,width,depth*(1+.42*(recipe['build']-1))],-1))
  def pant(t,z,o=0):
   x,y,w,d=np.moveaxis(profile(z),-1,0)
   f=.23*sin(7*t+.13*z)+.11*sin(11*t-.08*z)
@@ -265,7 +273,7 @@ for s in [-1,1]:
  z=L(10,14,13)[:,None];p=pant(t,z,.46+.13*g((z-12)/1.6));grid(tan2,p,True,False,True)
  for a in [p[0],p[-1]]:tube(tan2,close(a),.216,n=9)
  stitches(tanseam,close(p[3]),.045)
- part('08 Zapatillas',foot,rot(0,0,angle))
+ part('08 Zapatillas',foot,rot(0,0,angle)@np.diag([.925,.92 if feminine else .945,1.]))
  def shoe(t,z,w,fore,rear,offset=0):
   x=w*powr(sin(t),.81)*(1+.1*sin(2*t+pi/2)-.06*cos(3*t)+.102*cos(t))
   y=4+powr(cos(t),.81)*np.where(cos(t)>0,fore-4,4+rear)
@@ -315,8 +323,8 @@ sleeveMat=mat('Interior del puño','436d68',.77,0,.3)
 part('09 Mangas')
 sleeve(-1)
 # wrists
-LW=A([-25.76,5.2,90.12]);RW=A([17.4,19.17,134.75])
-elbows=[A([-25.04,-1.32,117.68]),A([27.8,6.43,115.03])]
+LW=WRIST;RW=A([17.4,19.17,134.75])
+elbows=[ELBOW,A([27.8,6.43,115.03])]
 def frame(v,a):
  c=unit(A(v));b=unit(np.cross(c,a));a=np.cross(b,c);return np.stack([a,b,c],axis=-1)
 for i,(el,wr,axis) in enumerate(zip(elbows[:1],[LW,RW],[[.44,.89,.04],[.47,.04,.86]])):
@@ -410,8 +418,8 @@ for i,(el,wr,axis) in enumerate(zip(elbows[:1],[LW,RW],[[.44,.89,.04],[.47,.04,.
 for (sec,key),(vs,fs,n) in list(meshes.items()):
  if sec[:2] not in ('09','10','11'):continue
  del meshes[sec,key]
- Q=rot(0,25,0); pivot=A([-19.,0,141])
- arm=[(v-pivot)@Q.T+pivot for v in vs]
+ fit=fit_sleeve if sec=='09 Mangas' else fit_arm
+ arm=[fit(v,recipe) for v in vs]
  meshes[sec+' R',key]=[arm,fs,n]
  if not sec.startswith('11'):
   meshes[sec+' L',key]=[[v*[-1,1,1] for v in arm],[f[:,::-1] for f in fs],n]

@@ -1,9 +1,24 @@
 [
   {
+    "anatomy_cm": {
+      "upper_arm": 32.16,
+      "forearm": 26.37,
+      "thigh": 43.13,
+      "shin": 40.14,
+      "hip_height": 93.13,
+      "wrist_height": 91.28
+    },
     "file": "Mateo-Rig-120000.glb",
+    "detail": "high",
+    "accessories": {
+      "watch": {
+        "triangles": 924,
+        "mode": "mesh"
+      }
+    },
     "limit": 120000,
-    "triangles": 118737,
-    "vertices": 62065,
+    "triangles": 118734,
+    "vertices": 62069,
     "max_error": 5.960464477539063e-08,
     "hierarchy": {
       "Root": null,
@@ -81,13 +96,29 @@
       "RightFoot",
       "RightLowerLeg",
       "RightUpperLeg"
-    ]
+    ],
+    "sex": "male"
   },
   {
+    "anatomy_cm": {
+      "upper_arm": 32.16,
+      "forearm": 26.37,
+      "thigh": 43.13,
+      "shin": 40.14,
+      "hip_height": 93.13,
+      "wrist_height": 91.28
+    },
     "file": "Mateo-Rig-30000.glb",
+    "detail": "medium",
+    "accessories": {
+      "watch": {
+        "triangles": 8,
+        "mode": "texture"
+      }
+    },
     "limit": 30000,
-    "triangles": 29726,
-    "vertices": 16325,
+    "triangles": 29773,
+    "vertices": 16319,
     "max_error": 5.960464477539063e-08,
     "hierarchy": {
       "Root": null,
@@ -165,6 +196,7 @@
       "RightFoot",
       "RightLowerLeg",
       "RightUpperLeg"
-    ]
+    ],
+    "sex": "male"
   }
 ]
