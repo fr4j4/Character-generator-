@@ -441,7 +441,8 @@ def finger(points,r,ref,thumb=False):
  relief=np.zeros((len(p),len(t)))
  for j,amount in ([(22,.12),(35,.1)] if thumb else [(22,.15),(35,.1)]):
   relief+=amount*HAND['knuckle']*g((i-j)/2.1)*np.maximum(dorsal,0)**2-.06*g((i-j+1)/1.3)*np.maximum(-dorsal,0)**2
- relief+=.07*g((i-44.5)/3.4)*np.maximum(-dorsal,0)**1.5
+ # The pad is a long palmar dome from the distal crease up to the nail edge.
+ relief+=.16*g((i-43.5)/4.6)*np.maximum(-dorsal,0)**1.3
  # Folds of skin rise along both sides of the nail.
  relief+=.07*g((i-41.5)/3.2)*g((dorsal-.6)/.2)
  bt=b*(-1 if flip else 1)
@@ -452,7 +453,7 @@ def finger(points,r,ref,thumb=False):
  taper=1-.13*smooth((i[:,0]-41)/9)
  lateral=taper*(1-.04*tipzone)
  depth=np.where(dorsal[None,:]>0,1-.22*tipzone[:,None],1.)*taper[:,None]
- lift=(.3*w*smooth((i[:,0]-41)/9))[:,None]*b
+ lift=(.42*w*smooth((i[:,0]-42)/8)**1.5)[:,None]*b
  grid(skin,p[:,None,:]+lift[:,None,:]+(1+relief)[...,None]*(a[:,None,:]*(cs[None,:]*lateral[:,None])[...,None]*w[:,None,None]+bt[:,None,:]*(sn[None,:]*depth)[...,None]*(w*.95)[:,None,None]),True,True)
  # Joints, then the dorsal direction at each bone midpoint. The rig rolls each bone from it.
  geo.digits.append((rigid[[5,22,35,50]]@geo.M.T+geo.D).tolist())
@@ -461,7 +462,7 @@ def finger(points,r,ref,thumb=False):
  m=stack([a[k],b[k],c[k]],-1)
  # A longer free edge grows past the fingertip, the cuticle stays in place.
  # The plate sits proud of the flattened dorsum and covers most of its width.
- pos=p[k]+lift[k]+b[k]*(.95*w[k]*(1-.22*tipzone[k])*taper[k]-.05*r)+c[k]*.77*r*(HAND['nail']-1)
+ pos=p[k]+lift[k]+b[k]*(.95*w[k]*(1-.22*tipzone[k])*taper[k]-.05*r)+c[k]*(.1*r+.77*r*(HAND['nail']-1))
  ball(nail,pos,[.6*r,.14*r,.8*r*HAND['nail']],m,24,14,.6)
  z=L(-.49,.49,17);tube(moon,pos+(xyz(z,.114-.19*z**2,.63-.51*z**2)*r)@m.T,.039,n=6)
  for j in ([22,35] if not thumb else [34]):
