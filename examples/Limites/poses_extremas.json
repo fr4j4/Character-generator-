@@ -1,0 +1,127 @@
+{
+  "schema": "character-joint-poses",
+  "version": 1,
+  "description": "Poses extremas para comparar lo pedido contra lo recortado con los límites articulares. Cada ángulo es anatómico (grados desde el neutro, convención de docs/joint_limits.md). Los huesos que no se listan quedan en el reposo del GLB.",
+  "poses": [
+    {
+      "name": "brazo_tras_la_espalda",
+      "title": "Brazo tras la espalda",
+      "camera": {
+        "azimuth": -80,
+        "elevation": 8
+      },
+      "bones": {
+        "RightUpperArm": {
+          "flex": -120,
+          "abd": -60
+        }
+      }
+    },
+    {
+      "name": "codo_hiperextendido",
+      "title": "Codo hiperextendido",
+      "camera": {
+        "azimuth": -90,
+        "elevation": 4
+      },
+      "bones": {
+        "RightUpperArm": {
+          "flex": 80
+        },
+        "RightLowerArm": {
+          "flex": -40
+        }
+      }
+    },
+    {
+      "name": "antebrazo_girado",
+      "title": "Antebrazo girado 200°",
+      "camera": {
+        "azimuth": -55,
+        "elevation": 8
+      },
+      "bones": {
+        "RightUpperArm": {
+          "flex": 90
+        },
+        "RightLowerArm": {
+          "twist": 200
+        }
+      }
+    },
+    {
+      "name": "muneca_hacia_atras",
+      "title": "Muñeca doblada 140° hacia atrás",
+      "camera": {
+        "azimuth": -90,
+        "elevation": 4
+      },
+      "bones": {
+        "RightUpperArm": {
+          "flex": 80
+        },
+        "RightHand": {
+          "flex": -140
+        }
+      }
+    },
+    {
+      "name": "rodilla_hacia_adelante",
+      "title": "Rodilla doblada hacia adelante",
+      "camera": {
+        "azimuth": -90,
+        "elevation": 4
+      },
+      "bones": {
+        "RightLowerLeg": {
+          "flex": -60
+        }
+      }
+    },
+    {
+      "name": "cabeza_girada",
+      "title": "Cabeza girada 170°",
+      "camera": {
+        "azimuth": 25,
+        "elevation": 4
+      },
+      "bones": {
+        "Head": {
+          "twist": 170
+        }
+      }
+    },
+    {
+      "name": "columna_de_lado",
+      "title": "Columna doblada 90° de lado",
+      "camera": {
+        "azimuth": 0,
+        "elevation": 4
+      },
+      "bones": {
+        "Spine": {
+          "abd": 90
+        }
+      }
+    },
+    {
+      "name": "pie_torcido",
+      "title": "Pie torcido 90°",
+      "camera": {
+        "azimuth": 30,
+        "elevation": 14
+      },
+      "bones": {
+        "RightUpperLeg": {
+          "flex": 70
+        },
+        "RightLowerLeg": {
+          "flex": 70
+        },
+        "RightFoot": {
+          "twist": 90
+        }
+      }
+    }
+  ]
+}

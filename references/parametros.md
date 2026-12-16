@@ -121,7 +121,7 @@ Las claves con guion bajo en JSON usan un guion simple en el comando. Por ejempl
 
 ## Mano
 
-Ocho controles más, aparte de los 100 anteriores. Los siete primeros cambian la malla de las dos manos. `joint_laxity` no cambia la malla: escala los rangos articulares que usan las poses de [la guía de poses](../skills/hands/references/poses.md).
+Ocho controles más, aparte de los 100 anteriores. Los siete primeros cambian la malla de las dos manos. `joint_laxity` no cambia la malla: escala los rangos articulares de todo el cuerpo: los que recortan las poses de mano ([guía de poses](../skills/hands/references/poses.md)) y los límites del GLB que respetan las animaciones ([skill de articulaciones](../skills/joints/SKILL.md)).
 
 | Zona | Clave JSON | Efecto | Rango |
 |---|---|---|---|
@@ -132,4 +132,4 @@ Ocho controles más, aparte de los 100 anteriores. Los siete primeros cambian la
 | Dedos | `finger_girth` | Grosor de dedos | 0.9–1.1 |
 | Dedos | `knuckle_size` | Volumen de nudillos | 0.9–1.1 |
 | Uñas | `nail_length` | Largo libre de la uña | 0.9–1.2 |
-| Articulaciones | `joint_laxity` | Escala de los rangos articulares de la mano | 0.85–1.15 |
+| Articulaciones | `joint_laxity` | Escala de los rangos articulares de todo el cuerpo | 0.85–1.15 |

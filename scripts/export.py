@@ -186,9 +186,14 @@ for clip,data in clips.items():
   report['contacts'][f"{clip}@{key['frame']}"]={side:{k:round(max(0,v-rest[side][k]),2) for k,v in rig.hand_contacts(arm,skins[side],side.capitalize()).items()} for side in skins if key.get(side)}
 rig.bake_clips(arm,clips,frames)
 Path('hands.json').write_text(json.dumps(report))
+skeleton=dict(scale=scale.tolist(),bones={n:[h.tolist(),t.tolist(),p] for n,(h,t,p) in bones.items()},
+ frames={n:dict(flex_axis=v['flex_axis'].tolist(),abd_axis=v['abd_axis'].tolist(),rest_flex=float(v['rest_flex']),rest_abd=float(v['rest_abd'])) for n,v in frames.items()})
+Path('skeleton.json').write_text(json.dumps(skeleton))
 bpy.context.view_layer.update()
 if reports:asset_fit.inspect_fit(parts,reports,demo)
 bpy.ops.export_scene.gltf(filepath=os.path.abspath(fn+'.glb'),export_format='GLB',export_yup=True,export_materials='EXPORT',export_skins=True,export_morph=True,export_animations=demo or bool(clips),export_def_bones=False,export_animation_mode='ACTIONS')
+import joints
+arm['joint_limits']=json.dumps(joints.table(joints.from_glb(skeleton,fn+'.glb',recipe['joint_laxity']),recipe['joint_laxity']),separators=(',',':'))
 studio=bpy.data.collections.new('Estudio');sc.collection.children.link(studio)
 def aim(ob,t):ob.rotation_euler=(Vector(t)-ob.location).to_track_quat('-Z','Y').to_euler()
 def light(name,loc,energy,sz,col):

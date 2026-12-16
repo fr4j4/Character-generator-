@@ -98,7 +98,16 @@ python scripts/hand.py '{"preset":"fist","index":{"curl":0}}'
 python scripts/create.py --out salida-manos --preset ana --poses examples/Manos/poses.json
 ```
 
-Un preset es un punto de partida: cualquier instancia puede cambiar un dedo o un ángulo, y los presets propios se suman con `--pose-presets`. Ocho controles de identidad ajustan la mano en la receta, del ancho de la palma a la proporción entre índice y anular, y `joint_laxity` escala los rangos de esa persona. El informe agrega los ejes anatómicos de cada hueso, el ángulo del reposo y cuánto se tocan los dedos en cada pose. Ver [la skill de manos](skills/hands/SKILL.md), [la guía de poses de mano](skills/hands/references/poses.md) y el [archivo de ejemplo](examples/Manos/poses.json).
+Un preset es un punto de partida: cualquier instancia puede cambiar un dedo o un ángulo, y los presets propios se suman con `--pose-presets`. Ocho controles de identidad ajustan la mano en la receta, del ancho de la palma a la proporción entre índice y anular, y `joint_laxity` escala los rangos articulares de todo el cuerpo de esa persona. El informe agrega los ejes anatómicos de cada hueso, el ángulo del reposo y cuánto se tocan los dedos en cada pose. Ver [la skill de manos](skills/hands/SKILL.md), [la guía de poses de mano](skills/hands/references/poses.md) y el [archivo de ejemplo](examples/Manos/poses.json).
+
+## Límites articulares
+
+Cada GLB trae, hueso por hueso, cuánto puede girar la articulación de un adulto (`joint_laxity` los escala), para que un IK, un retarget o una animación procedural no deje un brazo detrás de la espalda ni una muñeca al revés. [Contrato](docs/joint_limits.md), [skill de articulaciones](skills/joints/SKILL.md), resolvedor en `scripts/joint_limits.py` y `tools/joint_limits.mjs`. `tools/joint_limits_sheet.sh` renderiza ocho poses extremas pedidas y recortadas, lado a lado ([poses](examples/Limites/poses_extremas.json)):
+
+```bash
+bash tools/joint_limits_sheet.sh salida/ "$PWD/limites"                           # prueba rápida, CPU
+bash tools/joint_limits_sheet.sh salida/ "$PWD/limites_hq" --size 800 --samples 128   # calidad alta, GPU si hay
+```
 
 ## Rig facial opcional
 
