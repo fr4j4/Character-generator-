@@ -4,6 +4,7 @@ from features import ear_points
 from anatomy import legs, TOE_OUT, leg_gain, fit_arm, fit_sleeve, WRIST, ELBOW, finger_radius
 import geometry as geo
 import clothes
+import grip as phone_grip
 feminine=recipe['sex']=='female'
 
 skin=mat('Piel','c48260',.53,0,.09); blush=mat('Pómulo','ba7255',.56,0,.08); crease=mat('Pliegues','985138')
@@ -426,7 +427,6 @@ def finger(points,r,ref,thumb=False):
  c=unit(np.gradient(p,axis=0));b=unit(np.cross(c,ref));a=unit(np.cross(b,c))
  # nail plates
  if np.dot(b[-1],np.array([0,1,0]))<0 and not grip:b*=-1
- if thumb and not grip:pass
  k=43
  m=stack([a[k],b[k],c[k]],-1)
  pos=p[k]+b[k]*r*.667
@@ -437,13 +437,13 @@ def finger(points,r,ref,thumb=False):
    t=L(-.7,.7,14);s=.017
    q=p[j]+(cos(t)*w[j]*.949)[:,None]*b[j]+(sin(t)*w[j])[:,None]*a[j]+(dz+.08*cos(t*5))[:,None]*c[j]
    tube(wrinkle,q,[.004,s,.018,.005],n=5,cap=False)
-for grip in [False]:
- if not grip:
-  C=unit(A([-.043,.117,-1.]));B=frame(C,[.6,.8,0]);B[:,1]*=-1
-  part('10 Antebrazos',LW,B)
- else:
-  B=frame([-.91,.025,.41],[.4,0,.9])
-  part('10 Antebrazos',RW,B)
+# Copy only the bare forearm. Construct the hand and phalanges separately
+# when the left hand holds a phone, preserving the right rest pose.
+if recipe['phone']:
+ vs,fs,n=meshes['10 Antebrazos',skin]
+ meshes['10 Agarre',skin]=[vs.copy(),fs.copy(),n]
+for grip in ([False,True] if recipe['phone'] else [False]):
+ part('10 Agarre' if grip else '10 Antebrazos',LW,phone_grip.palm_axes())
  def palm(p,t,z):
   p[:,:,2]+=(.37*sin(t)-.57*sin(t)**2)*smooth(z/8)
   p[:,:,1]+=(.1*cos(6*t)+.11*cos(4*t))*g((z-7.86)/2.74)
@@ -458,13 +458,12 @@ for grip in [False]:
    a=[.13,.015,-.073,-.181][j];k=[.22,.31,.42,.52][j]
    points=[[x*.92,.02,z-1.15],[x,.06,z+.45],[x+a*2,-.13-k,z+.27*length],[x+a*3,-k*3.68,z+.51*length],[x+a*4,-.58-k*5.64,z+.73*length],[x+a*4.15,-1.46-k*6.02,z+.88*length],[x+a*4.36,-2.26-k*6.51,z+.96*length]]
   else:
-   points=[[x*.93,.04,z-1.41],[x,.07,z],[x+.06,-.59,z+1.86],[x+.1,-1.91,z+3.14],[x+.08,-3.73,z+3.43],[x+.03,-5.31,z+2.4],[x,-5.62,z+.86]]
-   if j==3:points=[[a,b*.88,z+(c-z)*.84] for a,b,c in points]
+   points=phone_grip.finger_path(x,z,j,recipe)
   finger(points,r,[1,0,0])
  if not grip:
   finger([[2.21,-.79,3.21],[3.94,-1.44,5.21],[4.79,-2.11,6.57],[5.26,-2.81,8.12],[5.53,-3.56,9.53],[5.45,-4.12,10.74],[5.22,-4.51,11.66]],1.26,[.33,-1,-.19],True)
  else:
-  finger([[1.88,-.51,2.32],[3.17,-1.83,3.82],[4.27,-2.64,5.06],[4.77,-3.18,6.43],[4.99,-3.61,7.66],[4.9,-4.12,9.1],[4.51,-4.46,10.09]],1.21,[0,-1,0],True)
+  finger(phone_grip.thumb_path(recipe),1.26,[0,0,1],True)
 fuzz=mat('Vello fino','654436',.8)
 for i,(el,wr,axis) in enumerate(zip(elbows[:1],[LW,RW],[[.44,.89,.04],[.47,.04,.86]])):
  v=wr-el;B=frame(v,axis);dist=np.linalg.norm(v)
@@ -482,6 +481,10 @@ for (sec,key),(vs,fs,n) in list(meshes.items()):
  del meshes[sec,key]
  fit=fit_sleeve if sec=='09 Mangas' else fit_arm
  arm=[fit(v,recipe) for v in vs]
+ if sec=='10 Agarre':
+  meshes['10 Antebrazos L',key]=[[v*[-1,1,1] for v in arm],[f[:,::-1] for f in fs],n]
+  continue
  meshes[sec+' R',key]=[arm,fs,n]
+ if sec=='10 Antebrazos' and recipe['phone']:continue
  if not sec.startswith('11'):
   meshes[sec+' L',key]=[[v*[-1,1,1] for v in arm],[f[:,::-1] for f in fs],n]

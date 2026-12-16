@@ -103,7 +103,7 @@ if sum(counts)>cap:
   if number<=cap:break
   for (ob,s,k),keep in zip(parts,fixed):
    if not keep and tri(ob)>100 and s not in uv:reduce_mesh(ob,cap/number*.95)
-rig.seat_phone(parts,scale)
+rig.seat_phone(parts,scale,recipe)
 bones=rig.skeleton(digits,recipe)
 arm=rig.rig_scene(root,bones,scale)
 for ob,s,k in parts:
@@ -111,7 +111,7 @@ for ob,s,k in parts:
  if not len(ob.data.polygons):raise ValueError('Pieza vacía '+ob.name)
  ob.data.polygons.foreach_set('use_smooth',[True]*len(ob.data.polygons))
  rig.bind(ob,s,arm,bones,scale)
-rig.movement(arm,demo)
+rig.movement(arm,demo,recipe['phone'])
 bpy.context.view_layer.update()
 bpy.ops.export_scene.gltf(filepath=os.path.abspath(fn+'.glb'),export_format='GLB',export_yup=True,export_materials='EXPORT',export_skins=True,export_animations=demo,export_def_bones=False,export_animation_mode='ACTIONS')
 studio=bpy.data.collections.new('Estudio');sc.collection.children.link(studio)

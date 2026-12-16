@@ -56,7 +56,6 @@ def sheet(area,lo,hi,cloud,back,medium,recipe):
                 x=(lo[0]+hi[0])/2+(x-(lo[0]+hi[0])/2)*1.08*np.sqrt(max(.005,1-v**4))
             elif area=='pack':depth=-20.6+spine_offset(125,recipe)-7*(recipe['adiposity']-1)
             elif area=='case':depth=13.45
-            elif area=='mobile':depth=cloud[:,1].mean()+.4
             elif area.startswith('ear'):
                 anchor=ear_offset(int(area[3:]),recipe)
                 depth=1.5+size*(2.63+anchor[1])
@@ -142,7 +141,16 @@ def make_atlas(data,mats,mode,destination,recipe):
             slot=len(mapping)
             if slot>=columns**2:raise ValueError('Atlas lleno')
             x0=slot%columns*tile+5;y0=slot//columns*tile+5
-            if area=='dial':
+            if area=='mobile':
+                # Bake the camera side in local coordinates, then return the
+                # cutout to the grip plane instead of projecting onto world XZ.
+                from grip import phone_pose
+                centre,basis=phone_pose(recipe)
+                local=[(k,(np.asarray(v)-centre)@basis,f) for k,v,f in parts]
+                image,lo,hi,cloud=project(local,mats,back,2*tile)
+                verts,faces,uv=sheet(area,lo,hi,cloud,back,medium,recipe)
+                verts=(np.asarray(verts)@basis.T+centre).tolist()
+            elif area=='dial':
                 image,verts,faces,uv=watch_patch(parts,mats,recipe,medium,2*tile)
             else:
                 image,lo,hi,cloud=project(parts,mats,back,2*tile)

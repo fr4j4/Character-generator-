@@ -4,7 +4,7 @@ from anatomy import arms, head_size, spine_offset, PALM, fit_arm, hand_baseline
 from faces import sculpt
 from options import tucked
 
-# Wrist in the coordinate system of the bag handle and phone case.
+# Wrist in the coordinate system of the bag handle.
 PROP_WRIST=np.array([-46.63,5.2,97.75])
 
 def morph(section, points, recipe):
@@ -14,14 +14,16 @@ def morph(section, points, recipe):
     x,y,z=points.T
     group=section[:2]
     gauss=lambda center, radius: np.exp(-((z-center)/radius)**2)
-    if section.startswith(('ACC/bag/', 'ACC/phone/')):
-        mirror=np.array([-1 if 'LeftHand' in section else 1,1,1])
+    if section.startswith('ACC/phone/'):
+        # Generated directly in the fitted hand frame.
+        return points
+    if section.startswith('ACC/bag/'):
         anchor=arms(recipe)[2]-PROP_WRIST
         # Handles were authored at unit hand scale. Move rigid props with the
-        # palm centre without shrinking a phone or changing a bag's volume.
+        # palm centre without changing the bag's volume.
         original=dict(recipe,hand_size=1./hand_baseline(recipe))
         anchor+=fit_arm(PALM,recipe)-fit_arm(PALM,original)
-        return points+anchor*mirror
+        return points+anchor
     if group in ('01','02','03') or '/Head/' in section:
         if female:
             q=face(points,gauss)

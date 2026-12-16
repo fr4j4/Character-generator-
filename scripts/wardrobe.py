@@ -101,8 +101,8 @@ def make(recipe):
                 ball(mint,[x+1.65*d,6.4+s*4.6,57.67],[1.23,.15,3.24],rot(0,d*29,0))
     if recipe['phone']:
         group('phone','LeftHand','mobile')
-        origin=A([46.94,7.5,80.63])
-        m=rot(-5,-22,32)
+        from grip import phone_pose
+        origin,m=phone_pose(recipe)
         def pt(x,y,z):return origin+m@A([x,y,z])
         box(steel,origin,[3.64,.51,7.56],.21,m)
         box(glass,pt(0,.46,0),[3.54,.13,7.44],.22,m)

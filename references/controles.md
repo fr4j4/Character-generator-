@@ -19,6 +19,8 @@ La escala neutra de mano se ajustó en torno a la muñeca. Respecto a la versió
 
 Leer `anatomy_cm` de cada nivel. El informe mide desde las matrices de enlace del GLB. Compara hombro a codo con codo a muñeca, cadera a rodilla con rodilla a tobillo, y registra la altura de la pelvis y las muñecas en pose A. Las distancias son entre articulaciones internas. Los márgenes de control corresponden a estas bases adultas y esta pose. Revisarlos si se cambia de estilo o postura.
 
+Con `--phone`, los dedos izquierdos rodean el teléfono en la pose de enlace y la mano derecha queda libre para la prueba de movimiento. La jerarquía se conserva. Para aplicar una animación externa, conservar la pose de agarre de los dedos izquierdos o adaptar su rotación. Revisar el contacto del teléfono en los extremos del movimiento. Para una mano abierta regenerar la misma receta con `--no-phone`. La correa del reloj en baja y media se proyecta sobre una banda UV cerrada adaptada a la muñeca.
+
 Comparar el frente y el perfil con cámara ortográfica, escala común, suelo visible y sin accesorios. Comprobar la caída de las mangas, el espacio entre manos y muslos, la transición de la cadera a las piernas y el apoyo de las suelas. Repetir con accesorios y en flexión. Al importar animaciones anteriores, revisar la pose de enlace y adaptar el alcance de las manos a los nuevos largos.
 
 ## Comprobar la cara

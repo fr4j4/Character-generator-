@@ -25,7 +25,8 @@ def skeleton(digits,recipe):
         bone(side+'LowerArm',el,wr,side+'UpperArm')
         bone(side+'Hand',wr,palm,side+'LowerArm')
         for j,name in enumerate(['Index','Middle','Ring','Little','Thumb']):
-            path=fit_arm(digits[j],recipe)*mirror
+            offset=5 if recipe['phone'] and side=='Left' else 0
+            path=fit_arm(digits[offset+j],recipe)*mirror
             suffix=['Proximal','Intermediate','Distal'] if j!=4 else ['Metacarpal','Proximal','Distal']
             parent=side+'Hand'
             for i,seg in enumerate(suffix):
@@ -152,14 +153,17 @@ def bind(obj,section,armature,bones,scale):
     obj.parent=armature
     mod=obj.modifiers.new('Skin','ARMATURE');mod.object=armature
 
-def movement(arm,include):
+def movement(arm,include,phone=False):
     # Rest, unilateral elbow/knee flexion with head and fingers, rest.
     sc=bpy.context.scene;sc.frame_start=1;sc.frame_end=49;sc.render.fps=24
     changes={'LeftLowerArm':((1,0,0),57),'LeftHand':((0,1,0),-11),'LeftUpperArm':((0,1,0),-13),
              'Head':((0,0,1),-22),'Chest':((0,0,1),5),'RightUpperLeg':((1,0,0),24),
              'RightLowerLeg':((1,0,0),-39),'RightFoot':((1,0,0),9)}
+    # Exercise the free hand. Keep the phone grip closed throughout the clip.
+    free='Right' if phone else 'Left'
     for n in arm.pose.bones.keys():
-        if n.startswith(('LeftIndex','LeftMiddle','LeftRing','LeftLittle')):changes[n]=((0,1,0),18)
+        if n.startswith(tuple(free+f for f in ('Index','Middle','Ring','Little'))):
+            changes[n]=((0,1,0),-18 if phone else 18)
     for frame,amount in [(1,0),(25,1),(49,0)]:
         for name,(axis,angle) in changes.items():
             p=arm.pose.bones[name];p.rotation_mode='QUATERNION'
@@ -170,13 +174,10 @@ def movement(arm,include):
     sc.frame_set(1)
 
 
-def seat_phone(parts, scale):
-    """Place rigid phone against the hand after remeshing and LOD reduction.
-
-    Measure in design centimetres for consistent clearance at different heights.
-    For textured LODs the whole support is tested, including transparent margins.
-    """
+def seat_phone(parts, scale, recipe):
+    """Bring the lower edge up to the curled fingers after mesh reduction."""
     from mathutils.bvhtree import BVHTree
+    from grip import phone_pose
     phones = [o for o,s,_ in parts if s.startswith('ACC/phone/')]
     if not phones:
         return
@@ -188,26 +189,31 @@ def seat_phone(parts, scale):
         return xyz.reshape(-1,3)/scale, [p.vertices[:] for p in mesh.polygons]
     hand = BVHTree.FromPolygons(*surface(skin))
     cases = [surface(o) for o in phones]
-    normal = np.array([-.53,.85,0.])
-    def overlaps(distance):
-        return any(hand.overlap(BVHTree.FromPolygons(v+distance*normal, f))
+    _,axes=phone_pose(recipe)
+    direction=axes[:,0]
+    def touches(step):
+        return any(hand.overlap(BVHTree.FromPolygons(v+step*direction,f))
                    for v,f in cases)
-    if not overlaps(0):
-        return
-    # Bracket the first clear position, then converge to within 0.1 mm.
-    low, high = 0., .5
-    while overlaps(high):
-        low,high = high,high+.5
-        if high>7.:
-            raise ValueError('Revisar el contacto entre teléfono y mano')
+    # Bracket the first contact in 0.5 mm steps. Keep a small clearance
+    # for the animated wrist and quantization of skin weights.
+    lo=0.
+    while touches(lo) and lo>-.6:
+        lo-=.05
+    if touches(lo):
+        raise ValueError('Revisar el espacio en el agarre del teléfono')
+    hi=lo+.05
+    while not touches(hi):
+        lo,hi=hi,hi+.05
+        if hi>1.5:
+            raise ValueError('El teléfono queda fuera del alcance de los dedos')
     for _ in range(6):
-        mid = (low+high)/2
-        if overlaps(mid):
-            low=mid
+        mid=(lo+hi)*.5
+        if touches(mid):
+            hi=mid
         else:
-            high=mid
-    shift = Vector((high+.025)*normal*scale)
+            lo=mid
+    shift=Vector((lo-.03)*direction*scale)
     for obj in phones:
         for vertex in obj.data.vertices:
-            vertex.co += shift
+            vertex.co+=shift
         obj.data.update()
