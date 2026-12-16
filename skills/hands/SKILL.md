@@ -36,7 +36,7 @@ En los comandos, `X.blend` es el archivo generado, por ejemplo `salida/Ana-15000
 | Personaje con poses horneadas | `python3 -B "$ROOT/scripts/create.py" --out "$PWD/salida" --preset ana --triangles 150000 --poses "$PWD/poses.json"` |
 | Probar con el archivo de ejemplo | El mismo comando con `--poses "$ROOT/examples/Manos/poses.json"` (clips `gallery`, `grab` y `count`) |
 | Presets propios | En `"presets"` del archivo de clips, o en un JSON aparte con `--pose-presets /ruta/presets.json` |
-| Persona más rígida o más laxa | `--joint-laxity 0.9` o `--joint-laxity 1.1` (receta `joint_laxity`, de 0,85 a 1,15) |
+| Persona más rígida o más laxa | `--joint-laxity 0.9` o `--joint-laxity 1.1` (receta `joint_laxity`, de 0,85 a 1,15; escala todo el cuerpo, no solo la mano) |
 | Revisar la piel de cerca | `bash "$ROOT/tools/hand_closeups.sh" X.blend "$PWD/revision" rest,2,3,4 gallery` (cuadros del clip `gallery` del ejemplo: `open`, `flat` y `fist`) |
 | Video de muestra de poses | `bash "$ROOT/tools/hand_video.sh" "$PWD/video"` |
 | Catálogo de poses con textos | `bash "$ROOT/tools/hand_scenes.sh" catalog "$PWD/video"` |

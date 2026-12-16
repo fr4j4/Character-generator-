@@ -81,7 +81,11 @@ En una variante nueva, mover pocos controles a la vez y conservar la semilla. Pa
 
 ## Manos
 
-Para poses, gestos, animación o videos de manos, usar la skill [skills/hands/SKILL.md](skills/hands/SKILL.md). En resumen: escribir un archivo de clips y pasarlo con `--poses`, partir de un preset (`--list-poses`) y cambiar solo lo pedido, probar la pose sin Blender con `python3 -B "$SKILL/scripts/hand.py" '<pose>'` y revisar `hands.warnings` y `hands.contacts` del informe. Un recorte significa que se pidió algo imposible; un contacto sobre 3 mm entre dedos, 6 mm del pulgar o 4 mm contra la palma significa que la pose atraviesa la piel. Corregir la pose, no los límites. Para una persona más rígida o más laxa, usar `joint_laxity` en la receta. Las skills específicas están listadas en [skills/README.md](skills/README.md).
+Para poses, gestos, animación o videos de manos, usar la skill [skills/hands/SKILL.md](skills/hands/SKILL.md). En resumen: escribir un archivo de clips y pasarlo con `--poses`, partir de un preset (`--list-poses`) y cambiar solo lo pedido, probar la pose sin Blender con `python3 -B "$SKILL/scripts/hand.py" '<pose>'` y revisar `hands.warnings` y `hands.contacts` del informe. Un recorte significa que se pidió algo imposible; un contacto sobre 3 mm entre dedos, 6 mm del pulgar o 4 mm contra la palma significa que la pose atraviesa la piel. Corregir la pose, no los límites. `joint_laxity` en la receta escala los rangos articulares de todo el cuerpo, no solo los de la mano. Las skills específicas están listadas en [skills/README.md](skills/README.md).
+
+## Movimiento del cuerpo y límites articulares
+
+Todo personaje trae en el GLB los límites anatómicos de cada articulación (contrato en [docs/joint_limits.md](docs/joint_limits.md)). Para animar con IK, retarget, mocap, movimiento procedural o cuadros clave, usar la skill [skills/joints/SKILL.md](skills/joints/SKILL.md): recortar cada hueso con `clampBone` de `tools/joint_limits.mjs` después de cada iteración, validar y corregir GLB animados con `python3 -B "$SKILL/scripts/joint_limits.py" check|fix`, y mostrar el antes y después con `bash "$SKILL/tools/joint_limits_sheet.sh"`.
 
 ## Rostros
 

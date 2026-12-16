@@ -6,6 +6,7 @@ La raíz del repositorio es la skill general `crear-personajes-3d`: crea el cuer
 |---|---|---|
 | `character-face` | [face/](face/SKILL.md) | Expresiones y emociones, mirada y parpadeo, habla con voz (labios sincronizados, guion de actuación por palabra y gestos automáticos de cejas, mirada y cabeza), transiciones sin voz y revisión en primeros planos. Requiere `--face-rig basic` |
 | `character-hands` | [hands/](hands/SKILL.md) | Poses, gestos y animación de las manos; revisar su piel en primeros planos; videos de manos |
+| `character-joints` | [joints/](joints/SKILL.md) | Límites articulares de todo el cuerpo al animar con IK, retarget, mocap o cuadros clave; validar y corregir GLB animados; lámina de poses extremas antes y después |
 
 ## Qué skill usar
 
@@ -15,10 +16,12 @@ La raíz del repositorio es la skill general `crear-personajes-3d`: crea el cuer
 | Que el personaje diga un texto con una voz y lo actúe | [face/references/habla.md](face/references/habla.md) |
 | Una reacción o una secuencia de expresiones sin voz | [face/references/animacion.md](face/references/animacion.md) |
 | Una pose o un gesto de la mano, contar con los dedos, un video de manos | [hands/SKILL.md](hands/SKILL.md) y [hands/references/poses.md](hands/references/poses.md) |
+| Animar el cuerpo con IK, retarget, mocap o cuadros clave sin brazos ni muñecas imposibles | [joints/SKILL.md](joints/SKILL.md) y [joints/references/motor.md](joints/references/motor.md) |
+| Revisar o corregir un GLB animado, o mostrar el antes y después de los límites | [joints/references/validar.md](joints/references/validar.md) |
 | Que hable y gesticule con la mano en el mismo plano | [face/references/cara-y-manos.md](face/references/cara-y-manos.md) |
 | Crear el personaje, su ropa o sus accesorios | La skill general, en la raíz |
 
-Las dos skills comparten el mismo personaje: un solo `create.py` con `--face-rig basic` y `--poses` deja la cara animable y los clips de mano en el mismo GLB y el mismo `.blend`.
+Las skills de cara y manos comparten el mismo personaje: un solo `create.py` con `--face-rig basic` y `--poses` deja la cara animable y los clips de mano en el mismo GLB y el mismo `.blend`.
 
 ## Convención
 
