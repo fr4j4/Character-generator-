@@ -108,10 +108,12 @@ def weights(section,points,bones):
     if prefix!='10':raise ValueError(section)
     a=ramp((along(lower)+4)/8);b=ramp((along(hand)+2.8)/5.6)
     w={upper:1-a,lower:a-b,hand:b.copy()}
-    # Use nearest phalanx chain per vertex and only blend within that chain.
+    # Each vertex follows the phalanx chains it is closest to. Skin in the webs
+    # between two fingers shares both chains, so it stretches as one smooth fold
+    # instead of tearing into separate flaps when the fingers spread.
     ids=np.flatnonzero(along(hand)>1.0)
-    pts=points[ids];nearest=np.full(len(ids),np.inf);owner=np.zeros(len(ids),int)
-    chains=[]
+    pts=points[ids]
+    chains=[];distance=np.full((len(ids),5),np.inf)
     for j,f in enumerate(['Index','Middle','Ring','Little','Thumb']):
         chain=[n for n in bones if n.startswith(side+f)]
         chains.append(chain)
@@ -119,8 +121,10 @@ def weights(section,points,bones):
             h,t,_=bones[n];d=t-h
             rel=pts-h
             err=rel-np.clip((rel@d)/(d@d),0,1)[:,None]*d
-            distance=np.einsum('ij,ij->i',err,err)
-            better=distance<nearest;nearest[better]=distance[better];owner[better]=j
+            distance[:,j]=np.minimum(distance[:,j],np.sqrt(np.einsum('ij,ij->i',err,err)))
+    share=np.exp(-((distance-distance.min(1,keepdims=True))/.35)**2)
+    share[distance-distance.min(1,keepdims=True)>1.05]=0
+    share/=share.sum(1,keepdims=True)
     # Dorsal normal of the palm. Over the knuckles the skin stretches across a
     # longer span than in the palmar crease, so it never tears at the bend.
     wr=bones[hand][0]
@@ -128,7 +132,8 @@ def weights(section,points,bones):
     dorsal/=np.linalg.norm(dorsal)
     if (bones[side+'ThumbDistal'][1]-wr)@dorsal>0:dorsal=-dorsal
     for j,chain in enumerate(chains):
-        ii=ids[owner==j];prev=np.ones(len(ii))
+        part=share[:,j];keep=part>0
+        ii=ids[keep];part=part[keep];prev=np.ones(len(ii))
         for m,n in enumerate(chain):
             h,t,_=bones[n];d=t-h
             # Narrow blends keep each phalanx rigid and fold the skin at the joint.
@@ -140,8 +145,9 @@ def weights(section,points,bones):
                 transition=ramp((along_bone+.32)/.64)
             active=np.minimum(prev,transition)
             if m==0:active*=b[ii]
-            w[hand if not m else chain[m-1]][ii]-=active
-            w[n]=np.zeros(len(x));w[n][ii]=active;prev=active
+            w[hand if not m else chain[m-1]][ii]-=active*part
+            if n not in w:w[n]=np.zeros(len(x))
+            w[n][ii]+=active*part;prev=active
     return w
 
 def bind(obj,section,armature,bones,scale):
