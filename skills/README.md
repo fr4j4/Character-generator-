@@ -5,7 +5,7 @@ La raíz del repositorio es la skill general `crear-personajes-3d`: crea el cuer
 | Skill | Carpeta | Para qué |
 |---|---|---|
 | `character-hands` | [hands/](hands/SKILL.md) | Poses, gestos y animación de las manos; revisar su piel en primeros planos |
-| `character-face` | `face/` | Expresiones y gestos de la cara (en preparación) |
+| `character-face` | [face/](face/SKILL.md) | Expresiones, gestos, parpadeo, mirada y visemas de la cara (requiere `--face-rig basic`) |
 
 ## Convención
 
