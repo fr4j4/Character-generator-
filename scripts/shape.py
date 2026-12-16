@@ -1,6 +1,7 @@
 """Shared transformations for clothing, body landmarks and rig coordinates."""
 import numpy as np
 from anatomy import arms
+from faces import sculpt
 
 # Wrist in the coordinate system of the bag handle and phone case.
 PROP_WRIST=np.array([-46.63,5.2,97.75])
@@ -18,10 +19,11 @@ def morph(section, points, recipe):
     if group in ('01','02','03') or '/Head/' in section:
         if female:
             q=face(points,gauss)
+        q=sculpt(q,recipe)
         q[:,0]=(q[:,0]+1)*(1.065 if female else 1.04)
         q[:,1]-=1.15
     elif group=='04':
-        q[:,0]=(x+np.clip((z-147)/13,0,1))*(.87 if female else 1)*(1+.34*build)
+        q[:,0]=(x+np.clip((z-147)/13,0,1))*(.83 if female else 1)*(1+.34*build)
         q[:,1]=(y-1.15*np.clip((z-147)/13,0,1))*(.91 if female else 1)
     elif group in ('05','06') or section=='07 Pantalón' or group=='AC':
         if female and group!='AC':

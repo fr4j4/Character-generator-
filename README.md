@@ -4,11 +4,46 @@ Generador de hombres y mujeres animables para Blender y Godot. Parte de una rece
 
 ![Mateo en reposo, en movimiento y de espaldas](examples/Mateo/vistas.jpg)
 
+## Doce personajes y seis formas de rostro
+
+![Retratos de los doce personajes](examples/Rostros/Rostros.jpg)
+
+Elegir una plantilla de la tabla para empezar. Cada fila ofrece una forma de cara en ambas bases adultas. La forma modifica el contorno, el volumen de las mejillas, la inclinación de los ojos, las cejas, la nariz y los labios. Para cambiar de forma sin cambiar el vestuario ni el cuerpo, usar `--face-shape` con la receta actual.
+
+| Forma | `--face-shape` | Mujer | Hombre |
+|---|---|---|---|
+| Ovalada | `oval` | `ana` | `mateo` |
+| Redonda | `round` | `ines` | `bruno` |
+| Cuadrada | `square` | `elena` | `tomas` |
+| Corazón | `heart` | `vera` | `nico` |
+| Diamante | `diamond` | `sofia` | `dario` |
+| Alargada | `long` | `clara` | `leo` |
+
+- Para conservar la identidad, reutilizar el JSON con `--base`. En recetas antiguas sin `face_shape` se usa `oval`. Se aplican los ajustes de mejillas y cuello de la base femenina.
+- Para crear parientes, conservar la forma y cambiar uno o dos controles. `--cheeks` y `--eye-spacing` admiten 0.94 a 1.06. `--mouth` admite 0.90 a 1.10. El valor neutro es 1. En JSON usar `cheeks`, `eye_spacing` y `mouth`.
+- Para un grupo de pasajeros, alternar filas y registrar cada receta. La semilla controla detalles como los mechones. Elegir otra forma para cambiar la estructura facial.
+- Para revisar un rostro, añadir `--portrait`. Abrir las vistas `-rostro.png` y `-tres-cuartos.png` de cada nivel. Comparar con luz y ángulo iguales. Comprobar ojos, mandíbula, pelo, barba y aros.
+
+
+Las [recetas de los retratos](examples/Rostros/) se generaron sin accesorios y con un máximo de 80.000 triángulos. Para reproducir la identidad de Inés en dos niveles y obtener vistas de su cara, ejecutar
+
+```bash
+python scripts/create.py --base examples/Rostros/ines-receta.json --out salida-ines --triangles 80000 15000 --portrait --demo
+```
+
+Para cambiar solo el rostro, conservar la receta de Inés y elegir otra forma y dos ajustes locales.
+
+```bash
+python scripts/create.py --base examples/Rostros/ines-receta.json --out salida-variante --name Iris --face-shape heart --eye-spacing 1.03 --mouth 0.97 --portrait
+```
+
+[Comparar a Ana y Sofía antes y después](examples/Rostros/Comparacion-Rostros.jpg). La base femenina tiene más volumen bajo los pómulos, una transición más suave hacia la mandíbula y el cuello ligeramente más estrecho. Los rasgos se generan en la malla en reposo y se mantienen al cambiar el presupuesto de triángulos.
+
 ## Proporciones y pose de reposo
 
 ![Comparación de Mateo y Ana antes y después de la corrección anatómica](examples/Anatomia.jpg)
 
-Las vistas se generaron sin accesorios, con el mismo encuadre ortográfico y un máximo de 80.000 triángulos por modelo. Las cinco bases comparten una pose A centrada. El ancho corporal se ajusta por región para conservar el largo de los brazos y el tamaño de la cabeza, las manos y el calzado.
+Las vistas se generaron sin accesorios, con el mismo encuadre ortográfico y un máximo de 80.000 triángulos por modelo. Esta comparación documenta el ajuste corporal previo a la actualización facial. Las doce plantillas comparten una pose A centrada. El ancho corporal se ajusta por región para conservar el largo de los brazos y el tamaño de la cabeza, las manos y el calzado.
 
 | Medida entre articulaciones del modelo | Mateo anterior | Mateo actual | Ana anterior | Ana actual |
 |---|---:|---:|---:|---:|
@@ -95,7 +130,7 @@ Para crear otro pasajero con dos niveles de detalle, elegir una plantilla y espe
 python scripts/create.py --out salida-nico --preset leo --name Nico --no-beard --cut short --triangles 60000 15000
 ```
 
-Las plantillas masculinas son `mateo`, `leo` y `tomas`. Las femeninas son `ana` y `sofia`. El mínimo automático es de 10.000 triángulos por personaje. Cada nivel se entrega como archivo independiente. La jerarquía de huesos se mantiene, aunque la topología cambia. Para multitudes, evaluar también la cantidad de materiales y llamadas de dibujo en el motor.
+El mínimo automático es de 10.000 triángulos por personaje. Cada nivel se entrega como archivo independiente. La jerarquía de huesos se mantiene, aunque la topología cambia. Para multitudes, evaluar también la cantidad de materiales y llamadas de dibujo en el motor.
 
 Consultar `python scripts/create.py --help`, la [guía de parámetros y generación asistida](SKILL.md) y los [criterios de control](references/controles.md).
 
@@ -111,7 +146,7 @@ godot --headless --path "$CHECK" --script "$PWD/scripts/check_godot.gd" -- "$PWD
 
 El resultado esperado incluye `OK`, 29.773 triángulos y 53 huesos. Para un personaje sin clip, omitir `--demo`. Revisar visualmente los contactos de la ropa, manos, hombros y pies al añadir nuevas poses.
 
-Ejecutar `python -m unittest discover -s tests` para verificar recetas, cambios individuales, umbrales, proporciones de las cinco plantillas y los GLB de Ana y Mateo.
+Ejecutar `python -m unittest discover -s tests` para verificar recetas, cambios individuales, umbrales, proporciones y formas de rostro de las doce plantillas y los GLB de Ana y Mateo.
 
 ## Alcance
 

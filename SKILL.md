@@ -1,6 +1,6 @@
 ---
 name: crear-personajes-3d
-description: Crear hombres y mujeres 3D animables de una misma familia visual con gorras, mochilas, carteras, bolsas, teléfonos, relojes y joyería, NPC para simuladores, variantes del personaje Mateo, personajes con rig y pesos, niveles de detalle o presupuestos de triángulos. Usar para generar y verificar archivos Blender y GLB compatibles con Godot, conservar identidad visual y variar parámetros sin rediseñar el cuerpo.
+description: Crear hombres y mujeres 3D animables de una misma familia visual con doce plantillas, seis formas de rostro, gorras, mochilas, carteras, bolsas, teléfonos, relojes y joyería, NPC para simuladores, variantes del personaje Mateo, personajes con rig y pesos, niveles de detalle o presupuestos de triángulos. Usar para generar y verificar archivos Blender y GLB compatibles con Godot, conservar identidad visual y variar parámetros sin rediseñar el cuerpo.
 ---
 
 # Crear personajes 3D animables
@@ -15,6 +15,8 @@ Usar el generador incluido. Resolver pedidos sencillos sin escribir código 3D. 
 | Pedido | Argumentos para el generador |
 |---|---|
 | Mismo personaje con un cambio | `--base /ruta/Mateo-receta.json --name Bruno --shirt 784434` |
+| Mujer de cara redonda con retratos | `--preset ines --portrait` |
+| Hombre de cara alargada con pómulos más llenos | `--preset leo --cheeks 1.04 --portrait` |
 | Mujer con cartera, teléfono y joyas | `--preset ana --accessories purse phone jewelry` |
 | Hombre con gorra, mochila y reloj | `--preset tomas --accessories cap backpack watch` |
 | Mujer de pelo corto con bolsa | `--preset sofia --accessories bag` |
@@ -34,13 +36,31 @@ python3 -B "$SKILL/scripts/create.py" --out "$PWD/salida" --preset mateo --trian
 5. Leer el resultado de la consola y el archivo `*-control.json`. Comprobar que `anatomy_cm` coincida en todos los niveles de cada personaje. Abrir las imágenes de frente, espalda y prueba si existe. Revisar silueta, ojos, pelo, continuidad de hombros y ropa, manos, rodillas y contacto de los pies. Comparar variantes a igual encuadre. Corregir los defectos visibles y repetir la verificación antes de entregar. Para Godot, presupuestos ajustados, cambios de anatomía o errores consultar [references/controles.md](references/controles.md).
 6. Guardar y entregar los archivos solicitados. Por defecto incluir GLB, Blender, vista y receta reutilizable. En lotes grandes agrupar por identidad. Informar el número real de triángulos de cada GLB, si hay un clip y las limitaciones pertinentes. No incluir archivos temporales ni carpetas del motor.
 
+## Rostros
+
+Elegir una plantilla de la tabla para empezar. Cada fila ofrece una forma de cara en ambas bases adultas. La forma modifica el contorno, el volumen de las mejillas, la inclinación de los ojos, las cejas, la nariz y los labios. Para cambiar de forma sin cambiar el vestuario ni el cuerpo, usar `--face-shape` con la receta actual.
+
+| Forma | `--face-shape` | Mujer | Hombre |
+|---|---|---|---|
+| Ovalada | `oval` | `ana` | `mateo` |
+| Redonda | `round` | `ines` | `bruno` |
+| Cuadrada | `square` | `elena` | `tomas` |
+| Corazón | `heart` | `vera` | `nico` |
+| Diamante | `diamond` | `sofia` | `dario` |
+| Alargada | `long` | `clara` | `leo` |
+
+- Para conservar la identidad, reutilizar el JSON con `--base`. En recetas antiguas sin `face_shape` se usa `oval`. Se aplican los ajustes de mejillas y cuello de la base femenina.
+- Para crear parientes, conservar la forma y cambiar uno o dos controles. `--cheeks` y `--eye-spacing` admiten 0.94 a 1.06. `--mouth` admite 0.90 a 1.10. El valor neutro es 1. En JSON usar `cheeks`, `eye_spacing` y `mouth`.
+- Para un grupo de pasajeros, alternar filas y registrar cada receta. La semilla controla detalles como los mechones. Elegir otra forma para cambiar la estructura facial.
+- Para revisar un rostro, añadir `--portrait`. Abrir las vistas `-rostro.png` y `-tres-cuartos.png` de cada nivel. Comparar con luz y ángulo iguales. Comprobar ojos, mandíbula, pelo, barba y aros.
+
 ## Cambios que admite el comando
 
 | Parámetro | Ejemplo y efecto |
 |---|---|
 | `--name` | `Mateo-Rig`, sin espacios. Es el prefijo del archivo |
-| `--base` o `--preset` | Reutilizar una receta guardada o elegir mateo, leo, tomas, ana o sofia. Elegir una opción |
-| `--sex` | `male` para hombre o `female` para mujer. Para una nueva mujer preferir las plantillas ana o sofia. El corte, barba y accesorios pueden cambiar por separado |
+| `--base` o `--preset` | Reutilizar una receta guardada o elegir una plantilla de la tabla de rostros. Elegir una opción |
+| `--sex` | `male` para hombre o `female` para mujer. El corte, barba y accesorios pueden cambiar por separado |
 | `--accessories` | Lista completa separada por espacios. Usar `none` para quitar todos. Para modificar un solo accesorio activar o quitar la bandera individual |
 | `--detail` | `auto` por defecto, o elegir `high`, `medium`, `low`. Solo controla la representación de accesorios |
 | `--height` | Altura aproximada de pie en cm, entero de 145 a 210 |

@@ -1,0 +1,33 @@
+{
+  "name": "sofia",
+  "sex": "female",
+  "detail": "auto",
+  "seed": 51,
+  "height": 172,
+  "build": 1.0,
+  "face": 0.96,
+  "jaw": 1.0,
+  "nose": 1.0,
+  "cut": "short",
+  "face_shape": "diamond",
+  "cheeks": 1.0,
+  "eye_spacing": 1.0,
+  "mouth": 1.0,
+  "beard": false,
+  "watch": false,
+  "cap": false,
+  "backpack": false,
+  "purse": false,
+  "bag": false,
+  "phone": false,
+  "jewelry": false,
+  "skin": "995b3f",
+  "hair": "201b1a",
+  "eyes": "6b492e",
+  "shirt": "536545",
+  "tee": "eddfc6",
+  "pants": "3c3433",
+  "triangles": [
+    80000
+  ]
+}

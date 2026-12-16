@@ -126,3 +126,10 @@ bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(fn+'.blend'),compress=True)
 for suffix,angle,frame in [('frente',-12,1),('espalda',154,1)]+([('prueba',18,25)] if demo else []):
  sc.frame_set(frame);view(angle);sc.render.filepath=os.path.abspath(fn+'-'+suffix+'.png')
  bpy.ops.render.render(write_still=True)
+if len(args)>4 and int(args[4]):
+ # Use fixed design landmarks so portraits of different variants can be compared.
+ sc.frame_set(1)
+ for suffix,angle in [('rostro',0),('tres-cuartos',32)]:
+  shot(0,0,165.5*scale[2]*100,angle,0,37*scale[2]*100,640,720)
+  sc.render.filepath=os.path.abspath(fn+'-'+suffix+'.png')
+  bpy.ops.render.render(write_still=True)

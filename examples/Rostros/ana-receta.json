@@ -1,0 +1,33 @@
+{
+  "name": "ana",
+  "sex": "female",
+  "detail": "auto",
+  "seed": 21,
+  "height": 167,
+  "build": 0.98,
+  "face": 0.98,
+  "jaw": 0.95,
+  "nose": 0.94,
+  "cut": "ponytail",
+  "face_shape": "oval",
+  "cheeks": 1.0,
+  "eye_spacing": 1.0,
+  "mouth": 1.0,
+  "beard": false,
+  "watch": false,
+  "cap": false,
+  "backpack": false,
+  "purse": false,
+  "bag": false,
+  "phone": false,
+  "jewelry": false,
+  "skin": "c48260",
+  "hair": "39241d",
+  "eyes": "6b492e",
+  "shirt": "934052",
+  "tee": "eddfc6",
+  "pants": "354454",
+  "triangles": [
+    80000
+  ]
+}

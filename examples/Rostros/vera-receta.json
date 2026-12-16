@@ -1,0 +1,33 @@
+{
+  "name": "vera",
+  "sex": "female",
+  "detail": "auto",
+  "seed": 110,
+  "height": 168,
+  "build": 1.0,
+  "face": 1.0,
+  "jaw": 1.0,
+  "nose": 1.0,
+  "cut": "swept",
+  "face_shape": "heart",
+  "cheeks": 1.0,
+  "eye_spacing": 1.0,
+  "mouth": 1.0,
+  "beard": false,
+  "watch": false,
+  "cap": false,
+  "backpack": false,
+  "purse": false,
+  "bag": false,
+  "phone": false,
+  "jewelry": false,
+  "skin": "905134",
+  "hair": "362524",
+  "eyes": "4e3425",
+  "shirt": "ac6b30",
+  "tee": "eddfc6",
+  "pants": "966042",
+  "triangles": [
+    80000
+  ]
+}

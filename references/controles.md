@@ -9,11 +9,17 @@
 
 ## Proporciones en reposo
 
-Las cinco plantillas comparten puntos de referencia en `scripts/anatomy.py`. Cambiar los centros de articulación allí para que el esqueleto, las mangas, las manos y los accesorios conserven sus anclajes. La contextura modifica el volumen del cuerpo y la separación de los hombros y las caderas. Usar `--face` para el ancho de cara y `--height` para la estatura.
+Las doce plantillas comparten puntos de referencia en `scripts/anatomy.py`. Cambiar los centros de articulación allí para que el esqueleto, las mangas, las manos y los accesorios conserven sus anclajes. La contextura modifica el volumen del cuerpo y la separación de los hombros y las caderas. Usar `--face` para el ancho de cara y `--height` para la estatura.
 
 Leer `anatomy_cm` de cada nivel. El informe mide desde las matrices de enlace del GLB. Compara hombro a codo con codo a muñeca, cadera a rodilla con rodilla a tobillo, y registra la altura de la pelvis y las muñecas en pose A. Las distancias son entre articulaciones internas. Los márgenes de control corresponden a estas bases adultas y esta pose. Revisarlos si se cambia de estilo o postura.
 
 Comparar el frente y el perfil con cámara ortográfica, escala común, suelo visible y sin accesorios. Comprobar la caída de las mangas, el espacio entre manos y muslos, la transición de la cadera a las piernas y el apoyo de las suelas. Repetir con accesorios y en flexión. Al importar animaciones anteriores, revisar la pose de enlace y adaptar el alcance de las manos a los nuevos largos.
+
+## Comprobar la cara
+
+Usar `--portrait` con el mismo encuadre en todos los niveles. Revisar ambos ojos y el contacto de las cejas, el volumen bajo los pómulos, la transición de mandíbula a cuello y la posición de los mechones. Repetir con el pelo corto y sin barba si el contorno queda tapado. Para una modificación localizada, ajustar primero `--cheeks`, `--eye-spacing` o `--mouth`. Conservar la altura de la cabeza.
+
+Las formas se definen en `scripts/faces.py` y se aplican en `scripts/shape.py` sobre la piel, los rasgos y los objetos sujetos a la cabeza. Mantener la misma deformación en todas las capas antes de generar las texturas. Para incorporar una forma, añadir su perfil, las dos plantillas y las pruebas de simetría, continuidad y límites.
 
 ## Comprobar el rig
 

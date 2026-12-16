@@ -1,0 +1,33 @@
+{
+  "name": "tomas",
+  "sex": "male",
+  "detail": "auto",
+  "seed": 170,
+  "height": 187,
+  "build": 1.06,
+  "face": 1.02,
+  "jaw": 1.0,
+  "nose": 1.14,
+  "cut": "swept",
+  "face_shape": "square",
+  "cheeks": 1.0,
+  "eye_spacing": 1.0,
+  "mouth": 1.0,
+  "beard": true,
+  "watch": false,
+  "cap": false,
+  "backpack": false,
+  "purse": false,
+  "bag": false,
+  "phone": false,
+  "jewelry": false,
+  "skin": "d69b74",
+  "hair": "583b2b",
+  "eyes": "527151",
+  "shirt": "364960",
+  "tee": "eddfc6",
+  "pants": "545642",
+  "triangles": [
+    80000
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "name": "ines",
+  "sex": "female",
+  "detail": "auto",
+  "seed": 75,
+  "height": 162,
+  "build": 1.0,
+  "face": 1.0,
+  "jaw": 1.0,
+  "nose": 0.92,
+  "cut": "short",
+  "face_shape": "round",
+  "cheeks": 1.0,
+  "eye_spacing": 1.0,
+  "mouth": 1.0,
+  "beard": false,
+  "watch": false,
+  "cap": false,
+  "backpack": false,
+  "purse": false,
+  "bag": false,
+  "phone": false,
+  "jewelry": false,
+  "skin": "b97550",
+  "hair": "211715",
+  "eyes": "6b492e",
+  "shirt": "37677a",
+  "tee": "eddfc6",
+  "pants": "966042",
+  "triangles": [
+    80000
+  ]
+}

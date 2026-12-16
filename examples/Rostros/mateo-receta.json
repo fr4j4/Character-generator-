@@ -1,0 +1,33 @@
+{
+  "name": "mateo",
+  "sex": "male",
+  "detail": "auto",
+  "seed": 42,
+  "height": 181,
+  "build": 1.0,
+  "face": 1.0,
+  "jaw": 1.0,
+  "nose": 1.0,
+  "cut": "swept",
+  "face_shape": "oval",
+  "cheeks": 1.0,
+  "eye_spacing": 1.0,
+  "mouth": 1.0,
+  "beard": true,
+  "watch": false,
+  "cap": false,
+  "backpack": false,
+  "purse": false,
+  "bag": false,
+  "phone": false,
+  "jewelry": false,
+  "skin": "c48260",
+  "hair": "251a19",
+  "eyes": "6b492e",
+  "shirt": "245051",
+  "tee": "eddfc6",
+  "pants": "966042",
+  "triangles": [
+    80000
+  ]
+}

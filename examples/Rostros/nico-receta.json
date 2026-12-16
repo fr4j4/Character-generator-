@@ -1,0 +1,33 @@
+{
+  "name": "nico",
+  "sex": "male",
+  "detail": "auto",
+  "seed": 298,
+  "height": 175,
+  "build": 1.0,
+  "face": 1.0,
+  "jaw": 1.04,
+  "nose": 1.0,
+  "cut": "swept",
+  "face_shape": "heart",
+  "cheeks": 1.0,
+  "eye_spacing": 1.0,
+  "mouth": 1.0,
+  "beard": false,
+  "watch": false,
+  "cap": false,
+  "backpack": false,
+  "purse": false,
+  "bag": false,
+  "phone": false,
+  "jewelry": false,
+  "skin": "dda07b",
+  "hair": "503021",
+  "eyes": "6b492e",
+  "shirt": "596043",
+  "tee": "eddfc6",
+  "pants": "966042",
+  "triangles": [
+    80000
+  ]
+}

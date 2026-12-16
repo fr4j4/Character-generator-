@@ -2,19 +2,38 @@
 import argparse, json, tempfile, subprocess, os, shutil, re, sys
 from pathlib import Path
 sys.dont_write_bytecode=True
+from faces import PROFILES
 from options import ITEMS,LEVELS,level,selected
 ROOT=Path(__file__).resolve().parent
 DEFAULT=dict(name='Mateo',sex='male',detail='auto',seed=42,height=181,build=1.0,face=1.0,jaw=1.0,nose=1.0,cut='swept',
+             face_shape='oval',cheeks=1.,eye_spacing=1.,mouth=1.,
              beard=True,watch=True,cap=False,backpack=False,purse=False,bag=False,phone=False,jewelry=False,skin='c48260',hair='251a19',eyes='6b492e',
              shirt='245051',tee='eddfc6',pants='966042',triangles=[80000])
 PRESETS={'ana':dict(name='Ana',sex='female',seed=21,height=167,build=.98,face=.98,jaw=.95,nose=.94,
               cut='ponytail',beard=False,watch=False,shirt='934052',pants='354454',hair='39241d'),
-         'sofia':dict(name='Sofia',sex='female',seed=51,height=172,face=.96,cut='short',beard=False,
+         'sofia':dict(name='Sofia',face_shape='diamond',sex='female',seed=51,height=172,face=.96,cut='short',beard=False,
               skin='995b3f',hair='201b1a',shirt='536545',pants='3c3433'),
-         'mateo':{},'leo':dict(name='Leo',seed=63,height=173,build=.94,face=.96,jaw=.92,nose=.89,cut='short',
+         'mateo':{},'leo':dict(name='Leo',face_shape='long',seed=63,height=173,build=.94,face=.96,jaw=.92,nose=.89,cut='short',
              beard=False,watch=False,skin='995b3f',hair='201b1a',shirt='833e32',pants='364357'),
-         'tomas':dict(name='Tomas',seed=170,height=187,build=1.06,face=1.04,jaw=1.07,nose=1.14,skin='d69b74',
+         'tomas':dict(name='Tomas',face_shape='square',seed=170,height=187,build=1.06,face=1.02,jaw=1.0,nose=1.14,skin='d69b74',
              hair='583b2b',shirt='364960',pants='545642',eyes='527151')}
+PRESETS.update({
+ 'ines': dict(name='Ines',sex='female',seed=75,face_shape='round',height=162,cut='short',
+              beard=False,watch=False,hair='211715',skin='b97550',shirt='37677a',nose=.92),
+ 'elena': dict(name='Elena',sex='female',seed=92,face_shape='square',height=174,cut='ponytail',
+               beard=False,hair='663c26',skin='df9e79',shirt='404660',jaw=.98,eye_spacing=1.035),
+ 'vera': dict(name='Vera',sex='female',seed=110,face_shape='heart',height=168,cut='swept',
+              beard=False,watch=False,hair='362524',skin='905134',shirt='ac6b30',eyes='4e3425'),
+ 'clara': dict(name='Clara',sex='female',seed=222,face_shape='long',height=171,cut='ponytail',
+               beard=False,hair='865030',skin='e5ae87',shirt='576950',eyes='566556',mouth=1.07),
+ 'bruno': dict(name='Bruno',seed=316,face_shape='round',height=176,build=1.06,cut='short',
+               beard=False,skin='b07452',shirt='7c453d',hair='37211a'),
+ 'dario': dict(name='Dario',seed=183,face_shape='diamond',height=182,cut='short',
+               beard=False,skin='895438',shirt='344b61',nose=1.12,eye_spacing=.975),
+ 'nico': dict(name='Nico',seed=298,face_shape='heart',height=175,cut='swept',
+              beard=False,watch=False,skin='dda07b',hair='503021',shirt='596043',jaw=1.04),
+})
+
 def recipe(args):
  c={**DEFAULT,**PRESETS[args.preset]}
  if args.base:
@@ -35,8 +54,9 @@ def recipe(args):
  for key in ('skin','hair','eyes','shirt','tee','pants'):
   c[key]=c[key].lstrip('#').lower()
   if not re.fullmatch('[a-f0-9]{6}',c[key]):raise ValueError(key+' requiere 6 dígitos hexadecimales')
- for key,lo,hi in [('height',145,210),('build',.85,1.17),('face',.9,1.1),('jaw',.87,1.12),('nose',.8,1.2),('seed',0,2**32-1)]:
+ for key,lo,hi in [('height',145,210),('build',.85,1.17),('face',.9,1.1),('jaw',.87,1.12),('nose',.8,1.2),('cheeks',.94,1.06),('eye_spacing',.94,1.06),('mouth',.9,1.1),('seed',0,2**32-1)]:
   if not lo<=c[key]<=hi:raise ValueError(f'{key} fuera del rango {lo}–{hi}')
+ if c['face_shape'] not in PROFILES:raise ValueError('Usar una forma de rostro válida: '+', '.join(PROFILES))
  if c['sex'] not in ('female','male') or c['detail'] not in LEVELS:raise ValueError('Revisar sex o detail')
  if type(c['seed'])!=int or c['cut'] not in ['swept','short','bald','ponytail'] or any(type(c[k])!=bool for k in ('beard',*ITEMS)):raise ValueError('Revisar seed, cut, beard y accesorios')
  if not isinstance(c['triangles'],list) or not c['triangles'] or any(type(n)!=int or n<10000 for n in c['triangles']):raise ValueError('Usar uno o varios máximos enteros desde 10000. Para menos, retopologizar y verificar aparte.')
@@ -50,10 +70,13 @@ def main():
  ap.add_argument('--accessories',nargs='+',choices=(*ITEMS,'none'),help='Reemplazar la selección completa. Usar --cap o --no-cap para cambios individuales.')
  for key,value in DEFAULT.items():
   if type(value)==bool:ap.add_argument('--'+key,action=argparse.BooleanOptionalAction,default=None)
+  elif key=='face_shape':ap.add_argument('--face-shape',choices=PROFILES)
+  elif key=='eye_spacing':ap.add_argument('--eye-spacing',type=float)
   elif key=='sex':ap.add_argument('--sex',choices=['male','female'])
   elif key=='detail':ap.add_argument('--detail',choices=LEVELS)
   elif key=='triangles':ap.add_argument('--triangles',type=int,nargs='+')
   else:ap.add_argument('--'+key,type=type(value))
+ ap.add_argument('--portrait',action='store_true',help='Añadir retratos frontal y tres cuartos de cada nivel')
  ap.add_argument('--demo',action='store_true',help='Incluir el clip de diagnóstico en los archivos finales')
  ap.add_argument('--samples',type=int,default=8)
  args=ap.parse_args(); c=recipe(args)
@@ -71,13 +94,14 @@ def main():
   for cap in c['triangles']:
    stem=name+'-'+str(cap)
    geometry.build(c,cap,tmp/'data.gz')
-   cmd=[blender,'-b','--factory-startup','-t','6','--python-exit-code','1','-P',str(ROOT/'export.py'),'--',stem,str(cap),str(int(args.demo)),str(max(2,args.samples))]
+   cmd=[blender,'-b','--factory-startup','-t','6','--python-exit-code','1','-P',str(ROOT/'export.py'),'--',stem,str(cap),str(int(args.demo)),str(max(2,args.samples)),str(int(args.portrait))]
    logfile=tmp/'build.log'
    with logfile.open('w') as log:
     result=subprocess.run(cmd,cwd=tmp,stdout=log,stderr=subprocess.STDOUT)
    if result.returncode:raise SystemExit(logfile.read_text(errors='replace')[-3500:]+'\nFalló Blender')
    report=verify(tmp/(stem+'.glb'),cap,args.demo,selected(c),level(c,cap))
    report['sex']=c['sex']
+   report['face_shape']=c['face_shape']
    if results and results[0]['hierarchy']!=report['hierarchy']:raise ValueError('Jerarquía inconsistente entre LOD')
    if results and results[0]['anatomy_cm']!=report['anatomy_cm']:raise ValueError('Cambió el reposo entre LOD')
    results.append(report)

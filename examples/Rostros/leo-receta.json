@@ -1,0 +1,33 @@
+{
+  "name": "leo",
+  "sex": "male",
+  "detail": "auto",
+  "seed": 63,
+  "height": 173,
+  "build": 0.94,
+  "face": 0.96,
+  "jaw": 0.92,
+  "nose": 0.89,
+  "cut": "short",
+  "face_shape": "long",
+  "cheeks": 1.0,
+  "eye_spacing": 1.0,
+  "mouth": 1.0,
+  "beard": false,
+  "watch": false,
+  "cap": false,
+  "backpack": false,
+  "purse": false,
+  "bag": false,
+  "phone": false,
+  "jewelry": false,
+  "skin": "995b3f",
+  "hair": "201b1a",
+  "eyes": "6b492e",
+  "shirt": "833e32",
+  "tee": "eddfc6",
+  "pants": "364357",
+  "triangles": [
+    80000
+  ]
+}

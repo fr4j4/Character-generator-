@@ -1,0 +1,33 @@
+{
+  "name": "elena",
+  "sex": "female",
+  "detail": "auto",
+  "seed": 92,
+  "height": 174,
+  "build": 1.0,
+  "face": 1.0,
+  "jaw": 0.98,
+  "nose": 1.0,
+  "cut": "ponytail",
+  "face_shape": "square",
+  "cheeks": 1.0,
+  "eye_spacing": 1.035,
+  "mouth": 1.0,
+  "beard": false,
+  "watch": false,
+  "cap": false,
+  "backpack": false,
+  "purse": false,
+  "bag": false,
+  "phone": false,
+  "jewelry": false,
+  "skin": "df9e79",
+  "hair": "663c26",
+  "eyes": "6b492e",
+  "shirt": "404660",
+  "tee": "eddfc6",
+  "pants": "966042",
+  "triangles": [
+    80000
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "name": "clara",
+  "sex": "female",
+  "detail": "auto",
+  "seed": 222,
+  "height": 171,
+  "build": 1.0,
+  "face": 1.0,
+  "jaw": 1.0,
+  "nose": 1.0,
+  "cut": "ponytail",
+  "face_shape": "long",
+  "cheeks": 1.0,
+  "eye_spacing": 1.0,
+  "mouth": 1.07,
+  "beard": false,
+  "watch": false,
+  "cap": false,
+  "backpack": false,
+  "purse": false,
+  "bag": false,
+  "phone": false,
+  "jewelry": false,
+  "skin": "e5ae87",
+  "hair": "865030",
+  "eyes": "566556",
+  "shirt": "576950",
+  "tee": "eddfc6",
+  "pants": "966042",
+  "triangles": [
+    80000
+  ]
+}
