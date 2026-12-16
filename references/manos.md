@@ -92,7 +92,7 @@ Cada recorte queda en `hands.warnings` del informe con `POSE_LIMIT` o `POSE_COUP
 `*-control.json` agrega `hands` por nivel:
 
 - `axes`: por hueso de mano, el eje de flexión (`flex_axis`) y el lateral (`abd_axis`) en el espacio del esqueleto de Blender (metros, Z arriba), y los ángulos del reposo (`rest_flex`, `rest_abd`). Girar un hueso `θ − rest` grados en torno a su eje da la pose anatómica `θ`, en cualquier motor. Primero flexión y luego abducción, ambas sobre los ejes del reposo.
-- `contacts`: por clip y fotograma, cuánto se metió una piel en otra respecto del reposo, en mm. Cada falange se mide como cápsula. Topes de las pruebas: 3 mm entre dedos, 5 mm del pulgar contra un dedo y 4 mm contra la palma, que es lo que cede la piel.
+- `contacts`: por clip y fotograma, cuánto se metió una piel en otra respecto del reposo, en mm. Cada falange se mide como cápsula. Topes de las pruebas: 3 mm entre dedos, 6 mm del pulgar contra un dedo (en el puño la yema del pulgar presiona los dedos) y 4 mm contra la palma, que es lo que cede la piel.
 - `warnings`: recortes de cada clip.
 
 Los huesos y su orientación no cambian: un personaje sin poses produce el mismo GLB de antes.

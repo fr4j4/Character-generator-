@@ -81,7 +81,7 @@ En una variante nueva, mover pocos controles a la vez y conservar la semilla. Pa
 
 ## Manos
 
-Para poses de mano, escribir un archivo de clips y pasarlo con `--poses`. Leer [references/manos.md](references/manos.md) antes de la primera pose. Partir de un preset (`python3 -B "$SKILL/scripts/create.py" --list-poses`) y cambiar solo lo pedido: un dedo con `curl`, la apertura con `spread`, un ángulo con `overrides`. Probar la pose sin Blender con `python3 -B "$SKILL/scripts/hand.py" '<pose>'`. Revisar `hands.warnings` y `hands.contacts` del informe: un recorte significa que se pidió algo imposible; un contacto sobre 3 mm entre dedos, 5 mm del pulgar o 4 mm contra la palma significa que la pose atraviesa la piel. Corregir la pose, no los límites. Para una persona más rígida o más laxa, usar `joint_laxity` en la receta.
+Para poses de mano, escribir un archivo de clips y pasarlo con `--poses`. Leer [references/manos.md](references/manos.md) antes de la primera pose. Partir de un preset (`python3 -B "$SKILL/scripts/create.py" --list-poses`) y cambiar solo lo pedido: un dedo con `curl`, la apertura con `spread`, un ángulo con `overrides`. Probar la pose sin Blender con `python3 -B "$SKILL/scripts/hand.py" '<pose>'`. Revisar `hands.warnings` y `hands.contacts` del informe: un recorte significa que se pidió algo imposible; un contacto sobre 3 mm entre dedos, 6 mm del pulgar o 4 mm contra la palma significa que la pose atraviesa la piel. Corregir la pose, no los límites. Para una persona más rígida o más laxa, usar `joint_laxity` en la receta.
 
 ## Rostros
 

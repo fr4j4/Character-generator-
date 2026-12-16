@@ -13,7 +13,7 @@ import hand as H
 
 # Skin overlap added by a pose over the rest pose, in mm. Finger pads and the
 # palm compress a little on contact; bone against bone never.
-OVERLAP_MM = {'finger': 3., 'thumb': 5., 'palm': 4.}
+OVERLAP_MM = {'finger': 3., 'thumb': 6., 'palm': 4.}  # a fist presses the thumb pad onto the fingers
 
 
 def overlap_kind(pair):

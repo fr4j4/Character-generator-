@@ -442,7 +442,7 @@ def finger(points,r,ref,thumb=False):
  # the nail edge so the pad curls up to meet it instead of a centred round cap.
  tipzone=smooth((i[:,0]-37)/7)
  # The end tapers gently over the last centimetre, without a bulb.
- taper=1-.13*smooth((i[:,0]-41)/9)
+ taper=1-.13*smooth((i[:,0]-41)/9) if not thumb else 1-.22*smooth((i[:,0]-33)/15)
  lateral=taper*(1-.04*tipzone)
  lift=(.42*w*smooth((i[:,0]-42)/8)**1.5)[:,None]*b
  def surface(t):
