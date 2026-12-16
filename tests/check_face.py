@@ -20,7 +20,7 @@ weights = [g.weight for v in skin.data.vertices for g in v.groups if g.group == 
 out['jaw_max'] = max(weights)
 out['jaw_vertices'] = len(weights)
 out['lip_groups'] = {k: sorted(g.name for g in meshes['01 Rostro · '+k].vertex_groups) for k in ('Labio', 'Bermellón')}
-out['has_interior'] = all('01 Rostro · '+k in meshes for k in ('Boca', 'Dientes'))
+out['has_interior'] = all('01 Rostro · '+k in meshes for k in ('Boca', 'Dientes', 'Dientes inferiores', 'Encía', 'Lengua'))
 lips = np.array([v.co[:] for k in ('Labio', 'Bermellón') for v in meshes['01 Rostro · '+k].data.vertices])
 centre = (lips.min(0)+lips.max(0))/2
 bm = bmesh.new(); bm.from_mesh(skin.data)
@@ -56,10 +56,26 @@ def covered(graph, names, extra=()):
     return hidden/total, poking
 
 eyes = [n for n in meshes if n.startswith('01 Rostro') and n.split(' · ')[1] in EYEBALL]
-inner = ['01 Rostro · Boca', '01 Rostro · Dientes']
+inner = ['01 Rostro · '+k for k in ('Boca', 'Dientes', 'Dientes inferiores', 'Encía', 'Lengua')]
 g = pose()
 out['interior_covered'] = covered(g, inner, ('01 Rostro · Labio', '01 Rostro · Bermellón'))[0]
 g = pose(jaw_open=18, blink=1)
 out['eyes_covered_blink_jaw18'], out['eyes_poking'] = covered(g, eyes)
+def centre_hit(graph):
+    """First head mesh hit by a ray from in front of the mouth centre, going backwards (+Y)."""
+    lips_now = np.array([(meshes['01 Rostro · '+k].evaluated_get(graph).matrix_world @ v.co)[:] for k in ('Labio', 'Bermellón')
+                         for v in meshes['01 Rostro · '+k].evaluated_get(graph).data.vertices])
+    origin = Vector((centre[0], lips_now[:, 1].min()-.05, centre[2]-.004))
+    best = (None, 1e9)
+    for name, ob in meshes.items():
+        if not name.startswith('01 Rostro'):continue
+        ev = ob.evaluated_get(graph)
+        tree = BVHTree.FromPolygons([(ev.matrix_world @ v.co)[:] for v in ev.data.vertices], [tuple(p.vertices) for p in ev.data.polygons])
+        hit = tree.ray_cast(origin, Vector((0, 1, 0)))
+        if hit[0] is not None and hit[3] < best[1]:best = (name, hit[3])
+    return best[0]
+g = pose(jaw_open=16)
+out['open_centre_hit'] = centre_hit(g)
 g = pose(jaw_open=0, blink=0)
+out['closed_centre_hit'] = centre_hit(g)
 print('FACECHECK ' + json.dumps(out))

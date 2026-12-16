@@ -86,7 +86,7 @@ def main():
  for key,value in DEFAULT.items():
   if type(value)==bool:ap.add_argument('--'+key,action=argparse.BooleanOptionalAction,default=None)
   elif key in GARMENTS:ap.add_argument('--'+key,choices=GARMENTS[key])
-  elif key=='face_rig':ap.add_argument('--face-rig',choices=FACE_RIGS,help='Rig facial: none (53 huesos) o basic (mandíbula, ojos y 12 morfos)')
+  elif key=='face_rig':ap.add_argument('--face-rig',choices=FACE_RIGS,help='Rig facial: none (53 huesos) o basic (mandíbula, ojos y 14 morfos)')
   elif key=='face_shape':ap.add_argument('--face-shape',choices=PROFILES)
   elif key in CONTROLS:
    spec=CONTROLS[key]

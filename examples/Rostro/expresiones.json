@@ -1,0 +1,18 @@
+[
+ {"pose": "neutral", "blend": 1, "hold": 12, "angle": 14},
+ {"pose": "blink", "blend": 4, "hold": 1},
+ {"pose": "neutral", "blend": 5, "hold": 6},
+ {"pose": "smile", "blend": 14, "hold": 20},
+ {"pose": "talk_a", "blend": 8, "hold": 6},
+ {"pose": "talk_o", "blend": 7, "hold": 6},
+ {"pose": "talk_a", "blend": 7, "hold": 6},
+ {"pose": "neutral", "blend": 9, "hold": 8},
+ {"pose": "surprised", "blend": 10, "hold": 20},
+ {"pose": "sad", "blend": 16, "hold": 22},
+ {"pose": "angry", "blend": 14, "hold": 22},
+ {"pose": {"base": "neutral", "eye_yaw": 10}, "blend": 8, "hold": 10},
+ {"pose": {"base": "neutral", "eye_yaw": -10, "eye_pitch": 4}, "blend": 10, "hold": 10},
+ {"pose": "wink_left", "blend": 8, "hold": 14},
+ {"pose": "pucker", "blend": 10, "hold": 14},
+ {"pose": "neutral", "blend": 12, "hold": 12}
+]

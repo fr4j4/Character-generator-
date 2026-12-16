@@ -10,12 +10,12 @@ python scripts/face.py smile        # valores de una expresión
 ## Qué agrega `basic`
 
 - **3 huesos** hijos de `Head`: `Jaw` (articulación temporomandibular a mentón), `LeftEye` y `RightEye` (centro del globo ocular). Izquierda es +x del personaje. El eje X local de estos huesos coincide con el X del mundo: rotar `Jaw` sobre X abre la boca; `LeftEye`/`RightEye` giran sobre Z (guiñada) y X (cabeceo). Total: 56 huesos.
-- **Boca abierta en la piel** bajo los labios, con interior: cavidad (`Boca`), dientes superiores e inferiores (`Dientes`) y láminas internas de labio (materiales `Labio` y `Bermellón`). Todo queda detrás de la superficie (margen medido al generar). La piel del rostro conserva toda su resolución en todos los niveles, pero su presupuesto de triángulos se descuenta como antes.
+- **Boca abierta en la piel** bajo los labios, con interior anatómico (medidas de un adulto medio, en cm): arcada dental parabólica con 12 dientes por arcada (incisivos, caninos, premolares y primer molar; 8 por arcada bajo 50.000 triángulos), cada uno una superelipsoide con borde incisal más delgado; sobremordida (los incisivos superiores bajan .3 cm del cierre labial y tapan a los inferiores); encía continua del vestíbulo al paladar o al piso de la boca; mucosa interna de cada labio que sale hacia atrás y sube (o baja) al vestíbulo; lengua en reposo detrás de los incisivos inferiores, con surco medio; y un cuenco oscuro abierto hacia delante como fondo. Materiales: `Boca`, `Dientes`, `Dientes inferiores`, `Encía`, `Lengua` (más `Labio` y `Bermellón` en la mucosa). Todo queda detrás de la superficie (margen medido al generar). La piel del rostro conserva toda su resolución en todos los niveles, pero su presupuesto de triángulos se descuenta como antes.
 - **Globos oculares** con esclerótica extendida bajo los párpados, para girar ±12° de guiñada y ±10° de cabeceo sin huecos. Sus materiales pesan 1 al hueso del ojo según el signo de x.
-- **Pesos de mandíbula** calculados en coordenadas de origen, por lo que siguen a todos los controles del rostro. Labio superior 0, inferior 1, dientes inferiores 1, el resto según una frontera que sigue la línea de los labios y baja hacia el ángulo mandibular.
-- **12 morfos** (shape keys / morph targets glTF, nombres ARKit): `eyeBlinkLeft/Right`, `browInnerUp`, `browDownLeft/Right`, `browOuterUpLeft/Right`, `mouthSmileLeft/Right`, `mouthFrownLeft/Right`, `mouthPucker`. Se aplican a piel, cejas, pestañas, labios y barba, nunca a los globos oculares; los de boca tampoco a `Boca` ni `Dientes`.
+- **Pesos de mandíbula** calculados en coordenadas de origen, por lo que siguen a todos los controles del rostro. Un campo suave vale 0,5 en la comisura y baja hacia el ángulo mandibular; en el centro de la boca los labios se separan del todo (arriba 0, abajo .86 a 1: el labio inferior baja algo menos que los incisivos). La separación sigue `split(t) = (1-(t/.78)²)^.6`, de modo que la abertura toma forma de lente y las comisuras quedan unidas y se estiran. Dientes superiores 0; dientes inferiores y lengua 1.
+- **14 morfos** (shape keys / morph targets glTF, nombres ARKit): `eyeBlinkLeft/Right`, `eyeWideLeft/Right` (el párpado superior sube .28 cm siguiendo el globo), `browInnerUp`, `browDownLeft/Right`, `browOuterUpLeft/Right`, `mouthSmileLeft/Right`, `mouthFrownLeft/Right`, `mouthPucker`. Se aplican a piel, cejas, pestañas, labios y barba, nunca a los globos oculares; los de boca tampoco al interior. Amplitudes a valor 1: comisura en la sonrisa ≈1 cm (sube, se abre y se hunde hacia la mejilla, que se abulta), comisura triste −.8 cm, cejas ±.6 a .8 cm, `browDown` las junta (corrugador), `mouthPucker` adelanta los labios .8 cm y los estrecha a la mitad.
 
-`report['face']` del `-control.json` lista huesos y morfos. `verify.py` acepta 53 huesos o 56 con los tres nombres bajo `Head` y los 12 morfos en la piel del rostro.
+`report['face']` del `-control.json` lista huesos y morfos. `verify.py` acepta 53 huesos o 56 con los tres nombres bajo `Head` y los 14 morfos en la piel del rostro.
 
 ## Expresiones
 
@@ -29,10 +29,18 @@ Para personalizar sin tocar el repositorio, crear un JSON con sus propios preset
 
 Los campos de desplazamiento viven en `scripts/face.py` (`field`, `_blink`, `_smile`...) y se evalúan en coordenadas de origen del rostro; agregar un morfo es añadir su nombre a `MORPHS` y un caso en `field`. Los pesos de mandíbula están en `jaw_weights`. Un cambio de control (`mouth`, `eye_size`...) se refleja solo, porque el desplazamiento pasa por la misma cadena de deformaciones que la malla.
 
+## Revisión visual
+
+```bash
+bash tools/face_review.sh salida/rostro 64 720   # muestras, lado del video en px
+```
+
+Genera a Ana y a Mateo con `basic`, una lámina de todas las expresiones de frente y a 30° (`lamina_expresiones.jpg`) y un video por personaje que recorre `examples/Rostro/expresiones.json` con transiciones suaves (`expresiones_<personaje>.mp4`, 24 fps). `tools/face_render.py` usa GPU si Blender la encuentra (`tools/render_device.py`: OptiX con su denoiser; si no, OIDN con prefiltro rápido).
+
 ## Límites conocidos
 
-- Es un rig básico: la abertura de la boca es angulosa, sin lengua y con dientes en láminas; las comisuras no se separan con la mandíbula tan suavemente como en un rig profesional.
+- Es un rig básico: no hay correctivos entre morfos y mandíbula (por ejemplo, sonrisa con boca abierta), los labios no se enrollan y la lengua no se mueve.
+- Con 30.000 triángulos los labios quedan facetados y en la comisura puede verse una muesca pequeña con la boca muy abierta.
 - Con la boca muy abierta (25°) la barbilla puede acercarse al cuello, que sigue a `Head`.
 - Los morfos no incluyen `jawOpen` ni la mirada: son huesos.
-- Con 30.000 triángulos la abertura es de baja resolución; la piel alrededor de la boca se protege al reducir la malla.
 - El cabello no sigue las cejas.

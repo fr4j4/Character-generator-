@@ -58,7 +58,7 @@ class Neutral(unittest.TestCase):
             self.assertEqual((s, k), (s2, k2))
             np.testing.assert_array_equal(v, v2)
         names = {(s, k) for s, k, _, _ in basic}-{(s, k) for s, k, _, _ in none}
-        self.assertEqual(names, {('01 Rostro', 'Boca'), ('01 Rostro', 'Dientes')})
+        self.assertEqual(names, {('01 Rostro', k) for k in face.MOUTH_INNER})
 
 
 class Basic(unittest.TestCase):
@@ -91,19 +91,35 @@ class Basic(unittest.TestCase):
         self.assertTrue(self.face['equivalent']['01 Rostro|Piel'] < 20000)
 
     def test_jaw_weights(self):
-        self.assertTrue(np.all(np.array(self.face['jaw']['01 Rostro|Labio']) == 0))
-        self.assertTrue(np.all(np.array(self.face['jaw']['01 Rostro|Bermellón']) == 1))
+        upper, lower = (np.array(self.face['jaw']['01 Rostro|'+k]) for k in ('Labio', 'Bermellón'))
+        self.assertLessEqual(upper.max(), .5)
+        self.assertGreaterEqual(lower.min(), .5)
         seam = face.seam(0.)
+        # Centro de los labios: arriba 0, abajo casi 1 (el labio baja algo menos que los dientes).
+        mid = lambda k, dz: face.jaw_weights(k, np.array([[0., 9., seam+dz]]))[0]
+        self.assertEqual(mid('Labio', .01), 0)
+        self.assertGreater(mid('Bermellón', -.01), .85)
+        # Las comisuras no se separan: el mismo peso arriba y abajo, y el peso varía de forma continua.
+        for s in (-1, 1):
+            corner = np.array([[s*2.57, 8.5, face.seam(float(s))]])
+            self.assertAlmostEqual(face.jaw_weights('Labio', corner)[0], face.jaw_weights('Bermellón', corner)[0], 6)
+        ts = np.linspace(.78, 1, 30)
+        for k in ('Labio', 'Bermellón'):
+            w = face.jaw_weights(k, np.array([[2.57*t, 8.5, face.seam(t)] for t in ts]))
+            self.assertLess(np.abs(np.diff(w)).max(), .05)
+        self.assertEqual(face.split(.8), 0)
         # Borde superior de la abertura: 0. Borde inferior: 1. Atrás de la cabeza: 0.
         # (un vértice de la malla completa puede quedar una celda, .11 cm, fuera de la banda recortada)
         edge = lambda t, sign: [2.57*t, 8., face.seam(t)+sign*(.6*face.lip_cover(t)[int(sign < 0)]+.11)]
         up = face.jaw_weights('Piel', np.array([edge(t, 1) for t in (-.5, 0., .3, .5)]))
-        low = face.jaw_weights('Piel', np.array([edge(t, -1) for t in (-.7, -.5, 0., .3, .7)]+[[0., 8., seam-3]]))
+        low = face.jaw_weights('Piel', np.array([edge(t, -1) for t in (-.5, 0., .3)]+[[0., 8., seam-3]]))
         self.assertLess(up.max(), .01)
-        self.assertGreater(low.min(), .99)
+        self.assertGreater(low.min(), .9)
         self.assertEqual(face.jaw_weights('Piel', np.array([[0., -3., seam-3]]))[0], 0)
-        teeth = face.jaw_weights('Dientes', np.array([[0., 7., seam+.5], [0., 7., seam-.9]]))
-        np.testing.assert_array_equal(teeth, [0, 1])
+        p = np.array([[0., 7., seam+.5], [0., 7., seam-.9]])
+        np.testing.assert_array_equal(face.jaw_weights('Dientes', p), [0, 0])
+        np.testing.assert_array_equal(face.jaw_weights('Dientes inferiores', p), [1, 1])
+        np.testing.assert_array_equal(face.jaw_weights('Lengua', p), [1, 1])
         # El peso de piel baja hacia el ángulo mandibular y crece de arriba abajo.
         sides = face.jaw_weights('Piel', np.array([[4., 6., z] for z in (-4, -7, -9, -11)]))
         self.assertTrue(np.all(np.diff(sides) >= 0) and sides[0] == 0 and sides[-1] == 1)
@@ -185,7 +201,7 @@ class Expressions(unittest.TestCase):
             out = subprocess.check_output([sys.executable, '-B', str(ROOT/'scripts/face.py'), 'mio', '--presets', str(path)], text=True)
             self.assertEqual(json.loads(out)['values'], {'mouthSmileLeft': .1, 'jaw_open': 5.})
         out = subprocess.check_output([sys.executable, '-B', str(ROOT/'scripts/face.py'), 'smile', '--strength', '.5'], text=True)
-        self.assertEqual(json.loads(out)['values']['mouthSmileLeft'], .4)
+        self.assertEqual(json.loads(out)['values']['mouthSmileLeft'], .45)
 
 
 @unittest.skipUnless(shutil.which('blender'), 'requiere Blender en PATH')
@@ -209,7 +225,9 @@ class Character(unittest.TestCase):
         self.assertEqual(info['morphs'], list(face.MORPHS))
         self.assertGreater(info['jaw_vertices'], 100)
         self.assertEqual(info['jaw_max'], 1.)
-        self.assertEqual(info['lip_groups'], {'Labio': ['Head'], 'Bermellón': ['Jaw']})
+        self.assertEqual(info['lip_groups'], {'Labio': ['Head', 'Jaw'], 'Bermellón': ['Head', 'Jaw']})
+        self.assertIn(info['open_centre_hit'].split(' · ')[1], face.MOUTH_INNER)  # boca abierta: se ve el interior
+        self.assertIn(info['closed_centre_hit'].split(' · ')[1], ('Labio', 'Bermellón'))  # cerrada: labios
         self.assertTrue(info['has_interior'])
         self.assertGreater(info['mouth_boundary_edges'], 10)  # la boca está abierta en la piel
         self.assertEqual(info['interior_covered'], 1.)  # cerrada, nada del interior asoma

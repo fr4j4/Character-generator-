@@ -107,25 +107,28 @@ for up in [1,-1]:
  grid(lip if up==1 else rose,xyz(x,yy,zz),False,False,up>0)
 if basic:
  # Two thin lip edges instead of one tube across the seam: each follows its own lip when the jaw opens.
- for up in (1,-1):tube(ink,on(x,z+up*.03,.288*(1-t*t))[0],[.01,.022,.026,.02,.006],n=6)
+ for up in (1,-1):tube(ink,on(.94*x,fc.seam(.94*t)+up*.03,.2*(1-t*t))[0],[.01,.02,.022,.018,.006],n=6)
 else:tube(ink,on(x,z,.288*(1-t*t))[0],[.014,.038,.046,.034,.01],n=8)
 if basic:
- cavity=mat('Boca','2b1112',.85);teeth=mat('Dientes','e6dcc6',.34)
+ cavity=mat('Boca','2a1012',.7);teeth=mat('Dientes','e9e2cf',.3);lower=mat('Dientes inferiores','e4dcc8',.3);gum=mat('Encía','b4585a',.36);tongue=mat('Lengua','ae5257',.45)
  behind=[]
  def inside(p,first=0):
   # Everything in the mouth stays behind the skin surface: y < front-.2.
   fr=front(p[...,0],p[...,2]);p[...,1]=np.minimum(p[...,1],fr-.2);behind.append((fr-p[...,1])[first:].min());return p
- t=L(-1,1,47)[None,:];x=2.57*t;zs=fc.seam(t);F=front(x,zs);f2=L(0,1,6)[:,None]
- # Short inner-lip sheets: from the seam back into the mouth.
- for up,k in [(1,lip),(-1,rose)]:
-  y=(F+.27*(1-t**2)-.015)*(1-f2)+(F-1.-.8*t**2)*f2
-  grid(k,inside(xyz(x+0*f2,y,zs+up*.12*f2*(1-t**2)),1),False,False,up>0)
- # Teeth sheets, upper (tips .35 below the seam) and lower (tops .4 below it).
- t=L(-.78,.78,25)[None,:];x=2.57*t;zs=fc.seam(t)
- for base,span,depth in [(.6,.95,.9),(-.4,.7,1.)]:
-  zz=zs+base-span*f2;grid(teeth,inside(xyz(x+0*f2,front(x,zz)-depth-.6*t**2,zz)),False,False,base<0)
- c=A([0,front(0,-6.8)-4.6,-6.8]);t=polar(32);a=L(-pi/2+.0001,pi/2-.0001,14)[:,None]
- grid(cavity,inside(xyz(cos(t)*cos(a)*2.5,sin(t)*cos(a)*2.6,sin(a)*2.3)+c),True,True,thin=False)
+ for ap in fc.arches(front,6 if budget>=50000 else 4):
+  up=ap['side']>0
+  # Inner lip (mucosa) from the lip edge back to the vestibule, then gum and palate (or floor).
+  t=ap['t'];x=ap['lip_x'];zs=fc.seam(t);F=front(x,zs)
+  edge=xyz(x,F+.27*(1-t**2)-.015,zs);end=ap['profile'][0]
+  f=L(0,1,7)[:,None];mid=edge+xyz(0*x,-.75+0*x,ap['side']*.08+0*x)  # first straight back, then towards the vestibule
+  sheet=(1-f)[...,None]**2*edge+2*(f*(1-f))[...,None]*mid+(f[...,None]**2)*end
+  grid(lip if up else rose,inside(sheet,1),False,False,up)
+  grid(gum,inside(ap['profile']),False,False,not up)
+  for c,r,ang in ap['teeth']:
+   grid(teeth if up else lower,inside(fc.tooth(c,r,ang,ap['side'])),True,True,up)
+ tg=fc.tongue(front)
+ grid(tongue,inside(tg),True,True)
+ grid(cavity,inside(fc.cavity(front)),True,False,True,thin=False)
  geo.FACE['interior_margin']=float(min(behind))
  geo.FACE['landmarks']={'Jaw':(A([0,.65,-1.9])+geo.D,A([0,front(0,-10.4),-10.4])+geo.D)}
  for s,n in [(1,'Left'),(-1,'Right')]:geo.FACE['landmarks'][n+'Eye']=(A([s*2.95,6.8,.04])+geo.D,A([s*2.95,8.4,.04])+geo.D)

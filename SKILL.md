@@ -116,7 +116,7 @@ Elegir una plantilla de la tabla para empezar. Cada fila ofrece una forma de car
 
 ## Rig facial opcional
 
-`--face-rig basic` (receta `face_rig`) añade los huesos `Jaw`, `LeftEye` y `RightEye` (56 en total), una boca con interior y 12 morfos ARKit. Las expresiones se resuelven con `python scripts/face.py <preset>` desde `presets/face_expressions.json`, que se puede ampliar con `--presets`. Sin la opción, la salida no cambia (53 huesos). Detalles en `references/cara.md`.
+`--face-rig basic` (receta `face_rig`) añade los huesos `Jaw`, `LeftEye` y `RightEye` (56 en total), una boca con interior anatómico (dientes, encías, lengua) y 14 morfos ARKit. Revisión visual: `bash tools/face_review.sh <salida>`. Las expresiones se resuelven con `python scripts/face.py <preset>` desde `presets/face_expressions.json`, que se puede ampliar con `--presets`. Sin la opción, la salida no cambia (53 huesos). Detalles en `references/cara.md`.
 
 ## Accesorios y resolución
 

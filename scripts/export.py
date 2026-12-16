@@ -17,7 +17,7 @@ def make(k,c,r,met,bump):
  m=bpy.data.materials.new(k);m.diffuse_color=color(c);m.use_nodes=True;nodes=m.node_tree.nodes;link=m.node_tree.links.new;bs=nodes.get('Principled BSDF')
  bs.inputs['Base Color'].default_value=color(c);bs.inputs['Roughness'].default_value=r;bs.inputs['Metallic'].default_value=met
  if k=="Piel":bs.inputs["Subsurface Weight"].default_value=.08;bs.inputs["Subsurface Scale"].default_value=.003
- if k=="Boca":bs.inputs['Emission Color'].default_value=color('6b2a26');bs.inputs['Emission Strength'].default_value=.5
+ if k=="Boca":bs.inputs['Emission Color'].default_value=color('5a1f1d');bs.inputs['Emission Strength'].default_value=.25
  if k=="Reflejo":bs.inputs['Emission Color'].default_value=color(c);bs.inputs['Emission Strength'].default_value=1.6
  if bump:
   tex=nodes.new('ShaderNodeTexNoise');tex.location=(-600,-200);tex.inputs['Scale'].default_value=1450 if bump<.2 else 950;tex.inputs['Detail'].default_value=3

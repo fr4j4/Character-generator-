@@ -12,8 +12,8 @@ from numpy import pi, sin, cos, sqrt, exp, abs, clip
 ROOT = Path(__file__).resolve().parents[1]
 D = np.array([-1., 3.7, 167.])
 EYEBALL = ('Esclerótica', 'Avellana', 'Limbo', 'Miel', 'Pupila', 'Reflejo')
-MOUTH_INNER = ('Boca', 'Dientes')
-MORPHS = ('eyeBlinkLeft', 'eyeBlinkRight', 'browInnerUp', 'browDownLeft', 'browDownRight',
+MOUTH_INNER = ('Boca', 'Dientes', 'Dientes inferiores', 'Encía', 'Lengua')
+MORPHS = ('eyeBlinkLeft', 'eyeBlinkRight', 'eyeWideLeft', 'eyeWideRight', 'browInnerUp', 'browDownLeft', 'browDownRight',
           'browOuterUpLeft', 'browOuterUpRight', 'mouthSmileLeft', 'mouthSmileRight',
           'mouthFrownLeft', 'mouthFrownRight', 'mouthPucker')
 BONES = ('Jaw', 'LeftEye', 'RightEye')
@@ -55,7 +55,7 @@ def mouth_hole(x, z, front):
     t = x/2.57
     u = z-seam(t)
     up, low = lip_cover(t)
-    return front & (abs(t) < .78) & (((u >= 0) & (u < .6*up)) | ((u < 0) & (-u < .6*low)))
+    return front & (abs(t) < .8) & (((u >= 0) & (u < .6*up)) | ((u < 0) & (-u < .6*low)))
 
 
 def lids(e):
@@ -64,6 +64,97 @@ def lids(e):
     st = sqrt(1-(e/1.49)**2)
     base = .083*e-.035*e*e+.026
     return (.494+.071*st)*st+base, -(.494-.071*st)*st+base
+
+
+# ---------------------------------------------------------------- interior de la boca
+# Dientes por lado, del incisivo central al primer molar: ancho, alto y espesor (cm, adulto medio).
+UPPER_TEETH = ((.86, 1.05, .62), (.66, .9, .55), (.76, 1., .7), (.7, .82, .75), (.68, .78, .75), (1., .7, .9))
+LOWER_TEETH = ((.54, .9, .5), (.6, .92, .52), (.68, 1., .65), (.7, .8, .72), (.72, .78, .72), (1.1, .7, .9))
+# Perfil de encía (desplazamiento según la normal del arco, altura sobre el plano oclusal) desde el vestíbulo
+# hasta el paladar (arriba) o el piso de la boca (abajo).
+UPPER_TIP, LOWER_TIP = .3, .1
+GUM = ((.55, 1.45), (.42, 1.15), (.28, .95), (-.3, .95), (-.9, 1.6), (-1.9, 1.95))
+
+
+def _arch(front, side):
+    """Arco dental: (y de la cara labial en x=0, curvatura). Inferior: más atrás (resalte)."""
+    return front(0., seam(0.))-(1. if side > 0 else 1.6), (.28 if side > 0 else .3)
+
+
+def _xyz(x, y, z):
+    return np.stack(np.broadcast_arrays(x, y, z), -1)
+
+
+def arches(front, count=6):
+    """Arcos superior e inferior: puntos de lámina interna de labio, perfil de encía y dientes."""
+    out = []
+    z0 = seam(0.)
+    for side, table in ((1, UPPER_TEETH), (-1, LOWER_TEETH)):
+        y0, k = _arch(front, side)
+        t = np.linspace(-1, 1, 47)[None, :]
+        x = 2.57*t
+        nx, ny = 2*k*x, np.ones_like(x)
+        n = sqrt(nx*nx+ny*ny)
+        rows = []
+        for off, dz in GUM:
+            rows.append(_xyz(x+off*nx/n, y0-k*x*x+off*ny/n, z0+side*dz+0*x)[0])
+        rows = np.array(rows)
+        # Perfil suave con más filas.
+        from scipy.interpolate import CubicSpline
+        profile = CubicSpline(np.linspace(0, 1, len(rows)), rows)(np.linspace(0, 1, 11))
+        # Dientes repartidos por longitud de arco desde la línea media.
+        xs = np.linspace(0, 3.4, 400)
+        arc = np.concatenate(([0], np.cumsum(sqrt(1+(2*k*(xs[1:]+xs[:-1])/2)**2)*np.diff(xs))))
+        teeth = []
+        for s in (1, -1):
+            pos = 0.
+            for w, h, th in table[:count]:
+                xc = s*np.interp(pos+w/2, arc, xs)
+                pos += w+.03
+                tx, ty = 1., -2*k*xc
+                m = sqrt(tx*tx+ty*ty)
+                nxx, nyy = 2*k*xc/m, 1/m
+                # Sobremordida: los incisivos superiores bajan .25 cm del cierre labial y tapan .35 cm a los inferiores.
+                c = np.array([xc-nxx*th/2, y0-k*xc*xc-nyy*th/2, z0-UPPER_TIP+h/2 if side > 0 else z0+LOWER_TIP-h/2])
+                teeth.append((c, (w/2, th/2, h/2), float(np.degrees(np.arctan2(ty, tx)))))
+        out.append(dict(side=side, t=t, lip_x=x, profile=profile, teeth=teeth))
+    return out
+
+
+def tooth(c, r, ang, side, q=.6):
+    """Diente como superelipsoide: borde incisal más delgado, cuello algo más angosto."""
+    t = np.arange(10)*2*pi/10
+    a = np.linspace(-pi/2+1e-4, pi/2-1e-4, 7)[:, None]
+    pw = lambda v: np.sign(v)*abs(v)**q
+    lx, ly, lz = pw(cos(t)*cos(a)), pw(sin(t)*cos(a)), pw(sin(a)+0*t)
+    occ = (1-side*lz)/2
+    lx = lx*(.86+.14*occ)
+    ly = ly*(1-.5*smooth(occ*1.3-.3))
+    p = _xyz(lx*r[0], ly*r[1], lz*r[2])
+    ca, sa = cos(np.radians(ang)), sin(np.radians(ang))
+    return _xyz(ca*p[..., 0]-sa*p[..., 1]+c[0], sa*p[..., 0]+ca*p[..., 1]+c[1], p[..., 2]+c[2])
+
+
+def tongue(front):
+    """Lengua en reposo detrás de los incisivos inferiores, con surco medio."""
+    y0, _ = _arch(front, -1)
+    c = np.array([0, y0-3., seam(0.)-.95])
+    t = np.arange(24)*2*pi/24
+    a = np.linspace(-pi/2+1e-4, pi/2-1e-4, 16)[:, None]
+    x, y, z = cos(t)*cos(a), sin(t)*cos(a), sin(a)+0*t
+    # Punta más angosta y redondeada; dorso aplanado con surco.
+    x = x*(1-.35*smooth(y))
+    z = np.where(z > 0, z*.75-.2*g(x/.25)*(1-smooth(-y)), z)
+    return _xyz(x*1.85+c[0], y*2.4+c[1], z*.62+c[2])
+
+
+def cavity(front):
+    """Fondo oscuro de la boca: cuenco abierto hacia delante (normales hacia dentro)."""
+    y0, _ = _arch(front, 1)
+    c = np.array([0, y0-3., seam(0.)-.2])
+    b = np.arange(28)*2*pi/28
+    a = np.radians(np.linspace(.5, 100, 12))[:, None]
+    return _xyz(2.75*sin(a)*cos(b)+c[0], -3.1*cos(a)+c[1]+0*b, 1.95*sin(a)*sin(b)+c[2])
 
 
 # ---------------------------------------------------------------- campos de morfos
@@ -86,35 +177,51 @@ def _blink(s, p):
     return np.column_stack((np.zeros_like(z), dy, dz))
 
 
-def _brow(p, centre, spread, amount, s=None):
+def _brow(p, centre, spread, amount, s=None, pull=0.):
+    """Ceja: sube o baja `amount` cm; `pull` la lleva hacia la línea media (corrugador)."""
     x, y, z = p.T
     zf = smooth((z-.55)/.7)*(1-smooth((z-2.2)/3.5))*smooth((y-3)/3)
     w = g((abs(x)-centre)/spread)*zf*(1 if s is None else _side(s, x))
-    return np.column_stack((np.zeros_like(z), .08*np.sign(amount)*w, amount*w))
+    return np.column_stack((-pull*np.sign(x)*w, .08*np.sign(amount)*w, amount*w))
+
+
+def _wide(s, p):
+    """Párpado superior que sube sobre el globo (deja ver esclerótica sobre el iris)."""
+    x, y, z = p.T
+    e = s*x-3.12
+    zu, zl = lids(e)
+    mid = (zu+zl)/2
+    wx = smooth((2.4-abs(e))/.9)
+    frac = (1-smooth((z-zu)/1.2))*smooth((z-mid)/.25)*wx
+    dz = .28*frac
+    dy = (eY(s, x, clip(z+dz, zl, zu+.2))-eY(s, x, clip(z, zl, zu+.2)))*frac
+    return np.column_stack((np.zeros_like(z), dy, dz))
 
 
 def _corner(s, p):
     x, y, z = p.T
     cz = seam(float(s))
-    return g(sqrt((x-s*2.57)**2+(z-cz)**2)/1.5)*smooth((y-3)/3)
+    return g(sqrt((x-s*2.57)**2+(z-cz)**2)/1.7)*smooth((y-3)/3)
 
 
 def _smile(s, p):
     x, y, z = p.T
     w = _corner(s, p)
-    cheek = g(sqrt(((x-s*4.3)/1.7)**2+((z+5.)/1.9)**2))*smooth((y-3)/3)
-    return np.column_stack((s*.28*w+s*.05*cheek, -.18*w+.1*cheek, .42*w+.22*cheek))
+    cheek = g(sqrt(((x-s*4.3)/1.9)**2+((z+4.6)/2.1)**2))*smooth((y-3)/3)*(1-smooth((z+1.6)/1.2))  # el ojo lo cierran eyeBlink*
+    # La comisura sube, se abre y se hunde hacia la mejilla; la mejilla sube y se abulta.
+    return np.column_stack((s*.62*w+s*.08*cheek, -.5*w+.3*cheek, .95*w+.5*cheek))
 
 
 def _frown(s, p):
     w = _corner(s, p)
-    return np.column_stack((s*.06*w, -.06*w, -.38*w))
+    return np.column_stack((s*.12*w, -.1*w, -.8*w))
 
 
 def _pucker(p):
     x, y, z = p.T
     w = exp(-(abs(x)/3.6)**4)*g((z+6.7)/2.3)*smooth((y-3)/3)
-    return np.column_stack((-.32*x*w, .32*w, np.zeros_like(z)))
+    # Labios hacia delante y hacia el centro (orbicular), algo más altos.
+    return np.column_stack((-.5*x*w, .8*w, .15*(z+6.7)*w))
 
 
 def field(name, p, material):
@@ -127,12 +234,14 @@ def field(name, p, material):
     s = 1 if name.endswith('Left') else -1
     if name.startswith('eyeBlink'):
         return _blink(s, p)
+    if name.startswith('eyeWide'):
+        return _wide(s, p)
     if name == 'browInnerUp':
-        return _brow(p, 1.7, 1.5, .38)
+        return _brow(p, 1.7, 1.5, .8, pull=.1)
     if name.startswith('browDown'):
-        return _brow(p, 3., 2.6, -.32, s)
+        return _brow(p, 3., 2.6, -.62, s, pull=.3)
     if name.startswith('browOuterUp'):
-        return _brow(p, 4.3, 1.6, .34, s)
+        return _brow(p, 4.3, 1.6, .75, s)
     if name.startswith('mouthSmile'):
         return _smile(s, p)
     if name.startswith('mouthFrown'):
@@ -143,26 +252,43 @@ def field(name, p, material):
 
 
 # ---------------------------------------------------------------- pesos de mandíbula
+def split(t):
+    """1 donde los labios se separan del todo al abrir la boca, 0 en las comisuras (que se estiran)."""
+    return clip(1-(t/.78)**2, 0, 1)**.6
+
+
 def jaw_weights(material, p):
-    """Peso hacia el hueso Jaw por vértice (el resto va a Head)."""
+    """Peso hacia el hueso Jaw por vértice (el resto va a Head).
+
+    Un campo suave reparte el peso alrededor de la boca (0,5 en la comisura, bajando hacia el ángulo
+    mandibular). En el centro los labios se separan del todo: arriba 0 y abajo casi 1. Entre ambos
+    extremos la abertura toma forma de lente y las comisuras quedan unidas."""
     x, y, z = p.T
     t = clip(x/2.57, -1, 1)
     zs = seam(t)
-    if material == 'Labio':
-        return np.zeros(len(z))
-    if material == 'Bermellón':
-        return np.ones(len(z))
-    if material == 'Comisuras':
-        return (z < zs).astype(float)
     if material == 'Dientes':
-        return (z < zs-.375).astype(float)
-    if material == 'Boca':
-        return smooth((zs+.3-z)/1.4)
+        return np.zeros(len(z))
+    if material == 'Dientes inferiores':
+        return np.ones(len(z))
+    if material == 'Lengua':
+        return np.ones(len(z))
+    if material in ('Boca', 'Encía'):
+        return smooth((seam(0.)+.3-z)/1.4) if material == 'Boca' else (z < seam(0.)).astype(float)
     u = abs(x)
     cz = seam(np.where(x < 0, -1., 1.))
     zb = np.where(u <= 2.57, zs, cz-.18*(u-2.57)**2)
-    h = .35+.3*np.maximum(u-2.57, 0)
-    return smooth((zb+h-z)/(2*h))*smooth((y+1.5)/2.5)
+    h = .35+.45*np.maximum(u-2.57, 0)
+    soft = smooth((zb+h-z)/(2*h))
+    if material == 'Labio':
+        low = np.zeros(len(z), bool)
+    elif material == 'Bermellón':
+        low = np.ones(len(z), bool)
+    else:
+        low = z < zs
+    # El labio inferior baja un poco menos que el mentón: asoman los incisivos inferiores.
+    hard = np.where(low, 1-.14*g((zs-z)/.9), 0.)
+    w = soft+split(t)*(hard-soft)
+    return w if material in ('Labio', 'Bermellón', 'Comisuras') else w*smooth((y+1.5)/2.5)
 
 
 def attach(face, section, material, source, neutral, recipe, chain):
