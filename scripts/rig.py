@@ -133,10 +133,10 @@ def weights(section,points,bones):
             w[n]=np.zeros(len(x));w[n][ii]=active;prev=active
     return w
 
-def bind(obj,section,armature,bones,scale):
+def bind(obj,section,armature,bones,scale,groups=None):
     mesh=obj.data;v=np.empty(3*len(mesh.vertices),np.float32)
     mesh.vertices.foreach_get('co',v)
-    groups=weights(section,v.reshape(-1,3)/scale,bones)
+    if groups is None:groups=weights(section,v.reshape(-1,3)/scale,bones)
     total=np.zeros(len(mesh.vertices),int)
     for name,values in groups.items():
         q=np.rint(np.clip(values,0,1)*1000).astype(int)

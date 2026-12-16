@@ -73,9 +73,15 @@ for s,k,v,f in objs:
   bpy.ops.object.modifier_apply(modifier=m.name)
   ob.select_set(False)
  parts.append((ob,s,k))
+reports={}
+if recipe.get('assets'):
+ import asset_fit
+ reports,refs=asset_fit.attach(parts,root,scale,make)
 # Allocate more faces to facial landmarks and articulated regions than to small trim.
 counts=np.array([tri(ob) for ob,s,k in parts])
 priorities=np.array([{'01':1.7,'02':.7,'03':.73,'04':.5,'05':.75,'06':1.04,'07':1.15,'08':.62,'09':1.1,'10':.44 if k=='Piel' else .36,'11':.38,'AC':1.12}[s[:2]] for ob,s,k in parts])
+for i,(_,_,k) in enumerate(parts):
+ if k=='Imported':priorities[i]=2.1
 if cap<32000:
  for i,(ob,s,k) in enumerate(parts):
   if s.startswith('03') and k=='Cabello':priorities[i]=2.55
@@ -106,13 +112,15 @@ if sum(counts)>cap:
 rig.seat_phone(parts,scale,recipe)
 bones=rig.skeleton(digits,recipe)
 arm=rig.rig_scene(root,bones,scale)
+extra_weights=asset_fit.transfer(parts,scale,bones,refs) if reports else {}
 for ob,s,k in parts:
  ob.data.validate(verbose=False)
  if not len(ob.data.polygons):raise ValueError('Pieza vacía '+ob.name)
  ob.data.polygons.foreach_set('use_smooth',[True]*len(ob.data.polygons))
- rig.bind(ob,s,arm,bones,scale)
+ rig.bind(ob,s,arm,bones,scale,extra_weights.get(ob))
 rig.movement(arm,demo,recipe['phone'])
 bpy.context.view_layer.update()
+if reports:asset_fit.inspect_fit(parts,reports,demo)
 bpy.ops.export_scene.gltf(filepath=os.path.abspath(fn+'.glb'),export_format='GLB',export_yup=True,export_materials='EXPORT',export_skins=True,export_animations=demo,export_def_bones=False,export_animation_mode='ACTIONS')
 studio=bpy.data.collections.new('Estudio');sc.collection.children.link(studio)
 def aim(ob,t):ob.rotation_euler=(Vector(t)-ob.location).to_track_quat('-Z','Y').to_euler()

@@ -1,11 +1,13 @@
 ---
 name: crear-personajes-3d
-description: Crear hombres y mujeres 3D animables de una misma familia visual con 100 parámetros anatómicos, doce plantillas, seis formas de rostro, vestuario combinable con camisas, poleras, faldas, abrigos y pantalones, gorras, mochilas, carteras, bolsas, teléfonos, relojes y joyería, NPC para simuladores, variantes del personaje Mateo, personajes con rig y pesos, niveles de detalle o presupuestos de triángulos. Usar para generar y verificar archivos Blender y GLB compatibles con Godot, conservar identidad visual y variar parámetros sin rediseñar el cuerpo.
+description: Crear hombres y mujeres 3D animables de una misma familia visual con 100 parámetros anatómicos, doce plantillas, seis formas de rostro, vestuario combinable con camisas, poleras, faldas, abrigos y pantalones, gorras, mochilas, carteras, bolsas, teléfonos, relojes y joyería, importación de ropa y contenido personalizado de Los Sims 4 (.package, .simgeom), OBJ, FBX, GLB y Blender, NPC para simuladores, variantes del personaje Mateo, personajes con rig y pesos, niveles de detalle o presupuestos de triángulos. Usar para generar y verificar archivos Blender y GLB compatibles con Godot, conservar identidad visual y variar parámetros sin rediseñar el cuerpo.
 ---
 
 # Crear personajes 3D animables
 
 Usar el generador incluido. Resolver pedidos sencillos sin escribir código 3D. El generador ya incorpora las mallas, proporciones, materiales, esqueleto, reparto de pesos, estudio y verificación. Trabajar en una carpeta nueva fuera de esta skill.
+
+Si el usuario aporta ropa, pelo o accesorios externos, sigue [importación de recursos](references/importacion.md) antes de generar. Identifica la categoría, conserva la procedencia, usa `--assets` y revisa contactos en movimiento.
 
 ## Camino rápido
 

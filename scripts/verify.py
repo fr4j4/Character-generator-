@@ -43,6 +43,7 @@ def verify(path,cap,demo,items=None,level=None):
   if not ok:raise ValueError(path.name+' '+msg)
  check(not any('uri' in r for field in ['buffers','images'] for r in doc.get(field,[])),'recurso externo')
  parents={j:i for i,node in enumerate(nodes) for j in node.get('children',[])}
+ external={};atlas_sources=set()
  accessories={};anchors={};stature=0;soles=[]
  total=0;hierarchy={};influenced=set();maxerr=0;vertices=0
  for node in nodes:
@@ -64,9 +65,16 @@ def verify(path,cap,demo,items=None,level=None):
    err=np.max(np.abs(w.sum(axis=1)-1))
    check(j.max()<len(joints) and err<.0001 and w.min()>=0 and len(w)==len(j)==len(v),'pesos')
    influenced.update(nodes[joints[k]]['name'] for k in np.unique(j[w>0]))
-   if not node['name'].startswith('ACC/'):
+   if node['name'].startswith('EXT/'):
+    slot=node['name'].split('/')[1]
+    stats=external.setdefault(slot,dict(triangles=0,textured=False))
+    stats['triangles']+=len(ix)//3
+    if 'material' in p and 'baseColorTexture' in doc['materials'][p['material']].get('pbrMetallicRoughness',{}):
+     check('TEXCOORD_0' in at and np.isfinite(acc(at['TEXCOORD_0'])).all(),'UV externas inválidas')
+     stats['textured']=True
+   elif not node['name'].startswith('ACC/'):
     stature=max(stature,float(v[:,1].max())*100)
-   if node['name'].startswith('08 '):soles.append(v)
+   if node['name'].startswith(('08 ','EXT/shoes/')):soles.append(v)
    if node['name'].startswith('ACC/'):
     _,item,bone,area=node['name'].split('/',3)
     used={nodes[joints[k]]['name'] for k in np.unique(j[w>0])}
@@ -79,6 +87,7 @@ def verify(path,cap,demo,items=None,level=None):
      check(tex is not None and 'TEXCOORD_0' in at,'falta textura '+item)
      uv=acc(at['TEXCOORD_0'])
      check(len(uv)==len(v) and np.isfinite(uv).all() and uv.min()>=0 and uv.max()<=1 and np.ptp(uv,axis=0).min()>0,'UV inválidas')
+     atlas_sources.add(doc['textures'][tex['index']]['source'])
      img=doc['images'][doc['textures'][tex['index']]['source']]
      check('bufferView' in img and mat.get('alphaMode') in ('BLEND','MASK'),'textura incompleta')
     else:check(tex is None,'geometría de alta esperada')
@@ -104,8 +113,8 @@ def verify(path,cap,demo,items=None,level=None):
  if items is not None:
   check(set(items)==set(accessories),'accesorios distintos de la receta')
   if items and level!='high':
-   check(len(doc.get('images',[]))==1,'debe haber un solo atlas')
-   view=doc['bufferViews'][doc['images'][0]['bufferView']]
+   check(len(atlas_sources)==1 and (external or len(doc.get('images',[]))==1),'debe haber un solo atlas')
+   view=doc['bufferViews'][doc['images'][next(iter(atlas_sources))]['bufferView']]
    start=28+n+view.get('byteOffset',0)
    image=raw[start:start+view['byteLength']]
    check(image[:8]==b'\x89PNG\r\n\x1a\n','atlas no integrado')
@@ -115,4 +124,4 @@ def verify(path,cap,demo,items=None,level=None):
    check(width==height==expected,'resolución de atlas incorrecta')
   for name,info in accessories.items():
    check(info['triangles']>20 if level=='high' else info['triangles']<=80,'geometría de accesorio '+name)
- return dict(anatomy_cm=anatomy,file=path.name,detail=level,accessories=accessories,limit=cap,triangles=total,vertices=vertices,max_error=maxerr,hierarchy=hierarchy,moving=sorted(moving))
+ return dict(external=external,anatomy_cm=anatomy,file=path.name,detail=level,accessories=accessories,limit=cap,triangles=total,vertices=vertices,max_error=maxerr,hierarchy=hierarchy,moving=sorted(moving))

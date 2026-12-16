@@ -248,3 +248,16 @@ python scripts/ts4.py chaleco.package
 El lector acepta DBPF 2.1 sin compresión o con zlib y archivos .simgeom. Enumera geometrías GEOM 12–15 con posición y UV0, y candidatos a textura RLE2 DXT5 o DDS. Los índices parten en cero y siguen el orden del paquete dentro de cada tipo, primero RLE2 y luego DDS. No interpreta las relaciones CASP, las dependencias del juego ni sus scripts. La muestra es una prueba del formato y carece de ficha CAS para instalarla en el juego. Usa archivos de confianza con autorización para el destino previsto.
 
 Referencias de formato [DBPF](https://thesims4moddersreference.org/reference/dbpf-format/), [GEOM y recursos](https://github.com/blancodagoat/blender-sims4-geom) y [RLE2](https://modthesims.info/wiki.php?title=Sims_4%3A0x3453CF95).
+
+## Vestir un personaje con un archivo externo
+
+Después de crear el chaleco de prueba del apartado anterior, ejecuta lo siguiente en una carpeta de salida nueva.
+
+```sh
+echo '[{"file":"chaleco.package","slot":"vest","swatch":1}]' > prendas.json
+python scripts/create.py --preset ana --outfit casual --tee f5eee2 --assets prendas.json --accessories watch --triangles 45000 15000 --demo --out escalas
+```
+
+La [guía de importación](references/importacion.md) explica las categorías, los recolores, el ajuste de mangas, los límites de los formatos y los datos de procedencia. Los GLB contienen los mapas integrados y usan los mismos 53 huesos que el generador. La receta conserva rutas relativas a las fuentes. `external` en el informe por nivel contiene las piezas, su coste y los contactos que requieren revisión visual.
+
+Para reproducir la prueba de Blender ejecuta `python -B tests/check_import.py`. Verifica dos niveles animados con un atlas interno y compara los píxeles RGB del chaleco exportado con la segunda variante.
