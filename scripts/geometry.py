@@ -22,10 +22,16 @@ def part(name,d=O,m=I):
  global sec,D,M
  sec=name;D=A(d);M=m
 def mat(k,c,r=.6,met=0,bump=0):mats[k]=(c,r,met,bump);return k
-def grid(k,p,wrap=True,cap=False,flip=False,*,resample=True):
+def grid(k,p,wrap=True,cap=False,flip=False,thin=True,drop=None,*,resample=True):
  a,b,_=p.shape;key=(sec,k)
  # Thin sampling first. Keep contour endpoints and preserve finger separation.
- if resample and not sec.startswith('ACC/') and budget<1000000 and a>=7 and b>=6 and sec!='10 Antebrazos':
+ if not thin:
+  # Face rig: the grid keeps its full density (a mouth hole must exist at every LOD).
+  # Remember how many triangles the thinned grid would have had, so export can keep the budget.
+  rate=max(.26,min(1,(budget/530000)**.39)) if budget<1000000 else 1
+  na,nb=(max(5,round(a*rate)),max(5,round(b*rate))) if budget<1000000 and (a>15 or b>13) else (a,b)
+  FACE.setdefault('equivalent',{})[sec+'|'+k]=2*(na-1)*(nb if wrap else nb-1)
+ elif resample and not sec.startswith('ACC/') and budget<1000000 and a>=7 and b>=6 and sec!='10 Antebrazos':
   rate=max(.26,min(1,(budget/530000)**.39))
   if a>15 or b>13:
    ia=np.linspace(0,a-1,max(5,round(a*rate))).round().astype(int)
@@ -37,6 +43,10 @@ def grid(k,p,wrap=True,cap=False,flip=False,*,resample=True):
  f=np.arange(j,j+a*b).reshape(a,b);q=np.roll(f,-1,1)
  ff=stack([f[:-1],q[:-1],q[1:],f[1:]],-1)
  if not wrap:ff=ff[:,:-1]
+ if drop is not None:
+  # Drop quads whose four corners are all flagged (used for the mouth opening).
+  q2=np.roll(drop,-1,1);hole=drop[:-1]&q2[:-1]&q2[1:]&drop[1:]
+  ff=ff[~(hole if wrap else hole[:,:-1])]
  ff=ff.reshape(-1,4)
  if cap:
   for row in [f[0,::-1],f[-1]]:
@@ -62,11 +72,29 @@ def loft(k,P,n=64,h=48,q=1,deform=None,cap=True):
  grid(k,p,True,cap,True)
 
 digits=[];dorsal=[];hand_frame={}
+FACE={}  # face rig data: landmarks, jaw weights, morph deltas (empty without the rig)
+
+def head_pre(s,v,recipe):
+ """Face deformation shared by every head layer, before the final shape morph."""
+ v=deform(v,recipe)
+ chin=smooth((164-v[:,2])/7)
+ v[:,0]=(v[:,0]+1)*recipe['face']*(1+chin*(recipe['jaw']-1))-1
+ nose=g((v[:,0]+1)/2.1)*g((v[:,2]-164)/2.25)*smooth((v[:,1]-9)/3)
+ v[:,1]+=(recipe['nose']-1)*nose*2.05
+ if s.startswith('03') and recipe['cap']:
+  # Keep the upper locks under the cap even at coarse LODs.
+  v[:,2]-=.94*smooth((v[:,2]-172)/5)
+ return v
+
+def head_chain(s,v,recipe):
+ """Complete source-to-export chain of a head point set (meshes and rig landmarks alike)."""
+ return morph(s,head_pre(s,v,recipe),recipe)
+
 def surfaces(config,limit):
  """Yield the exact rest surfaces before topology reduction and texture baking."""
  global rng,R,meshes,mats,recipe,budget
  meshes={};mats={};recipe={**{k:v[0] for k,v in GARMENTS.items()},**config};budget=limit
- digits.clear();dorsal.clear();hand_frame.clear()
+ digits.clear();dorsal.clear();hand_frame.clear();FACE.clear()
  rng=np.random.default_rng(recipe['seed']);R=rng.uniform
  part('00')
  import runpy
@@ -77,7 +105,7 @@ def surfaces(config,limit):
  palette={'Piel':recipe['skin'],'Cabello':recipe['hair'],'Avellana':recipe['eyes'],
           'Algodón':recipe['tee'],'Sarga verde petróleo':recipe['shirt'],'Chino':recipe['pants']}
  for base,family in [('Piel',['Pómulo','Pliegues','Labio','Bermellón','Nudillos','Uñas','Borde ungueal']),
-                     ('Cabello',['Mechones','Castaño','Puntas','Barba','Vello fino']),
+                     ('Cabello',['Mechones','Castaño','Puntas','Barba','Vello fino','Pestañas']),
                      ('Sarga verde petróleo',['Puños','Costura de sarga','Interior del puño','Vista']),
                      ('Chino',['Pespunte','Dobladillo','Sombra']),('Algodón',['Ribete'])]:
   rgb=lambda c:A(list(bytes.fromhex(c)),float)
@@ -88,23 +116,23 @@ def surfaces(config,limit):
   for key,tint in [('Labio','963e44'),('Bermellón','bd5054')]:
    palette[key]=bytes(((rgb(palette[key])+rgb(tint))/2).astype('uint8')).hex()
  for key,c in palette.items():mats[key]=(c,*mats[key][1:])
+ basic=recipe.get('face_rig','none')=='basic'
+ if basic:
+  import face as fc
+  FACE['rig']='basic'
+  FACE['bones']={n:[head_chain('01 Rostro',A([h]),recipe)[0].tolist(),head_chain('01 Rostro',A([t]),recipe)[0].tolist()] for n,(h,t) in FACE.pop('landmarks').items()}
+  FACE['jaw']={};FACE['morphs']={}
  for (s,k),(vs,fs,l) in meshes.items():
   if s.startswith('02') and not recipe['beard']:continue
   if s.startswith('03') and recipe['cut']=='bald':continue
   if s.startswith('11') and not recipe['watch']:continue
   v=np.concatenate(vs)
   if s[:2] in ('01','02','03'):
-   v=deform(v,recipe)
-   chin=smooth((164-v[:,2])/7)
-   v[:,0]=(v[:,0]+1)*recipe['face']*(1+chin*(recipe['jaw']-1))-1
-   nose=g((v[:,0]+1)/2.1)*g((v[:,2]-164)/2.25)*smooth((v[:,1]-9)/3)
-   v[:,1]+=(recipe['nose']-1)*nose*2.05
-  if s.startswith('03') and recipe['cap']:
-   # Keep the upper locks under the cap even at coarse LODs.
-   v[:,2]-=.94*smooth((v[:,2]-172)/5)
+   src=v;v=head_pre(s,v,recipe)
   if s.startswith('ACC/jewelry/Head/ear'):
    v+=ear_offset(int(s.split('ear')[-1]),recipe)
   v=morph(s,v,recipe)
+  if basic and s[:2] in ('01','02') and k not in fc.EYEBALL:fc.attach(FACE,s,k,src,v,recipe,head_chain)
   if s.startswith('11'):s='ACC/watch/RightLowerArm/dial'
   if not np.isfinite(v).all():raise ValueError(s)
   yield s,k,v,fs
@@ -121,4 +149,4 @@ def build(config,limit,destination):
  if mode!='high' and any(d[0].startswith('ACC/') for d in data):
   from atlas import make_atlas
   data,uv=make_atlas(data,mats,mode,Path(destination).with_name('atlas.png'),config)
- with gzip.open(destination,'wt',compresslevel=1) as file:json.dump([recipe,mats,data,dict(joints=digits,dorsal=dorsal,frame=hand_frame),uv],file,separators=(',',':'))
+ with gzip.open(destination,'wt',compresslevel=1) as file:json.dump([recipe,mats,data,dict(joints=digits,dorsal=dorsal,frame=hand_frame),uv,FACE],file,separators=(',',':'))

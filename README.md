@@ -100,6 +100,15 @@ python scripts/create.py --out salida-manos --preset ana --poses examples/Manos/
 
 Un preset es un punto de partida: cualquier instancia puede cambiar un dedo o un ángulo, y los presets propios se suman con `--pose-presets`. Ocho controles de identidad ajustan la mano en la receta, del ancho de la palma a la proporción entre índice y anular, y `joint_laxity` escala los rangos de esa persona. El informe agrega los ejes anatómicos de cada hueso, el ángulo del reposo y cuánto se tocan los dedos en cada pose. Ver [la skill de manos](skills/hands/SKILL.md), [la guía de poses de mano](skills/hands/references/poses.md) y el [archivo de ejemplo](examples/Manos/poses.json).
 
+## Rig facial opcional
+
+`--face-rig basic` añade mandíbula y ojos (56 huesos), una boca con interior anatómico (dientes, encías, lengua), párpados con grosor y pliegue, y 31 morfos ARKit (parpadeo, ojos, mejillas, nariz, cejas, labios) con 47 expresiones listas en `presets/face_expressions.json`, incluidos visemas del español. `scripts/lipsync.py` y `tools/face_talk.sh` lo hacen hablar con una voz, con labios sincronizados, expresión por palabra y gestos de cejas, mirada y cabeza. Por defecto es `none` y el resultado es idéntico al anterior. Ver [references/cara.md](references/cara.md).
+
+```bash
+python scripts/create.py --out salida --preset ana --face-rig basic
+python scripts/face.py smile
+```
+
 ## Doce personajes y seis formas de rostro
 
 ![Retratos de los doce personajes](examples/Rostros/Rostros.jpg)
@@ -246,7 +255,7 @@ Ejecutar `python -m unittest discover -s tests` para verificar poses de mano, re
 
 ## Alcance
 
-Las bases son adultos en pose A relajada con ropa casual. Cada personaje incluye un esqueleto corporal de cinemática directa (FK) con los diez dedos articulados y poses de mano anatómicas. Los controles faciales, la cinemática inversa, el agarre automático y la simulación de tela quedan fuera de esta versión.
+Las bases son adultos en pose A relajada con ropa casual. Cada personaje incluye un esqueleto corporal de cinemática directa (FK) con los diez dedos articulados y poses de mano anatómicas. La cinemática inversa, el agarre automático y la simulación de tela quedan fuera de esta versión.
 
 [Licencia MIT](LICENSE)
 

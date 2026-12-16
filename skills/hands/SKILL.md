@@ -1,6 +1,6 @@
 ---
 name: character-hands
-description: Posar y animar las manos de un personaje del generador con anatomía real (puño, señalar, pinza, OK, pulgar arriba, paz, garra, contar con los dedos, gestos propios y transiciones entre poses), hornear las poses como clips del GLB, revisar la piel de dedos, uñas y membranas en primeros planos y grabar videos de manos. Usar cuando el pedido menciona manos, dedos, un gesto de la mano, agarrar, señalar, saludar o contar, para un personaje ya generado o por generar.
+description: Posar y animar las manos de un personaje del generador con anatomía real (puño, señalar, pinza, OK, pulgar arriba, paz, garra, contar con los dedos, gestos propios y transiciones entre poses), hornear las poses como clips del GLB, revisar la piel de dedos, uñas y membranas en primeros planos y grabar videos de manos. Usar cuando el pedido menciona manos, dedos, un gesto de la mano, agarrar, señalar, saludar o contar, para un personaje ya generado o por generar. Para que el personaje hable mientras gesticula, usar también character-face.
 ---
 
 # Manos de personajes
@@ -16,6 +16,7 @@ Las manos se posan con datos, no a mano en Blender. Una pose es un JSON con valo
 | Animar: clips con llaves para la mano derecha, la izquierda o las dos | `create.py --poses` | [poses.md](references/poses.md) |
 | Revisar piel, uñas y membranas de cerca | `tools/hand_closeups.sh` | [verificacion.md](references/verificacion.md) |
 | Grabar videos: muestra de poses, catálogo con textos, piedra, papel o tijera | `tools/hand_video.sh`, `tools/hand_scenes.sh` | [videos.md](references/videos.md) |
+| Gesticular mientras el personaje habla | Clip de mano más pista de habla | [cara-y-manos.md](../face/references/cara-y-manos.md) |
 
 ## Preparación
 
