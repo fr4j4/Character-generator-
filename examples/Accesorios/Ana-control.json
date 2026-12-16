@@ -1,0 +1,350 @@
+[
+  {
+    "file": "Ana-120000.glb",
+    "detail": "high",
+    "accessories": {
+      "backpack": {
+        "triangles": 6828,
+        "mode": "mesh"
+      },
+      "bag": {
+        "triangles": 2620,
+        "mode": "mesh"
+      },
+      "cap": {
+        "triangles": 2940,
+        "mode": "mesh"
+      },
+      "jewelry": {
+        "triangles": 1868,
+        "mode": "mesh"
+      },
+      "phone": {
+        "triangles": 2742,
+        "mode": "mesh"
+      },
+      "purse": {
+        "triangles": 3268,
+        "mode": "mesh"
+      },
+      "watch": {
+        "triangles": 746,
+        "mode": "mesh"
+      }
+    },
+    "limit": 120000,
+    "triangles": 118830,
+    "vertices": 62112,
+    "max_error": 5.960464477539063e-08,
+    "hierarchy": {
+      "Root": null,
+      "Hips": "Root",
+      "Spine": "Hips",
+      "Chest": "Spine",
+      "UpperChest": "Chest",
+      "Neck": "UpperChest",
+      "Head": "Neck",
+      "LeftShoulder": "UpperChest",
+      "LeftUpperArm": "LeftShoulder",
+      "LeftLowerArm": "LeftUpperArm",
+      "LeftHand": "LeftLowerArm",
+      "LeftIndexProximal": "LeftHand",
+      "LeftIndexIntermediate": "LeftIndexProximal",
+      "LeftIndexDistal": "LeftIndexIntermediate",
+      "LeftMiddleProximal": "LeftHand",
+      "LeftMiddleIntermediate": "LeftMiddleProximal",
+      "LeftMiddleDistal": "LeftMiddleIntermediate",
+      "LeftRingProximal": "LeftHand",
+      "LeftRingIntermediate": "LeftRingProximal",
+      "LeftRingDistal": "LeftRingIntermediate",
+      "LeftLittleProximal": "LeftHand",
+      "LeftLittleIntermediate": "LeftLittleProximal",
+      "LeftLittleDistal": "LeftLittleIntermediate",
+      "LeftThumbMetacarpal": "LeftHand",
+      "LeftThumbProximal": "LeftThumbMetacarpal",
+      "LeftThumbDistal": "LeftThumbProximal",
+      "RightShoulder": "UpperChest",
+      "RightUpperArm": "RightShoulder",
+      "RightLowerArm": "RightUpperArm",
+      "RightHand": "RightLowerArm",
+      "RightIndexProximal": "RightHand",
+      "RightIndexIntermediate": "RightIndexProximal",
+      "RightIndexDistal": "RightIndexIntermediate",
+      "RightMiddleProximal": "RightHand",
+      "RightMiddleIntermediate": "RightMiddleProximal",
+      "RightMiddleDistal": "RightMiddleIntermediate",
+      "RightRingProximal": "RightHand",
+      "RightRingIntermediate": "RightRingProximal",
+      "RightRingDistal": "RightRingIntermediate",
+      "RightLittleProximal": "RightHand",
+      "RightLittleIntermediate": "RightLittleProximal",
+      "RightLittleDistal": "RightLittleIntermediate",
+      "RightThumbMetacarpal": "RightHand",
+      "RightThumbProximal": "RightThumbMetacarpal",
+      "RightThumbDistal": "RightThumbProximal",
+      "LeftUpperLeg": "Hips",
+      "LeftLowerLeg": "LeftUpperLeg",
+      "LeftFoot": "LeftLowerLeg",
+      "LeftToes": "LeftFoot",
+      "RightUpperLeg": "Hips",
+      "RightLowerLeg": "RightUpperLeg",
+      "RightFoot": "RightLowerLeg",
+      "RightToes": "RightFoot"
+    },
+    "moving": [
+      "Chest",
+      "Head",
+      "LeftHand",
+      "LeftIndexDistal",
+      "LeftIndexIntermediate",
+      "LeftIndexProximal",
+      "LeftLittleDistal",
+      "LeftLittleIntermediate",
+      "LeftLittleProximal",
+      "LeftLowerArm",
+      "LeftMiddleDistal",
+      "LeftMiddleIntermediate",
+      "LeftMiddleProximal",
+      "LeftRingDistal",
+      "LeftRingIntermediate",
+      "LeftRingProximal",
+      "LeftUpperArm",
+      "RightFoot",
+      "RightLowerLeg",
+      "RightUpperLeg"
+    ],
+    "sex": "female"
+  },
+  {
+    "file": "Ana-45000.glb",
+    "detail": "medium",
+    "accessories": {
+      "backpack": {
+        "triangles": 58,
+        "mode": "texture"
+      },
+      "bag": {
+        "triangles": 2,
+        "mode": "texture"
+      },
+      "cap": {
+        "triangles": 80,
+        "mode": "texture"
+      },
+      "jewelry": {
+        "triangles": 18,
+        "mode": "texture"
+      },
+      "phone": {
+        "triangles": 2,
+        "mode": "texture"
+      },
+      "purse": {
+        "triangles": 30,
+        "mode": "texture"
+      },
+      "watch": {
+        "triangles": 8,
+        "mode": "texture"
+      }
+    },
+    "limit": 45000,
+    "triangles": 44529,
+    "vertices": 23903,
+    "max_error": 5.960464477539063e-08,
+    "hierarchy": {
+      "Root": null,
+      "Hips": "Root",
+      "Spine": "Hips",
+      "Chest": "Spine",
+      "UpperChest": "Chest",
+      "Neck": "UpperChest",
+      "Head": "Neck",
+      "LeftShoulder": "UpperChest",
+      "LeftUpperArm": "LeftShoulder",
+      "LeftLowerArm": "LeftUpperArm",
+      "LeftHand": "LeftLowerArm",
+      "LeftIndexProximal": "LeftHand",
+      "LeftIndexIntermediate": "LeftIndexProximal",
+      "LeftIndexDistal": "LeftIndexIntermediate",
+      "LeftMiddleProximal": "LeftHand",
+      "LeftMiddleIntermediate": "LeftMiddleProximal",
+      "LeftMiddleDistal": "LeftMiddleIntermediate",
+      "LeftRingProximal": "LeftHand",
+      "LeftRingIntermediate": "LeftRingProximal",
+      "LeftRingDistal": "LeftRingIntermediate",
+      "LeftLittleProximal": "LeftHand",
+      "LeftLittleIntermediate": "LeftLittleProximal",
+      "LeftLittleDistal": "LeftLittleIntermediate",
+      "LeftThumbMetacarpal": "LeftHand",
+      "LeftThumbProximal": "LeftThumbMetacarpal",
+      "LeftThumbDistal": "LeftThumbProximal",
+      "RightShoulder": "UpperChest",
+      "RightUpperArm": "RightShoulder",
+      "RightLowerArm": "RightUpperArm",
+      "RightHand": "RightLowerArm",
+      "RightIndexProximal": "RightHand",
+      "RightIndexIntermediate": "RightIndexProximal",
+      "RightIndexDistal": "RightIndexIntermediate",
+      "RightMiddleProximal": "RightHand",
+      "RightMiddleIntermediate": "RightMiddleProximal",
+      "RightMiddleDistal": "RightMiddleIntermediate",
+      "RightRingProximal": "RightHand",
+      "RightRingIntermediate": "RightRingProximal",
+      "RightRingDistal": "RightRingIntermediate",
+      "RightLittleProximal": "RightHand",
+      "RightLittleIntermediate": "RightLittleProximal",
+      "RightLittleDistal": "RightLittleIntermediate",
+      "RightThumbMetacarpal": "RightHand",
+      "RightThumbProximal": "RightThumbMetacarpal",
+      "RightThumbDistal": "RightThumbProximal",
+      "LeftUpperLeg": "Hips",
+      "LeftLowerLeg": "LeftUpperLeg",
+      "LeftFoot": "LeftLowerLeg",
+      "LeftToes": "LeftFoot",
+      "RightUpperLeg": "Hips",
+      "RightLowerLeg": "RightUpperLeg",
+      "RightFoot": "RightLowerLeg",
+      "RightToes": "RightFoot"
+    },
+    "moving": [
+      "Chest",
+      "Head",
+      "LeftHand",
+      "LeftIndexDistal",
+      "LeftIndexIntermediate",
+      "LeftIndexProximal",
+      "LeftLittleDistal",
+      "LeftLittleIntermediate",
+      "LeftLittleProximal",
+      "LeftLowerArm",
+      "LeftMiddleDistal",
+      "LeftMiddleIntermediate",
+      "LeftMiddleProximal",
+      "LeftRingDistal",
+      "LeftRingIntermediate",
+      "LeftRingProximal",
+      "LeftUpperArm",
+      "RightFoot",
+      "RightLowerLeg",
+      "RightUpperLeg"
+    ],
+    "sex": "female"
+  },
+  {
+    "file": "Ana-15000.glb",
+    "detail": "low",
+    "accessories": {
+      "backpack": {
+        "triangles": 34,
+        "mode": "texture"
+      },
+      "bag": {
+        "triangles": 2,
+        "mode": "texture"
+      },
+      "cap": {
+        "triangles": 60,
+        "mode": "texture"
+      },
+      "jewelry": {
+        "triangles": 12,
+        "mode": "texture"
+      },
+      "phone": {
+        "triangles": 2,
+        "mode": "texture"
+      },
+      "purse": {
+        "triangles": 18,
+        "mode": "texture"
+      },
+      "watch": {
+        "triangles": 4,
+        "mode": "texture"
+      }
+    },
+    "limit": 15000,
+    "triangles": 14947,
+    "vertices": 8463,
+    "max_error": 5.960464477539063e-08,
+    "hierarchy": {
+      "Root": null,
+      "Hips": "Root",
+      "Spine": "Hips",
+      "Chest": "Spine",
+      "UpperChest": "Chest",
+      "Neck": "UpperChest",
+      "Head": "Neck",
+      "LeftShoulder": "UpperChest",
+      "LeftUpperArm": "LeftShoulder",
+      "LeftLowerArm": "LeftUpperArm",
+      "LeftHand": "LeftLowerArm",
+      "LeftIndexProximal": "LeftHand",
+      "LeftIndexIntermediate": "LeftIndexProximal",
+      "LeftIndexDistal": "LeftIndexIntermediate",
+      "LeftMiddleProximal": "LeftHand",
+      "LeftMiddleIntermediate": "LeftMiddleProximal",
+      "LeftMiddleDistal": "LeftMiddleIntermediate",
+      "LeftRingProximal": "LeftHand",
+      "LeftRingIntermediate": "LeftRingProximal",
+      "LeftRingDistal": "LeftRingIntermediate",
+      "LeftLittleProximal": "LeftHand",
+      "LeftLittleIntermediate": "LeftLittleProximal",
+      "LeftLittleDistal": "LeftLittleIntermediate",
+      "LeftThumbMetacarpal": "LeftHand",
+      "LeftThumbProximal": "LeftThumbMetacarpal",
+      "LeftThumbDistal": "LeftThumbProximal",
+      "RightShoulder": "UpperChest",
+      "RightUpperArm": "RightShoulder",
+      "RightLowerArm": "RightUpperArm",
+      "RightHand": "RightLowerArm",
+      "RightIndexProximal": "RightHand",
+      "RightIndexIntermediate": "RightIndexProximal",
+      "RightIndexDistal": "RightIndexIntermediate",
+      "RightMiddleProximal": "RightHand",
+      "RightMiddleIntermediate": "RightMiddleProximal",
+      "RightMiddleDistal": "RightMiddleIntermediate",
+      "RightRingProximal": "RightHand",
+      "RightRingIntermediate": "RightRingProximal",
+      "RightRingDistal": "RightRingIntermediate",
+      "RightLittleProximal": "RightHand",
+      "RightLittleIntermediate": "RightLittleProximal",
+      "RightLittleDistal": "RightLittleIntermediate",
+      "RightThumbMetacarpal": "RightHand",
+      "RightThumbProximal": "RightThumbMetacarpal",
+      "RightThumbDistal": "RightThumbProximal",
+      "LeftUpperLeg": "Hips",
+      "LeftLowerLeg": "LeftUpperLeg",
+      "LeftFoot": "LeftLowerLeg",
+      "LeftToes": "LeftFoot",
+      "RightUpperLeg": "Hips",
+      "RightLowerLeg": "RightUpperLeg",
+      "RightFoot": "RightLowerLeg",
+      "RightToes": "RightFoot"
+    },
+    "moving": [
+      "Chest",
+      "Head",
+      "LeftHand",
+      "LeftIndexDistal",
+      "LeftIndexIntermediate",
+      "LeftIndexProximal",
+      "LeftLittleDistal",
+      "LeftLittleIntermediate",
+      "LeftLittleProximal",
+      "LeftLowerArm",
+      "LeftMiddleDistal",
+      "LeftMiddleIntermediate",
+      "LeftMiddleProximal",
+      "LeftRingDistal",
+      "LeftRingIntermediate",
+      "LeftRingProximal",
+      "LeftUpperArm",
+      "RightFoot",
+      "RightLowerLeg",
+      "RightUpperLeg"
+    ],
+    "sex": "female"
+  }
+]

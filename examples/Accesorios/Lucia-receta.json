@@ -1,0 +1,29 @@
+{
+  "name": "Lucia",
+  "sex": "female",
+  "detail": "auto",
+  "seed": 21,
+  "height": 167,
+  "build": 0.98,
+  "face": 0.98,
+  "jaw": 0.95,
+  "nose": 0.94,
+  "cut": "ponytail",
+  "beard": false,
+  "watch": true,
+  "cap": false,
+  "backpack": false,
+  "purse": true,
+  "bag": false,
+  "phone": true,
+  "jewelry": true,
+  "skin": "c48260",
+  "hair": "39241d",
+  "eyes": "6b492e",
+  "shirt": "934052",
+  "tee": "eddfc6",
+  "pants": "354454",
+  "triangles": [
+    100000
+  ]
+}

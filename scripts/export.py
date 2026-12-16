@@ -23,11 +23,21 @@ def make(k,c,r,met,bump):
  return m
 
 cap=int(args[1]);demo=bool(int(args[2]));sc.cycles.samples=int(args[3])
-with gzip.open('data.gz','rt') as file:recipe,mats,objs,digits=json.load(file)
+with gzip.open('data.gz','rt') as file:recipe,mats,objs,digits,uv=json.load(file)
 mt={k:make(k,*v) for k,v in mats.items()}
+if uv:
+ atlas=bpy.data.images.load(os.path.abspath('atlas.png'));atlas.pack()
+ material=make('Atlas','ffffff',.66,0,0);mt['Atlas']=material
+ nodes=material.node_tree.nodes;link=material.node_tree.links.new
+ tex=nodes.new('ShaderNodeTexImage');tex.image=atlas;tex.location=(-410,25)
+ bs=nodes.get('Principled BSDF')
+ link(tex.outputs['Color'],bs.inputs['Base Color'])
+ link(tex.outputs['Alpha'],bs.inputs['Alpha'])
+ material.use_backface_culling=False
+ material.surface_render_method='DITHERED'
 root=bpy.data.collections.new('Personaje');sc.collection.children.link(root)
 height=recipe['height']*.01
-max_z={'swept':180.75,'short':179.88,'bald':178.65}[recipe['cut']]
+max_z={'swept':180.75,'ponytail':179.88,'short':179.88,'bald':178.65}[recipe['cut']]
 scale=np.array([recipe['build'],-1,1])*height/max_z
 parts=[]
 def tri(ob):
@@ -42,14 +52,17 @@ def reduce_mesh(ob,ratio):
  bpy.ops.object.modifier_apply(modifier=mod.name)
  ob.select_set(False)
 for s,k,v,f in objs:
- if cap<24000 and (k in ('Hilo','Costura de sarga','Pespunte','Pliegues','Miel','Vista','Interior del puño','Sombra','Cuero vivo') or (s[:2]=='08' and k in ('Ribete','Acero'))):continue
+ if not s.startswith('ACC/') and cap<24000 and (k in ('Hilo','Costura de sarga','Pespunte','Pliegues','Miel','Vista','Interior del puño','Sombra','Cuero vivo') or (s[:2]=='08' and k in ('Ribete','Acero'))):continue
  if cap<50000 and k in ('Borde ungueal','Nudillos','Hilo','Interior del puño'):continue
- if cap<22000 and (s[:2]=='11' and k not in ('Cuero','Acero','Esfera') or k in ('Pespunte','Cuero vivo','Costura de sarga','Pliegues')):continue
+ if not s.startswith('ACC/') and cap<22000 and (s[:2]=='11' and k not in ('Cuero','Acero','Esfera') or k in ('Pespunte','Cuero vivo','Costura de sarga','Pliegues')):continue
  coll=bpy.data.collections.get(s)
  if not coll:coll=bpy.data.collections.new(s);root.children.link(coll)
  mesh=bpy.data.meshes.new(s+' · '+k)
  mesh.from_pydata((np.array(v)*scale).tolist(),[],f);mesh.flip_normals();mesh.update()
  mesh.materials.append(mt[k]);ob=bpy.data.objects.new(mesh.name,mesh);coll.objects.link(ob)
+ if s in uv:
+  layer=mesh.uv_layers.new(name='UVMap')
+  for loop in mesh.loops:layer.data[loop.index].uv=uv[s][loop.vertex_index]
  if s.startswith('10') and k=='Piel':
   select(ob)
   mesh.remesh_voxel_size=np.clip(.0017*(90000/cap)**.37,.00059,.0023)*height/1.81
@@ -60,7 +73,7 @@ for s,k,v,f in objs:
  parts.append((ob,s,k))
 # Allocate more faces to facial landmarks and articulated regions than to small trim.
 counts=np.array([tri(ob) for ob,s,k in parts])
-priorities=np.array([{'01':1.7,'02':.7,'03':.73,'04':.5,'05':.75,'06':1.04,'07':1.15,'08':.62,'09':1.1,'10':.44 if k=='Piel' else .36,'11':.38}[s[:2]] for ob,s,k in parts])
+priorities=np.array([{'01':1.7,'02':.7,'03':.73,'04':.5,'05':.75,'06':1.04,'07':1.15,'08':.62,'09':1.1,'10':.44 if k=='Piel' else .36,'11':.38,'AC':1.12}[s[:2]] for ob,s,k in parts])
 if cap<32000:
  for i,(ob,s,k) in enumerate(parts):
   if s.startswith('03') and k=='Cabello':priorities[i]=2.55
@@ -75,15 +88,16 @@ if sum(counts)>cap:
   else:low=mid
  for (ob,_,_),count,p in zip(parts,counts,priorities):
   ratio=max(28/count,p*low)
-  if ratio<1:reduce_mesh(ob,ratio)
+  if ratio<1 and ob.name.split(' · ')[0] not in uv:reduce_mesh(ob,ratio)
  for _ in range(4):
   number=sum(tri(ob) for ob,s,k in parts)
   if number<=cap:break
   for ob,s,k in parts:
-   if tri(ob)>100:reduce_mesh(ob,cap/number*.95)
-bones=rig.skeleton(digits)
+   if tri(ob)>100 and s not in uv:reduce_mesh(ob,cap/number*.95)
+bones=rig.skeleton(digits,recipe)
 arm=rig.rig_scene(root,bones,scale)
 for ob,s,k in parts:
+ ob.data.validate(verbose=False)
  if not len(ob.data.polygons):raise ValueError('Pieza vacía '+ob.name)
  ob.data.polygons.foreach_set('use_smooth',[True]*len(ob.data.polygons))
  rig.bind(ob,s,arm,bones,scale)

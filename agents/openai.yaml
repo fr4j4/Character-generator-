@@ -1,10 +1,9 @@
 interface:
-  display_name: Crear personajes 3D animables
-  short_description: Genera humanos con esqueleto, pesos y detalle ajustable
-  default_prompt: Usa $crear-personajes-3d para crear dos humanos animables del mismo
-    estilo con un máximo de 60.000 triángulos por personaje.
-  icon_small: assets/icon.svg
-  icon_large: assets/icon.svg
+  display_name: "Crear personajes 3D animables"
+  short_description: "Hombres y mujeres con rig, accesorios y detalle ajustable"
+  default_prompt: "Usa $crear-personajes-3d para crear una mujer con cartera y un hombre con gorra con tres niveles de detalle."
+  icon_small: "assets/icon.svg"
+  icon_large: "assets/icon.svg"
 policy:
   products:
   - chatgpt

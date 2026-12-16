@@ -9,7 +9,7 @@ def transform_arm(v,sign):
     pivot=A([-19.,0,141.])
     return ((A(v)-pivot)@A([[C,0,-S],[0,1,0],[S,0,C]])+pivot)*[-sign,1,1]
 
-def skeleton(digits):
+def skeleton(digits,recipe):
     bones={}
     def bone(name,head,tail,parent):
         bones[name]=(A(head,float),A(tail,float),parent)
@@ -37,6 +37,15 @@ def skeleton(digits):
         bone(side+'LowerLeg',knee,ankle,side+'UpperLeg')
         bone(side+'Foot',ankle,toe,side+'LowerLeg')
         bone(side+'Toes',toe,[toe[0]+s*2,toe[1]+7,3],side+'Foot')
+    if recipe['sex']=='female':
+        for name,(h,t,parent) in bones.items():
+            if name.startswith(('Left','Right')):
+                direction=1 if name.startswith('Left') else -1
+                if name.endswith('UpperLeg'):
+                    h[0]*=1.125
+                elif not name.endswith(('LowerLeg','Foot','Toes')):
+                    if not name.endswith('Shoulder'):h[0]-=direction*1.86
+                    t[0]-=direction*1.86
     return bones
 
 def rig_scene(root,bones,scale):
@@ -61,6 +70,11 @@ def weights(section,points,bones):
     x,y,z=points.T
     prefix=section[:2];side='Left' if section.endswith(' L') else 'Right'
     one=np.ones(len(z));w={}
+    if section.startswith('ACC/'):
+        if section.startswith('ACC/purse/Chest/'):
+            blend=ramp((z-99)/32)
+            return {'Hips':1-blend,'Chest':blend}
+        return {section.split('/')[2]:one}
     if prefix in ['01','02','03']:
         return {'Head':one}
     if prefix=='04':

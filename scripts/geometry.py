@@ -1,5 +1,7 @@
 """Parametric geometry. Author in centimetres, +Y forward. Export in metres."""
 import gzip,json,math
+from shape import morph
+from options import level
 import numpy as np
 from scipy.interpolate import PchipInterpolator as PC,CubicSpline as CS
 from scipy.spatial.transform import Rotation
@@ -22,7 +24,7 @@ def mat(k,c,r=.6,met=0,bump=0):mats[k]=(c,r,met,bump);return k
 def grid(k,p,wrap=True,cap=False,flip=False):
  a,b,_=p.shape;key=(sec,k)
  # Thin sampling first. Keep contour endpoints and preserve finger separation.
- if budget<1000000 and a>=7 and b>=6 and sec!='10 Antebrazos':
+ if not sec.startswith('ACC/') and budget<1000000 and a>=7 and b>=6 and sec!='10 Antebrazos':
   rate=max(.26,min(1,(budget/530000)**.39))
   if a>15 or b>13:
    ia=np.linspace(0,a-1,max(5,round(a*rate))).round().astype(int)
@@ -68,6 +70,8 @@ def build(config,limit,destination):
  import runpy
  from pathlib import Path
  runpy.run_path(str(Path(__file__).with_name('human.py')))
+ import wardrobe
+ wardrobe.make(recipe)
  palette={'Piel':recipe['skin'],'Cabello':recipe['hair'],'Avellana':recipe['eyes'],
           'Algodón':recipe['tee'],'Sarga verde petróleo':recipe['shirt'],'Chino':recipe['pants']}
  for base,family in [('Piel',['Pómulo','Pliegues','Labio','Bermellón','Nudillos','Uñas','Borde ungueal']),
@@ -78,6 +82,9 @@ def build(config,limit,destination):
   for key in family:
    v=rgb(palette[base])*(rgb(mats[key][0])/rgb(mats[base][0]))**.79
    palette[key]=bytes(clip(v,0,255).astype('uint8')).hex()
+ if recipe['sex']=='female':
+  for key,tint in [('Labio','963e44'),('Bermellón','bd5054')]:
+   palette[key]=bytes(((rgb(palette[key])+rgb(tint))/2).astype('uint8')).hex()
  for key,c in palette.items():mats[key]=(c,*mats[key][1:])
  data=[]
  for (s,k),(vs,fs,l) in meshes.items():
@@ -90,8 +97,18 @@ def build(config,limit,destination):
    v[:,0]=(v[:,0]+1)*recipe['face']*(1+chin*(recipe['jaw']-1))-1
    nose=g((v[:,0]+1)/2.1)*g((v[:,2]-164)/2.25)*smooth((v[:,1]-9)/3)
    v[:,1]+=(recipe['nose']-1)*nose*2.05
+  if s.startswith('03') and recipe['cap']:
+   # Keep the upper locks under the cap even at coarse LODs.
+   v[:,2]-=.94*smooth((v[:,2]-172)/5)
+  v=morph(s,v,recipe)
+  if s.startswith('11'):s='ACC/watch/RightLowerArm/dial'
   if not np.isfinite(v).all():raise ValueError(s)
   f=[]
   for batch in fs:f.extend(batch.tolist())
   data.append([s,k,v.round(5).tolist(),f])
- with gzip.open(destination,'wt',compresslevel=1) as file:json.dump([recipe,mats,data,digits],file,separators=(',',':'))
+ mode=level(recipe,limit)
+ uv={}
+ if mode!='high' and any(d[0].startswith('ACC/') for d in data):
+  from atlas import make_atlas
+  data,uv=make_atlas(data,mats,mode,Path(destination).with_name('atlas.png'))
+ with gzip.open(destination,'wt',compresslevel=1) as file:json.dump([recipe,mats,data,digits,uv],file,separators=(',',':'))

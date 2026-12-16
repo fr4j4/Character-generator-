@@ -1,6 +1,6 @@
 """Inspect exported GLB, including actual topology and bone influences."""
 import json,struct,numpy as np
-def verify(path,cap,demo):
+def verify(path,cap,demo,items=None,level=None):
  raw=path.read_bytes()
  magic,ver,size,n,kind=struct.unpack_from('<4s4I',raw)
  if (magic,ver,size,kind)!=(b'glTF',2,len(raw),0x4E4F534A):raise ValueError('Cabecera GLB')
@@ -8,12 +8,13 @@ def verify(path,cap,demo):
  def acc(i):
   a=doc['accessors'][i];b=doc['bufferViews'][a['bufferView']]
   dt=np.dtype({5121:'u1',5123:'<u2',5125:'<u4',5126:'<f4'}[a['componentType']])
-  width={'SCALAR':1,'VEC3':3,'VEC4':4,'MAT4':16}[a['type']]
+  width={'VEC2':2,'SCALAR':1,'VEC3':3,'VEC4':4,'MAT4':16}[a['type']]
   return np.ndarray((a['count'],width),dt,buffer=raw,offset=28+n+a.get('byteOffset',0)+b.get('byteOffset',0),strides=(b.get('byteStride',width*dt.itemsize),dt.itemsize))
  def check(ok,msg):
   if not ok:raise ValueError(path.name+' '+msg)
  check(not any('uri' in r for field in ['buffers','images'] for r in doc.get(field,[])),'recurso externo')
  parents={j:i for i,node in enumerate(nodes) for j in node.get('children',[])}
+ accessories={}
  total=0;hierarchy={};influenced=set();maxerr=0;vertices=0
  for node in nodes:
   if 'mesh' not in node:continue
@@ -31,6 +32,21 @@ def verify(path,cap,demo):
    err=np.max(np.abs(w.sum(axis=1)-1))
    check(j.max()<len(joints) and err<.0001 and w.min()>=0 and len(w)==len(j)==len(v),'pesos')
    influenced.update(nodes[joints[k]]['name'] for k in np.unique(j[w>0]))
+   if node['name'].startswith('ACC/'):
+    _,item,bone,area=node['name'].split('/',3)
+    used={nodes[joints[k]]['name'] for k in np.unique(j[w>0])}
+    check(used==({bone,"Hips"} if item=="purse" and bone=="Chest" else {bone}),'hueso de accesorio '+item)
+    amount=accessories.setdefault(item,dict(triangles=0,mode='mesh' if level=='high' else 'texture'))
+    amount['triangles']+=len(ix)//3
+    mat=doc['materials'][p['material']]
+    tex=mat['pbrMetallicRoughness'].get('baseColorTexture')
+    if level!='high':
+     check(tex is not None and 'TEXCOORD_0' in at,'falta textura '+item)
+     uv=acc(at['TEXCOORD_0'])
+     check(len(uv)==len(v) and np.isfinite(uv).all() and uv.min()>=0 and uv.max()<=1 and np.ptp(uv,axis=0).min()>0,'UV inválidas')
+     img=doc['images'][doc['textures'][tex['index']]['source']]
+     check('bufferView' in img and mat.get('alphaMode') in ('BLEND','MASK'),'textura incompleta')
+    else:check(tex is None,'geometría de alta esperada')
    maxerr=max(maxerr,float(err));total+=len(ix)//3;vertices+=len(v)
  check(0<total<=cap,'presupuesto excedido '+str(total))
  check(len(hierarchy)==53 and hierarchy.get('Hips')=='Root' and hierarchy.get('Head')=='Neck','jerarquía')
@@ -42,4 +58,18 @@ def verify(path,cap,demo):
    if np.ptp(values,axis=0).max()>.01:moving.add(nodes[ch['target']['node']]['name'])
  if demo:check({'Head','LeftLowerArm','RightLowerLeg','LeftIndexProximal'}<=moving,'clip sin movimiento')
  else:check(not doc.get('animations'),'animación inesperada')
- return dict(file=path.name,limit=cap,triangles=total,vertices=vertices,max_error=maxerr,hierarchy=hierarchy,moving=sorted(moving))
+ if items is not None:
+  check(set(items)==set(accessories),'accesorios distintos de la receta')
+  if items and level!='high':
+   check(len(doc.get('images',[]))==1,'debe haber un solo atlas')
+   view=doc['bufferViews'][doc['images'][0]['bufferView']]
+   start=28+n+view.get('byteOffset',0)
+   image=raw[start:start+view['byteLength']]
+   check(image[:8]==b'\x89PNG\r\n\x1a\n','atlas no integrado')
+   width,height=struct.unpack_from('>II',image,16)
+   groups=sum(dict(cap=1,watch=1,phone=1,backpack=5,bag=1,purse=3,jewelry=3)[item] for item in items)
+   expected=(512 if level=='medium' else 256)*(4 if groups>3 else 2)
+   check(width==height==expected,'resolución de atlas incorrecta')
+  for name,info in accessories.items():
+   check(info['triangles']>20 if level=='high' else info['triangles']<=80,'geometría de accesorio '+name)
+ return dict(file=path.name,detail=level,accessories=accessories,limit=cap,triangles=total,vertices=vertices,max_error=maxerr,hierarchy=hierarchy,moving=sorted(moving))

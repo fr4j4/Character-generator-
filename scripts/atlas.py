@@ -1,0 +1,110 @@
+"""Bake orthographic cutouts from the exact accessory parts into one RGBA atlas."""
+from collections import defaultdict
+import numpy as np
+from PIL import Image, ImageDraw
+
+def project(parts, mats, back, resolution):
+    # Supersample the projected faces. Depth sorting preserves details such as buckles.
+    faces=[]; colors=[]
+    for key,vertices,indices in parts:
+        v=np.asarray(vertices)
+        tris=np.array([(p[0],p[i],p[i+1]) for p in indices for i in range(1,len(p)-1)])
+        faces.append(v[tris])
+        colors.extend([tuple(bytes.fromhex(mats[key][0]))]*len(tris))
+    points=np.concatenate(faces)
+    normal=np.cross(points[:,1]-points[:,0],points[:,2]-points[:,0])
+    normal/=np.maximum(np.linalg.norm(normal,axis=1,keepdims=True),1e-10)
+    normal[normal[:,1]*back<0]*=-1
+    shade=.75+.38*np.maximum(0,normal@np.array([-.33,.72*back,.61]))
+    rgb=np.clip(np.array(colors)*shade[:,None],0,255).astype('uint8')
+    pixels=points[:,:,[0,2]]
+    lo=pixels.min(axis=(0,1));hi=pixels.max(axis=(0,1))
+    image=Image.new('RGBA',(resolution,resolution))
+    draw=ImageDraw.Draw(image)
+    xy=(pixels-lo)/(hi-lo)
+    xy[:,:,1]=1-xy[:,:,1]
+    xy=(xy*(resolution-1)).round().astype('int32').reshape(-1,6)
+    for i in np.argsort(points[:,:,1].mean(axis=1)*back):
+        draw.polygon(xy[i].tolist(),fill=tuple(rgb[i]))
+    return image,lo,hi,points.reshape(-1,3)
+
+def sheet(area,lo,hi,cloud,back,medium):
+    # Each patch is an open UV surface, without sides, hardware or interior.
+    # Fit bands around the support to avoid floating transparent rectangles.
+    nx,ny=1,1
+    if area=='crown':nx,ny=(5,4) if medium else (5,3)
+    if area in ('sling','return','chain') or area.startswith(('strap','yoke')):ny=7 if medium else 4
+    if area=='dial':nx=4 if medium else 2
+    y_min,y_max=cloud[:,1].min(),cloud[:,1].max()
+    uv=[];vertices=[];faces=[]
+    for j in range(ny+1):
+        v=np.sin(np.pi*j/(2*ny)) if area=="crown" else j/ny
+        z=lo[1]+(hi[1]-lo[1])*v
+        for i in range(nx+1):
+            u=(1-np.cos(np.pi*i/nx))/2 if area=="crown" else i/nx
+            x=lo[0]+(hi[0]-lo[0])*u
+            depth=(y_min+y_max)/2
+            if area=='crown':
+                # Meet the opposite side at the silhouette without exposing hair.
+                radius=np.sqrt(max(0,1-(2*u-1)**2))
+                depth=2.75+back*13.12*radius*np.sqrt(max(.0,1-v**4))
+                if v==1:depth=2.75
+                x=(lo[0]+hi[0])/2+(x-(lo[0]+hi[0])/2)*1.08*np.sqrt(max(.005,1-v**4))
+            elif area=='pack':depth=-20.6
+            elif area=='case':depth=13.45
+            elif area=='mobile':depth=7.9
+            elif area=='dial':depth=y_max-.07-2.7*(abs(u-.24)**2)
+            elif area.startswith('ear'):depth=4.13
+            elif ny>1:
+                row=cloud[np.argsort(abs(cloud[:,2]-z))[:max(12,len(cloud)//26)]]
+                depth=(row[:,1]*back).max()*back+.12*back
+                if area.startswith('strap'):
+                    depth=np.interp(z,[104,116,130,143,148,152],[0,8.5,17,14.17,10.1,2])
+                if area.startswith('yoke'):depth=np.interp(z,[138,146,150,152],[-17,-12,-8,1])
+                if area=='sling':depth=np.interp(z,[95,109,131,141,148,152],[13.5,15.9,18,16.13,12.02,4])
+                if area=='return':depth=np.interp(z,[95,107,125,141,149,152],[12.4,0,-16,-14,-8,4])
+            vertices.append([x,depth,z]);uv.append([u,v])
+            if i and j:
+                t=j*(nx+1)+i
+                f=[t-nx-2,t-nx-1,t,t-1]
+                faces.append(f[::-1] if back>0 else f)
+    return vertices,faces,np.array(uv)
+
+def make_atlas(data,mats,mode,destination):
+    groups=defaultdict(list)
+    result=[];mapping={}
+    for entry in data:
+        section=entry[0]
+        if section.startswith('ACC/'):groups[section].append(entry[1:])
+        else:result.append(entry)
+    medium=mode=='medium'
+    tile=512 if medium else 256
+    columns=4 if len(groups)>3 else 2
+    atlas=Image.new('RGBA',(tile*columns,)*2)
+    for section,parts in groups.items():
+        area=section.split('/')[-1]
+        views=[1,-1] if area=='crown' else [-1] if area in ('pack','return') or area.startswith('yoke') else [1]
+        for back in views:
+            slot=len(mapping)
+            if slot>=columns**2:raise ValueError('Atlas lleno')
+            x0=slot%columns*tile+5;y0=slot//columns*tile+5
+            image,lo,hi,cloud=project(parts,mats,back,2*tile)
+            if area=='crown':
+                # Wrap the opaque crown over a curved UV strip. Transparent space
+                # outside the projected outline must not open a seam at the temples.
+                pixels=np.asarray(image).copy()
+                for row in pixels:
+                    good=np.flatnonzero(row[:,3]>127)
+                    if len(good):
+                        row[:good[0]]=row[good[0]]
+                        row[good[-1]+1:]=row[good[-1]]
+                image=Image.fromarray(pixels)
+            dim=tile-10
+            atlas.paste(image.resize((dim,dim),Image.Resampling.LANCZOS),(x0,y0))
+            verts,faces,uv=sheet(area,lo,hi,cloud,back,medium)
+            key=section+('_back' if back<0 else '_front')
+            coords=(uv*(dim-1)+[x0+.5,atlas.height-y0-dim+.5])/atlas.width
+            mapping[key]=coords.tolist()
+            result.append([key,'Atlas',verts,faces])
+    atlas.save(destination)
+    return result,mapping

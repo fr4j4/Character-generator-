@@ -1,6 +1,7 @@
 """Mateo family. Anatomical landmarks use the same coordinates as rig.py."""
 from geometry import *
 import geometry as geo
+feminine=recipe['sex']=='female'
 
 skin=mat('Piel','c48260',.53,0,.09); blush=mat('Pómulo','ba7255',.56,0,.08); crease=mat('Pliegues','985138')
 lip=mat('Labio','aa574a',.47);rose=mat('Bermellón','bc6759',.45)
@@ -61,8 +62,8 @@ for s in [-1,1]:
  t=L(.12,3.08,40);x,z=eye(t);x+=s*.46*cos(t);z+=.48*sin(t);tube(crease,xyz(x,.43*eY(*eye(t))+.57*front(x,z)+.125,z),[.01,.036,.027,.007])
  # brows
  t=L(0,1,44)
- def brow(t):return s*(1.03+4.32*t),1.22+.44*sin(pi*t*.94)-.33*t**4+.09*s
- x,z=brow(t);tube(hair,on(x,z,.074),[.035,.13,.12,.085,.02],[.12,.346,.27,.19,.01],n=14,ref=[0,1,0])
+ def brow(t):return s*(1.03+4.32*t),(1.42 if feminine else 1.22)+(.57 if feminine else .44)*sin(pi*t*.94)-.33*t**4+.09*s
+ x,z=brow(t);tube(hair,on(x,z,.074),[.035,.13,.12,.085,.02],([.08,.235,.18,.11,.01] if feminine else [.12,.346,.27,.19,.01]),n=14,ref=[0,1,0])
  for i in range(min(94,budget//5500)):
   a=R(0,.98);u=L(a,min(a+.126,1.02),6);x,z=brow(u);z+=R(-.32,.14)*(1-a)+L(-.03,.24*(1-a),6);tube(rng.choice([lock,hair,glint]),on(x,z,.19-.09*a),[.017,.024,.002],n=4,cap=False)
 # lips
@@ -127,7 +128,7 @@ for i in range(min(198,max(0,(budget-18000)//1400))):
  p=cap(tt,R(-.013,.043)+R(.58,1.03)*u)
  p=gaussian_filter1d(p,1.32,axis=0,mode="nearest");nrm=p-[0,-1,3.5];strand(p,unit(nrm),R(.23,.62),R(.12,.38),rng.choice([hair,hair,lock]),5)
 # sweeping forelock
-count=min(54,6+budget//2600) if recipe["cut"]=="swept" else 0
+count=min(54,6+budget//2600) if recipe["cut"]=="swept" and not recipe["cap"] else 0
 for i in range(count):
  rng=np.random.default_rng(recipe["seed"]+733+round(i*54/count));R=rng.uniform
  a=(i+R(-.28,.28))/count;u=L(0,1,29);start=cap(.84-1.87*a,.007)
@@ -135,6 +136,27 @@ for i in range(count):
  pts=[start,start+[-.48,.48,1.54], [3.84-10.28*a,7.24-1.78*a*a,10.37+h-3.15*a**3],[-.75-6.9*a,4.1-1.6*a,12.6+h-3.21*a**3],[-4.18-3.6*a,.57,11.92+h-4*a**2],[-5.8-1.36*a,-4.1,8.35+h-3*a*a],[-4.3,-7,5.7]]
  p=path(pts,29);p[:,0]+=.18*sin(8*u+4*a)
  strand(p,p-[0,-1,4.7],R(.43,.92),R(.28,.58),rng.choice([hair,lock,lock]),10)
+if recipe['cut']=='ponytail':
+ # Soft face-framing locks above the temples.
+ for side in [-1,1]:
+  guide=A([[.6,6.55,9.36],[2.3,8.1,7.03],[5.46,7.05,5.1],[6.66,5.26,2.7],[6.94,4.62,-1.54],[6.35,5.18,-4.4],[6.51,4.6,-6.52]])
+  guide[:,0]*=side
+  if side<0:guide[:3,0]+=1.14
+  line(hair,guide,[.64,1.61,1.34,.85,.49,.28,.017],[.65,1.26,.97,.67,.39,.22,.015],n=16,h=33,ref=[1,0,0])
+  for j in range(5):
+   p=path(guide,35);u=L(0,1,35)
+   p+=xyz(side*(j-2)*.46*(1-u),val([.7,1.16,.91,.57,.31,.15,0],u),.15*sin(7*u+j))
+   tube(glint if j==2 else lock,p,[.08,.19,.103,.055,.004],n=6)
+ # Gathered hair follows Head. The tail sits clear of the collar.
+ ball(hair,[0,-8.5,2.3],[3.35,3.1,3.3],n=36,h=24)
+ ball(lock,[0,-10.93,2.3],[2.27,1.43,2.39],n=32,h=20)
+ flow=[[0,-10.2,2.3],[0,-13.37,2.55],[.37,-15.23,-.5],[1.3,-15.11,-5.4],[2.63,-14.1,-10.4],[3.5,-14.25,-15.1]]
+ line(hair,flow,[1.95,3.02,3.4,2.74,1.96,.11],ref=[1,0,0],h=38,n=32)
+ for phi in polar(min(42,9+budget//5200)):
+  u=L(0,1,26)
+  offset=val([1.72,2.76,3.15,2.48,1.75,.05],u)
+  tail=path(flow,len(u))+xyz(offset*cos(phi+u),offset*sin(phi+u),-.8*u*u*cos(3*phi))
+  tube(lock if cos(phi*5)<.48 else glint,tail,[.19,.41,.4,.26,.019],n=7)
 tee=mat('Algodón','eddfc6',.83,0,.26);tee2=mat('Ribete','cfbfa9',.88,0,.25)
 denim=mat('Sarga verde petróleo','245051',.78,0,.36);edge=mat('Costura de sarga','487372',.8,0,.25);shade=mat('Vista','18393b',.8,0,.25);facing=mat('Puños','34605e',.82,0,.27)
 thread=mat('Hilo','b9af8f',.78);horn=mat('Corozo','39291e',.38)
@@ -378,7 +400,7 @@ for i,(el,wr,axis) in enumerate(zip(elbows[:1],[LW,RW],[[.44,.89,.04],[.47,.04,.
  v=wr-el;B=frame(v,axis);dist=np.linalg.norm(v)
  part('10 Antebrazos',el,B)
  rad=PC([6,10,14,19,dist-3,dist],[[.35,.03,5.31,5.16],[.48,.22,5.25,4.98],[.36,.27,4.79,4.31],[.1,.19,3.83,3.58],[0,.1,3.21,2.56],[0,0,3.16,2.22]])
- for j in range(min(470,max(0,(budget-280000)//1500))):
+ for j in range(0 if feminine else min(470,max(0,(budget-280000)//1500))):
   t=R(-1.73,1.73)+(0 if i else pi);z=R(6.5,dist-2.13)
   u=L(0,1,6);z+=u*R(.39,1.12);t+=u*R(-.07,.23)
   x,y,w,d=rad(z).T;off=.13*sin(3*t+.14*z)+.1*sin(5*t-.11*z)+.23*g((z-dist+2)/1.56)*cos(t*2)+.062*sin(pi*u)-.023

@@ -1,8 +1,44 @@
 # Character-generator-
 
-Generador de personajes humanos animables para Blender y Godot. Parte de una receta JSON y conserva una misma familia visual y una jerarquía de **53 huesos** entre variantes. Permite cambiar un rasgo por vez y generar varios niveles de detalle en una sola ejecución.
+Generador de hombres y mujeres animables para Blender y Godot. Parte de una receta JSON y conserva una misma familia visual y una jerarquía de **53 huesos** entre variantes. Permite cambiar un rasgo por vez y generar varios niveles de detalle en una sola ejecución.
 
 ![Mateo en reposo, en movimiento y de espaldas](examples/Mateo/vistas.jpg)
+
+## Personajes y accesorios
+
+![Lucía con cartera y teléfono, Pablo con mochila y Ana en tres niveles de detalle](examples/Accesorios/variantes.jpg)
+
+Usar `--sex male` o `--sex female` para elegir la base anatómica. Ambas comparten el esqueleto, con ajustes en la mandíbula, el rostro, el cuello, los hombros, el torso y la cadera. Todos los accesorios y cortes de pelo se pueden combinar con cualquiera de las bases.
+
+```bash
+python scripts/create.py --out salida-lucia --preset ana --name Lucia --accessories purse phone jewelry watch --triangles 100000 --demo
+python scripts/create.py --out salida-pablo --preset tomas --name Pablo --accessories cap backpack bag watch --triangles 115000 --demo
+python scripts/create.py --out salida-ana --base examples/Accesorios/Ana-receta.json --demo
+```
+
+`--accessories` reemplaza la selección. Para conservar una receta y cambiar solo un elemento, usar una bandera como `--bag` o `--no-cap`. Para quitar todos usar `--accessories none`.
+
+| Nombre | Accesorio | Anclaje |
+|---|---|---|
+| `cap` | Gorra con visera | Cabeza |
+| `backpack` | Mochila y tirantes | Torso superior |
+| `purse` | Cartera cruzada | Cadera y correa ponderada al torso |
+| `bag` | Bolsa de compras | Mano derecha |
+| `phone` | Teléfono | Mano izquierda |
+| `watch` | Reloj | Antebrazo derecho |
+| `jewelry` | Aros y collar | Cabeza y torso superior |
+
+### Comparar la misma receta
+
+[Receta de Ana con los siete accesorios](examples/Accesorios/Ana-receta.json) · [Informe del GLB](examples/Accesorios/Ana-control.json)
+
+| Nivel automático | Máximo solicitado | Representación | Ejemplo animable |
+|---|---|---|---|
+| Alta | Desde 100.000 | Geometría 3D por pieza | [Ana 120k](examples/Accesorios/Ana-120000.glb) |
+| Media | 30.000 a 99.999 | Texturas, 512 px por celda | [Ana 45k](examples/Accesorios/Ana-45000.glb) |
+| Baja | 10.000 a 29.999 | Texturas, 256 px por celda | [Ana 15k](examples/Accesorios/Ana-15000.glb) |
+
+`--detail auto` selecciona la representación por cada límite de triángulos. Usar `--detail high`, `--detail medium` o `--detail low` para imponer una en todos los niveles. En media y baja el generador proyecta los accesorios en un atlas RGBA compartido e integrado en el GLB y el archivo de Blender. Los recortes UV se mueven con los huesos y sus triángulos cuentan en el total. En perfil exacto algunos elementos planos, como la bolsa y el teléfono, pueden desaparecer. Para primeros planos laterales elegir alta. Los objetos siguen las manos sin física ni ajuste automático del agarre.
 
 ## Probar el personaje
 
@@ -27,6 +63,8 @@ blender -v
 python scripts/create.py --out salida --base examples/Mateo/Mateo-Rig-receta.json --demo
 ```
 
+El ejemplo original de Mateo conserva su reloj 3D. Para mantener ese detalle también al regenerar el nivel de 30.000, añadir `--detail high`.
+
 El generador guarda en `salida/` una receta, un informe de control y, por cada límite, un GLB, un archivo de Blender y vistas PNG. Con `--demo` agrega el clip y una vista del movimiento. Sin ese argumento conserva el esqueleto y los pesos. Para repetir la generación elegir otra carpeta o un nombre distinto.
 
 ## Crear variantes
@@ -43,7 +81,7 @@ Para crear otro pasajero con dos niveles de detalle, elegir una plantilla y espe
 python scripts/create.py --out salida-nico --preset leo --name Nico --no-beard --cut short --triangles 60000 15000
 ```
 
-Las plantillas son `mateo`, `leo` y `tomas`. El mínimo automático es de 10.000 triángulos por personaje. Cada nivel se entrega como archivo independiente. La jerarquía de huesos se mantiene, aunque la topología cambia. Para multitudes, evaluar también la cantidad de materiales y llamadas de dibujo en el motor.
+Las plantillas masculinas son `mateo`, `leo` y `tomas`. Las femeninas son `ana` y `sofia`. El mínimo automático es de 10.000 triángulos por personaje. Cada nivel se entrega como archivo independiente. La jerarquía de huesos se mantiene, aunque la topología cambia. Para multitudes, evaluar también la cantidad de materiales y llamadas de dibujo en el motor.
 
 Consultar `python scripts/create.py --help`, la [guía de parámetros y generación asistida](SKILL.md) y los [criterios de control](references/controles.md).
 
@@ -59,8 +97,10 @@ godot --headless --path "$CHECK" --script "$PWD/scripts/check_godot.gd" -- "$PWD
 
 El resultado esperado incluye `OK`, 29.726 triángulos y 53 huesos. Para un personaje sin clip, omitir `--demo`. Revisar visualmente los contactos de la ropa, manos, hombros y pies al añadir nuevas poses.
 
+Ejecutar `python -m unittest discover -s tests` para verificar recetas, cambios individuales, umbrales y los tres GLB de Ana.
+
 ## Alcance
 
-La base es un adulto masculino en pose A relajada con ropa casual y las manos libres. Incluye un esqueleto corporal de cinemática directa (FK) con los diez dedos articulados. Los controles faciales, la cinemática inversa y la simulación de tela quedan fuera de esta versión.
+Las bases son adultos en pose A relajada con ropa casual. Cada personaje incluye un esqueleto corporal de cinemática directa (FK) con los diez dedos articulados. Los controles faciales, la cinemática inversa y la simulación de tela quedan fuera de esta versión.
 
 [Licencia MIT](LICENSE)

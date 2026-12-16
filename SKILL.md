@@ -1,6 +1,6 @@
 ---
 name: crear-personajes-3d
-description: Crear humanos 3D animables de una misma familia visual, NPC para simuladores, variantes del personaje Mateo, personajes con rig y pesos, niveles de detalle o presupuestos de triángulos. Usar para generar y verificar archivos Blender y GLB compatibles con Godot, conservar identidad visual y variar parámetros sin rediseñar el cuerpo.
+description: Crear hombres y mujeres 3D animables de una misma familia visual con gorras, mochilas, carteras, bolsas, teléfonos, relojes y joyería, NPC para simuladores, variantes del personaje Mateo, personajes con rig y pesos, niveles de detalle o presupuestos de triángulos. Usar para generar y verificar archivos Blender y GLB compatibles con Godot, conservar identidad visual y variar parámetros sin rediseñar el cuerpo.
 ---
 
 # Crear personajes 3D animables
@@ -9,12 +9,16 @@ Usar el generador incluido. Resolver pedidos sencillos sin escribir código 3D. 
 
 ## Camino rápido
 
-1. Identificar la carpeta que contiene este SKILL.md. Asignar su ruta absoluta a `SKILL`. Comprobar `python3 -c "import numpy,scipy"` y `blender -v`. Usar Python 3.10+ y Blender 4.3 de preferencia. Buscar los ejecutables locales si faltan en PATH.
+1. Identificar la carpeta que contiene este SKILL.md. Asignar su ruta absoluta a `SKILL`. Comprobar `python3 -c "import numpy,scipy,PIL"` y `blender -v`. Usar Python 3.10+ y Blender 4.3 de preferencia. Instalar NumPy, SciPy y Pillow 9.1+ en Python externo si faltan. Buscar los ejecutables locales si faltan en PATH.
 2. Elegir la primera fila que corresponda. Sustituir nombres y límites por los pedidos. Usar un directorio de salida propio por encargo. Conservar los ajustes restantes.
 
 | Pedido | Argumentos para el generador |
 |---|---|
 | Mismo personaje con un cambio | `--base /ruta/Mateo-receta.json --name Bruno --shirt 784434` |
+| Mujer con cartera, teléfono y joyas | `--preset ana --accessories purse phone jewelry` |
+| Hombre con gorra, mochila y reloj | `--preset tomas --accessories cap backpack watch` |
+| Mujer de pelo corto con bolsa | `--preset sofia --accessories bag` |
+| La misma persona con mochila, sin gorra | `--base /ruta/receta.json --backpack --no-cap` |
 | Mateo con esqueleto y muestra de movimiento | `--preset mateo --name Mateo --demo` |
 | Variante sin barba y pelo corto | `--preset leo --name Leo` |
 | Variante alta de camisa azul | `--preset tomas --name Tomas` |
@@ -35,19 +39,36 @@ python3 -B "$SKILL/scripts/create.py" --out "$PWD/salida" --preset mateo --trian
 | Parámetro | Ejemplo y efecto |
 |---|---|
 | `--name` | `Mateo-Rig`, sin espacios. Es el prefijo del archivo |
-| `--base` o `--preset` | Reutilizar una receta guardada o elegir mateo, leo o tomas. Elegir una opción |
+| `--base` o `--preset` | Reutilizar una receta guardada o elegir mateo, leo, tomas, ana o sofia. Elegir una opción |
+| `--sex` | `male` para hombre o `female` para mujer. Para una nueva mujer preferir las plantillas ana o sofia. El corte, barba y accesorios pueden cambiar por separado |
+| `--accessories` | Lista completa separada por espacios. Usar `none` para quitar todos. Para modificar un solo accesorio activar o quitar la bandera individual |
+| `--detail` | `auto` por defecto, o elegir `high`, `medium`, `low`. Solo controla la representación de accesorios |
 | `--height` | Altura aproximada de pie en cm, entero de 145 a 210 |
 | `--build`, `--face`, `--jaw`, `--nose` | Multiplicadores de ancho corporal, rostro, mandíbula y proyección nasal. Usar 1 como referencia y cambios de 0.03 a 0.08 para parientes |
-| `--cut` | `swept` peinado lateral, `short` corto o `bald` calvo |
+| `--cut` | `swept` peinado lateral, `short` corto, `ponytail` coleta o `bald` calvo |
 | `--beard`, `--no-beard`, `--watch`, `--no-watch` | Activar o quitar barba con bigote o reloj |
 | `--skin`, `--hair`, `--eyes`, `--shirt`, `--tee`, `--pants` | Color hexadecimal RGB de seis dígitos sin numeral. Se calculan tonos complementarios para costuras, labios, uñas y mechones |
 | `--seed` | Semilla entera para las variaciones finas del pelo y vello. Preservarla para la misma persona |
 | `--triangles` | Uno o varios máximos enteros por personaje completo, sin separadores. Cada máximo genera un archivo independiente |
 | `--samples` | Muestras del render. Usar 4 para inspección rápida y 24 o más para presentación |
 
+## Accesorios y resolución
+
+| Accesorio | Activar | Quitar |
+|---|---|---|
+| Gorra con visera | `--cap` | `--no-cap` |
+| Mochila con dos tirantes | `--backpack` | `--no-backpack` |
+| Cartera cruzada | `--purse` | `--no-purse` |
+| Bolsa en la derecha | `--bag` | `--no-bag` |
+| Teléfono en la izquierda | `--phone` | `--no-phone` |
+| Reloj en la muñeca derecha | `--watch` | `--no-watch` |
+| Aros y collar | `--jewelry` | `--no-jewelry` |
+
+Para tres niveles, usar `--triangles 120000 45000 15000 --detail auto`. Desde 100.000 corresponde alta, con objetos 3D. De 30.000 a 99.999 corresponde media, con texturas de 512 píxeles por recorte. En baja, de 10.000 a 29.999, usar 256 píxeles por recorte. Se comparte un atlas RGBA integrado en el GLB y el Blender. Las superficies de soporte se incluyen en el presupuesto. En vista de perfil los recortes pueden perder volumen. Inspeccionar la silueta a la distancia de uso, especialmente en gorra y correas. Comprobar que `accessories` en el informe tenga todas las piezas y muestre `mesh` en alta o `texture` en las demás. Conservar todas las banderas al generar los niveles del mismo personaje.
+
 ## Reglas de continuidad
 
 - Tomar como base la última receta aprobada en pedidos de continuidad. Si solo se pidió cambiar la camisa, mantener cara, cuerpo, pelo, semilla y accesorios. Si falta la receta, buscarla con los archivos del personaje. Para un modelo externo conservar la fuente y trabajar sobre una copia.
 - Distinguir personajes de variaciones de vestuario. Para una persona nueva de la misma serie variar dos o tres rasgos del rostro, un rasgo de la silueta y un color. Conservar estilo semirrealista, escala, acabado, proporciones anatómicas, jerarquía y luces salvo pedido explícito.
 - Mantener la identidad al cambiar de LOD. Cambiar solo el límite. Compartir jerarquía y reposo, evitando prometer índices de vértices idénticos.
-- La plantilla directa representa un adulto masculino con sobrecamisa, polera, pantalón y zapatillas en pose A relajada, con manos libres. El rig es corporal FK con dedos. No incluye controles faciales, IK, física textil ni una mochila en la mano. Para otra anatomía, vestuario o accesorios seguir el procedimiento de extensión de la referencia y verificar el resultado. No presentar un cambio de color como una nueva prenda.
+- Las plantillas representan hombres y mujeres adultos con sobrecamisa, polera, pantalón y zapatillas en pose A relajada. El rig es corporal FK con dedos. No incluye controles faciales, IK, física textil ni simulación de agarre. Para otra anatomía, vestuario o accesorios seguir el procedimiento de extensión de la referencia y verificar el resultado. No presentar un cambio de color como una nueva prenda.

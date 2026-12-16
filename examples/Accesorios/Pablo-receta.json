@@ -1,0 +1,29 @@
+{
+  "name": "Pablo",
+  "sex": "male",
+  "detail": "auto",
+  "seed": 170,
+  "height": 187,
+  "build": 1.06,
+  "face": 1.04,
+  "jaw": 1.07,
+  "nose": 1.14,
+  "cut": "swept",
+  "beard": true,
+  "watch": true,
+  "cap": true,
+  "backpack": true,
+  "purse": false,
+  "bag": true,
+  "phone": false,
+  "jewelry": false,
+  "skin": "d69b74",
+  "hair": "583b2b",
+  "eyes": "527151",
+  "shirt": "364960",
+  "tee": "eddfc6",
+  "pants": "545642",
+  "triangles": [
+    115000
+  ]
+}
