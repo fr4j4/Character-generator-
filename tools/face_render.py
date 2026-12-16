@@ -3,10 +3,12 @@
 blender -b personaje.blend -P tools/face_render.py -- <salida> sheet <muestras> <lado_px> [ángulos]
 blender -b personaje.blend -P tools/face_render.py -- <salida> video <muestras> <lado_px> <secuencia.json>
 blender -b personaje.blend -P tools/face_render.py -- <salida> closeup <muestras> <lado_px> <eyes|eye|mouth> <expresiones> [ángulos]
+blender -b personaje.blend -P tools/face_render.py -- <salida> track <muestras> <lado_px> <pista.json> [ángulo]
 
 La secuencia es una lista [{"pose": <expresión o {"base":..., ...}>, "hold": cuadros, "blend": cuadros}].
 Entre dos poses se interpola cada valor (morfos y grados de mandíbula y mirada) con una curva
-suave (smootherstep). Los valores salen de scripts/face.py, igual que en cualquier otro uso."""
+suave (smootherstep). Los valores salen de scripts/face.py, igual que en cualquier otro uso.
+La pista (track) trae un valor resuelto por cuadro, por ejemplo la de scripts/lipsync.py."""
 import json, math, os, sys
 from pathlib import Path
 import bpy
@@ -91,5 +93,17 @@ elif mode == 'video':
             n += 1
         prev = values
     print('FRAMES', n-1)
+elif mode == 'track':
+    frames = json.loads(Path(args[4]).read_text())['frames']
+    frame(float(args[5]) if len(args) > 5 else 12)
+    prev = None
+    for n, values in enumerate(frames, 1):
+        path = out/f'f{n:04d}.png'
+        if values == prev:
+            path.write_bytes((out/f'f{n-1:04d}.png').read_bytes())
+        else:
+            still(path, values)
+        prev = values
+    print('FRAMES', len(frames))
 else:
-    raise SystemExit('modo: sheet, closeup o video')
+    raise SystemExit('modo: sheet, closeup, video o track')

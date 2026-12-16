@@ -27,6 +27,7 @@ La cara se anima con datos. Una expresión es un JSON con valores de 0 a 1 por m
 | Lámina de todas las expresiones | `blender -b X.blend -P "$ROOT/tools/face_render.py" -- lamina sheet 32 360 0,30` y luego `python3 "$ROOT/tools/face_sheet.py" lamina.jpg lamina` |
 | Video de transiciones | `blender -b X.blend -P "$ROOT/tools/face_render.py" -- cuadros video 64 720 secuencia.json`, luego ffmpeg a 24 fps |
 | Revisión completa (dos personajes) | `bash "$ROOT/tools/face_review.sh" revision 64 720` |
+| Personaje hablando con una voz | `bash "$ROOT/tools/face_talk.sh" salida voz.mp3 palabras.json mateo sad 64 720` (palabras con tiempos `[{"text","start","end"}]`, como las da ElevenLabs o Whisper; `scripts/lipsync.py` arma la pista de visemas) |
 
 ## Flujo
 
