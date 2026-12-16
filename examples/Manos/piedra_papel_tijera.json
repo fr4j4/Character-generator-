@@ -1,0 +1,6 @@
+{
+ "fps": 24,
+ "players": ["A", "B"],
+ "moves": {"piedra": "fist", "papel": "flat", "tijera": "peace"},
+ "rounds": [["papel", "piedra"], ["piedra", "piedra"], ["tijera", "piedra"], ["tijera", "papel"]]
+}

@@ -86,6 +86,20 @@ python tests/audit_controls.py mateo > mateo.csv
 
 La auditoría recorre los dos extremos de los 100 controles, detecta geometría no finita, falta de efecto y desplazamientos idénticos. Para probar un teléfono con la animación de diagnóstico, ejecutar `blender -b modelo.blend -t 4 --python-exit-code 1 -P tests/check_phone.py`. El generador calcula la separación respecto de la mano ya simplificada. Las poses propias pueden requerir ajustar el agarre. En combinaciones extremas revisar la ropa y los accesorios en movimiento.
 
+## Manos con anatomía real
+
+![Diez presets de mano, de la palma y del dorso](examples/Manos/Poses.jpg)
+
+De izquierda a derecha: `relaxed`, `open`, `flat`, `fist`, `point`, `pinch`, `ok`, `thumbs_up`, `peace` y `claw`. Las poses se escriben en un archivo aparte y se hornean en el GLB como clips `pose_<nombre>`. Cada articulación tiene su rango anatómico y algunas van acopladas: la falange distal sigue a la media, el anular depende de sus vecinos, los dedos doblados no se separan y el pulgar solo cruza la palma si sale de su plano. Lo imposible se recorta y queda anotado en el informe.
+
+```bash
+python scripts/create.py --list-poses
+python scripts/hand.py '{"preset":"fist","index":{"curl":0}}'
+python scripts/create.py --out salida-manos --preset ana --poses examples/Manos/poses.json
+```
+
+Un preset es un punto de partida: cualquier instancia puede cambiar un dedo o un ángulo, y los presets propios se suman con `--pose-presets`. Ocho controles de identidad ajustan la mano en la receta, del ancho de la palma a la proporción entre índice y anular, y `joint_laxity` escala los rangos de esa persona. El informe agrega los ejes anatómicos de cada hueso, el ángulo del reposo y cuánto se tocan los dedos en cada pose. Ver [la skill de manos](skills/hands/SKILL.md), [la guía de poses de mano](skills/hands/references/poses.md) y el [archivo de ejemplo](examples/Manos/poses.json).
+
 ## Doce personajes y seis formas de rostro
 
 ![Retratos de los doce personajes](examples/Rostros/Rostros.jpg)
@@ -228,11 +242,11 @@ godot --headless --path "$CHECK" --script "$PWD/scripts/check_godot.gd" -- "$PWD
 
 El resultado esperado incluye `OK`, 29.773 triángulos y 53 huesos. Para un personaje sin clip, omitir `--demo`. Revisar visualmente los contactos de la ropa, manos, hombros y pies al añadir nuevas poses.
 
-Ejecutar `python -m unittest discover -s tests` para verificar recetas, cambios individuales, umbrales, proporciones y formas de rostro de las doce plantillas y los GLB de Ana y Mateo.
+Ejecutar `python -m unittest discover -s tests` para verificar poses de mano, recetas, cambios individuales, umbrales, proporciones y formas de rostro de las doce plantillas y los GLB de Ana y Mateo.
 
 ## Alcance
 
-Las bases son adultos en pose A relajada con ropa casual. Cada personaje incluye un esqueleto corporal de cinemática directa (FK) con los diez dedos articulados. Los controles faciales, la cinemática inversa y la simulación de tela quedan fuera de esta versión.
+Las bases son adultos en pose A relajada con ropa casual. Cada personaje incluye un esqueleto corporal de cinemática directa (FK) con los diez dedos articulados y poses de mano anatómicas. Los controles faciales, la cinemática inversa, el agarre automático y la simulación de tela quedan fuera de esta versión.
 
 [Licencia MIT](LICENSE)
 

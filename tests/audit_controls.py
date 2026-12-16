@@ -23,6 +23,8 @@ def measure(preset, budget):
     base = sample(recipe, budget)
     seen = set()
     for name, control in CONTROLS.items():
+        if not control.affects_mesh:
+            continue
         # Compare end points, and also ensure that each end moves the mesh.
         results = []
         for value in (control.low, control.high):

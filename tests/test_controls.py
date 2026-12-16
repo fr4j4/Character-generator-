@@ -21,7 +21,7 @@ from features import ear_points, ear_offset, deform
 class Controls(TestCase):
     def test_registry(self):
         self.assertEqual(Counter(c.level for c in CONTROLS.values()),
-                         {'Cuerpo':24, 'Rostro':36, 'Detalle':40})
+                         {'Cuerpo':24, 'Rostro':36, 'Detalle':40, 'Mano':8})
         for preset in PRESETS.values():
             validate(dict(DEFAULT, **preset))
         lines = subprocess.check_output([sys.executable, '-B', str(ROOT/'scripts/create.py'),

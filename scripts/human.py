@@ -416,22 +416,79 @@ for i,(el,wr,axis) in enumerate(zip(elbows[:1],[LW,RW],[[.44,.89,.04],[.47,.04,.
   for u in polar(12):tube(tee,o+xyz(sin(u)*A([1.54,1.84]),-.63,cos(u)*A([1.54,1.84])),.051,n=6)
   for u,r in [(.86,1.55),(-1.06,1.16)]:tube(brass,A([o+[0,-.7,0],o+[r*sin(u),-.7,r*cos(u)]]),.069,n=6)
   ball(steel,o+[2.22,0,0],[.24,.31,.34],n=12,h=9)
-nail=mat('Uñas','d79880',.37);moon=mat('Borde ungueal','e1b399',.42);wrinkle=mat('Nudillos','ad6950',.64)
+nail=mat('Uñas','dfa58f',.22);moon=mat('Borde ungueal','e1b399',.42);wrinkle=mat('Nudillos','ad6950',.64)
+HAND=dict(palm=recipe['palm_width'],girth=recipe['finger_girth'],knuckle=recipe['knuckle_size'],nail=recipe['nail_length'])
 def finger(points,r,ref,thumb=False):
  r=finger_radius(r,recipe)
  p=path(points,51)
- geo.digits.append((p[[5,22,35,50]]@geo.M.T+geo.D).tolist())
+ # Straight phalanges: the spline only sets the joints, each segment between
+ # them is a rigid bone and the bend gathers in a short rounded corner.
+ rigid=p.copy()
+ for a,b in [(5,22),(22,35),(35,50)]:
+  rigid[a:b+1]=p[a]+(p[b]-p[a])*L(0,1,b-a+1)[:,None]
+ p=np.concatenate([p[:5],gaussian_filter1d(rigid,1.6,axis=0,mode='nearest')[5:]])
+ r=r*HAND['girth']
  u=L(0,1,len(p));profile=PC([0,.13,.28,.43,.51,.63,.72,.83,.91,.964,.99,1],[1.19,1.04,.99,1.016,.954,.873,.891,.824,.78,.647,.39,.076])
  w=r*profile(u)
- tube(skin,p,w,w*.95,24,ref=ref,q=.9)
  c=unit(np.gradient(p,axis=0));b=unit(np.cross(c,ref));a=unit(np.cross(b,c))
  # nail plates
- if np.dot(b[-1],np.array([0,1,0]))<0 and not grip:b*=-1
- k=43
- m=stack([a[k],b[k],c[k]],-1)
- pos=p[k]+b[k]*r*.667
- ball(nail,pos,[.542*r,.16*r,.77*r],m,24,14,.68)
- z=L(-.49,.49,17);tube(moon,pos+(xyz(z,.114-.19*z**2,.63-.51*z**2)*r)@m.T,.039,n=6)
+ flip=np.dot(b[-1],np.array([0,1,0]))<0 and not grip
+ if flip:b*=-1
+ # Same section as tube(), then local relief: each phalanx stays a rigid segment,
+ # the dorsal knuckles protrude, the palmar creases sink at the joints and the
+ # fingertip pad is fuller and broader than its dorsal side under the nail.
+ sign=-1 if flip else 1
+ bt=b*sign
+ i=np.arange(len(p))[:,None]
+ # Distal phalanx: wider than deep, flat under the nail, its end lifted toward
+ # the nail edge so the pad curls up to meet it instead of a centred round cap.
+ tipzone=smooth((i[:,0]-37)/7)
+ # The end tapers gently over the last centimetre, without a bulb.
+ taper=1-.13*smooth((i[:,0]-41)/9) if not thumb else 1-.22*smooth((i[:,0]-33)/15)
+ lateral=taper*(1-.04*tipzone)
+ lift=(.42*w*smooth((i[:,0]-42)/8)**1.5)[:,None]*b
+ def surface(t):
+  # Same section as tube(), then local relief: each phalanx stays a rigid segment,
+  # the dorsal knuckles protrude, the palmar creases sink at the joints.
+  cs,sn=powr(cos(t),.9),powr(sin(t),.9)
+  dorsal=sn*sign
+  relief=np.zeros((len(p),len(t)))
+  for j,amount in ([(22,.12),(35,.1)] if thumb else [(22,.15),(35,.1)]):
+   relief+=amount*HAND['knuckle']*g((i-j)/2.1)*np.maximum(dorsal,0)**2-.06*g((i-j+1)/1.3)*np.maximum(-dorsal,0)**2
+  # The pad is a long palmar dome from the distal crease up to the nail edge.
+  relief+=.16*g((i-43.5)/4.6)*np.maximum(-dorsal,0)**1.3
+  # Nail bed: the skin sinks under the plate so the remeshed skin never shows
+  # through it, and the plate's top stays flush with the surrounding skin.
+  dt=np.angle(np.exp(1j*(t-sign*pi/2)))
+  relief-=.1*smooth((i-37.6)/1.6)*smooth((47.6-i)/1.6)*smooth((.95-abs(dt))/.3)[None,:]
+  depth=np.where(dorsal[None,:]>0,1-.12*tipzone[:,None],1.)*taper[:,None]
+  return p[:,None,:]+lift[:,None,:]+(1+relief)[...,None]*(a[:,None,:]*(cs[None,:]*lateral[:,None])[...,None]*w[:,None,None]+bt[:,None,:]*(sn[None,:]*depth)[...,None]*(w*.95)[:,None,None])
+ grid(skin,surface(polar(24)),True,True)
+ # Joints, then the dorsal direction at each bone midpoint. The rig rolls each bone from it.
+ geo.digits.append((rigid[[5,22,35,50]]@geo.M.T+geo.D).tolist())
+ geo.dorsal.append((b[[13,28,42]]@geo.M.T).tolist())
+ # Nail plate: a thin shell that follows the dorsal curvature, sunk under the
+ # proximal and lateral folds, its free edge running a little past the pad.
+ from scipy.interpolate import RegularGridInterpolator as RGI
+ t0=sign*pi/2;T=L(t0-1.3,t0+1.3,105);S=surface(T);axis=p+lift
+ sample=RGI((np.arange(len(p)),T),S)
+ centre=RGI((np.arange(len(p)),),axis)
+ v=L(0,1,17)[:,None];phi=polar(20)[None,:];across=cos(phi)
+ span=1.02*(.84+.16*smooth(v/.3))
+ # The cuticle is a curve, lower at the centre than at the sides.
+ rows=37.3+9.2*v+1.6*across**2*(1-v)
+ top=sample(np.stack([rows,t0+span*across],-1))
+ out=unit(top-centre(rows[...,None]))
+ offset=.035*r-.04*r*(1-smooth(v/.16))-.035*r*smooth((abs(across)-.75)/.25)
+ shell=top+out*(offset+.011*r*sin(phi))[...,None]
+ # Free edge: continue the last row along the finger and round its corners.
+ e=L(0,1,6)[1:,None]
+ grow=(.14+.55*(HAND['nail']-1))*r
+ edge=shell[-1][None]+c[49][None,None,:]*(e*grow)[...,None]
+ edge=shell[-1][None].mean(1,keepdims=True)+(edge-shell[-1][None].mean(1,keepdims=True))*np.sqrt(np.clip(1-(e*.93)**2,0,1))[...,None]+c[49]*(e*grow)[...,None]*(1-np.sqrt(np.clip(1-(e*.93)**2,0,1)))[...,None]
+ plate=np.concatenate([shell,edge])
+ normal=np.cross(plate[8,1]-plate[8,0],plate[9,0]-plate[8,0])
+ grid(nail,plate,True,True,np.dot(normal,out[8,0])<0)
  for j in ([22,35] if not thumb else [34]):
   for dz in [-.11,.11]:
    t=L(-.7,.7,14);s=.017
@@ -448,20 +505,31 @@ for grip in ([False,True] if recipe['phone'] else [False]):
   p[:,:,2]+=(.37*sin(t)-.57*sin(t)**2)*smooth(z/8)
   p[:,:,1]+=(.1*cos(6*t)+.11*cos(4*t))*g((z-7.86)/2.74)
   return p
- loft(skin,[(-1.23,0,0,2.69,1.76),(.4,0,0,3.24,2.16),(1.9,.07,-.09,3.66,2.18),(4,.24,-.17,4.22,2.34),(6.46,.04,-.13,4.23,2),(8.53,0,-.08,4.36,1.71),(9.78,.19,-.04,4.18,1.34),(10.61,.38,-.25,3.73,.68),(10.87,.46,-.31,2.74,.1)],66,45,.78,palm)
- ball(skin,[2.21,-1.11,4.54],[2.38,1.68,3.88],rot(0,22,0),32,24)
+ pw=HAND['palm']
+ # Palm frame: +X toward the thumb, -Y palmar, +Z toward the fingers.
+ geo.hand_frame.update(palmar=(geo.M@A([0.,-1.,0.])).tolist(),radial=(geo.M@A([1.,0.,0.])).tolist(),
+                       origin=(geo.D).tolist())
+ loft(skin,[(z,x*pw,y,w*pw,d) for z,x,y,w,d in [(-1.23,0,0,2.69,1.76),(.4,0,0,3.24,2.16),(1.9,.07,-.09,3.66,2.18),(4,.24,-.17,4.22,2.34),(6.46,.04,-.13,4.23,2),(8.53,0,-.08,4.36,1.71),(9.78,.19,-.04,4.18,1.34),(10.61,.38,-.25,3.73,.68),(10.87,.46,-.31,2.74,.1)]],66,45,.78,palm)
+ ball(skin,[2.21*pw,-1.11,4.54],[2.38*pw,1.68,3.88],rot(0,22,0),32,24)
+ # Index and ring lengths diverge with the 2D:4D ratio; the middle finger keeps its length.
+ ratio=recipe['digit_ratio']**.5
+ scales=[recipe['finger_length']*ratio,recipe['finger_length'],recipe['finger_length']/ratio,recipe['finger_length']]
  for j,(x,z,length,r) in enumerate([(3.11,9.72,8.21,1.025),(.99,9.92,8.93,1.032),(-1.17,9.37,8.37,.98),(-3.21,8.73,6.83,.864)]):
-  joint=finger_radius(r,recipe)
-  ball(skin,[x,.59 if j!=3 else .43,z-.68],[joint*1.03,joint*.91,r*1.53],n=20,h=15)
+  x*=pw
+  kn=finger_radius(r,recipe)*HAND['girth']*HAND['knuckle']
+  ball(skin,[x,.59 if j!=3 else .43,z-.68],[kn*1.03,kn*.91,kn*1.53],n=20,h=15)
   line(skin,[[x*.46,1.54,2.06],[x*.68,1.84-.047*x*x,5.4],[x*.93,1.49-.039*x*x,7.97],[x,.97,z-.64]],[.09,.21,.29,.39],[.13,.17,.18,.26],n=10,ref=[1,0,0])
   if not grip:
-   a=[.13,.015,-.073,-.181][j];k=[.22,.31,.42,.52][j]
+   a=[.27,.03,-.15,-.29][j];k=[.22,.31,.42,.52][j]
    points=[[x*.92,.02,z-1.15],[x,.06,z+.45],[x+a*2,-.13-k,z+.27*length],[x+a*3,-k*3.68,z+.51*length],[x+a*4,-.58-k*5.64,z+.73*length],[x+a*4.15,-1.46-k*6.02,z+.88*length],[x+a*4.36,-2.26-k*6.51,z+.96*length]]
+   points=[q if i<2 else A(points[1])+(A(q)-points[1])*scales[j] for i,q in enumerate(points)]
   else:
    points=phone_grip.finger_path(x,z,j,recipe)
   finger(points,r,[1,0,0])
  if not grip:
-  finger([[2.21,-.79,3.21],[3.94,-1.44,5.21],[4.79,-2.11,6.57],[5.26,-2.81,8.12],[5.53,-3.56,9.53],[5.45,-4.12,10.74],[5.22,-4.51,11.66]],1.26,[.33,-1,-.19],True)
+  thumb=A([[2.21,-.79,3.21],[3.94,-1.44,5.21],[4.79,-2.11,6.57],[5.26,-2.81,8.12],[5.53,-3.56,9.53],[5.45,-4.12,10.74],[5.22,-4.51,11.66]])
+  thumb=thumb[0]+(thumb-thumb[0])*recipe['thumb_length']+[2.21*(pw-1),0,0]
+  finger(thumb,1.26,[.33,-1,-.19],True)
  else:
   finger(phone_grip.thumb_path(recipe),1.26,[0,0,1],True)
 fuzz=mat('Vello fino','654436',.8)

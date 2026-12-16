@@ -98,15 +98,28 @@ def main():
  ap.add_argument('--portrait',action='store_true',help='Añadir retratos frontal y tres cuartos de cada nivel')
  ap.add_argument('--demo',action='store_true',help='Incluir el clip de diagnóstico en los archivos finales')
  ap.add_argument('--samples',type=int,default=8)
+ ap.add_argument('--poses',type=Path,help='Archivo JSON de clips de manos que se hornean en el GLB como pose_<nombre>')
+ ap.add_argument('--pose-presets',type=Path,nargs='+',default=[],help='Presets de mano propios; pisan a los del generador con el mismo nombre')
+ ap.add_argument('--strict',action='store_true',help='Fallar si una pose pide algo fuera de la anatomía en vez de recortarlo')
+ ap.add_argument('--list-poses',action='store_true',help='Mostrar los presets de mano')
  args=ap.parse_args()
  if args.list_controls:return describe()
+ if args.list_poses:
+  import hand
+  for name,pose in hand.load_presets(*args.pose_presets).items():print(f'{name:<12}',json.dumps(pose,ensure_ascii=False))
+  return
  if args.list_outfits:
   print('Conjunto     Superior      Inferior      Exterior     --tee   --pants --shirt')
   for name,c in OUTFITS.items():
    print(f"{name:<12} {c['top']:<13} {c['bottom']:<13} {c['outer']:<12} {c['tee']}  {c['pants']}  {c['shirt']}")
   return
  if args.out is None:ap.error('Falta --out')
- try:c=recipe(args)
+ try:
+  c=recipe(args)
+  clips={}
+  if args.poses:
+   import hand
+   clips=hand.clips(json.loads(args.poses.read_text()),c['joint_laxity'],hand.load_presets(*args.pose_presets),args.strict)
  except (OSError,ValueError) as e:ap.error(str(e))
  blender=shutil.which('blender')
  if not blender:raise SystemExit('Requiere Blender 4.3 en PATH')
@@ -121,6 +134,7 @@ def main():
   try:stage(c.get('assets',[]),tmp)
   except (OSError,ValueError) as exc:ap.error(str(exc))
   (tmp/(name+'-receta.json')).write_text(json.dumps(portable(c,out),indent=2))
+  if clips:(tmp/'poses.json').write_text(json.dumps(clips))
   results=[]
   for cap in c['triangles']:
    stem=name+'-'+str(cap)
@@ -130,17 +144,20 @@ def main():
    with logfile.open('w') as log:
     result=subprocess.run(cmd,cwd=tmp,stdout=log,stderr=subprocess.STDOUT)
    if result.returncode:raise SystemExit(logfile.read_text(errors='replace')[-3500:]+'\nFalló Blender')
-   report=verify(tmp/(stem+'.glb'),cap,args.demo,selected(c),level(c,cap))
+   report=verify(tmp/(stem+'.glb'),cap,args.demo,selected(c),level(c,cap),clips=list(clips))
    if c.get('assets'):
     fit=json.loads((tmp/'fit.json').read_text())
     if set(fit)!=set(report['external']):raise ValueError('Faltan recursos externos en GLB')
     for slot,value in fit.items():
      report['external'][slot].update(value)
+   report['hands']=json.loads((tmp/'hands.json').read_text())
+   report['hands']['warnings']=[w for clip in clips.values() for k in clip['keys'] for w in k.get('warnings',[])]
    report['clothes']={k:c[k] for k in GARMENTS}
    report['sex']=c['sex']
    report['face_shape']=c['face_shape']
    if results and results[0]['hierarchy']!=report['hierarchy']:raise ValueError('Jerarquía inconsistente entre LOD')
    if results and results[0]['anatomy_cm']!=report['anatomy_cm']:raise ValueError('Cambió el reposo entre LOD')
+   if results and results[0]['hands']['axes']!=report['hands']['axes']:raise ValueError('Cambiaron los ejes de la mano entre LOD')
    results.append(report)
    print(stem,report['triangles'],'triángulos',len(report['hierarchy']),'huesos',flush=True)
   (tmp/(name+'-control.json')).write_text(json.dumps(results,indent=2,ensure_ascii=False))
