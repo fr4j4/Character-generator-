@@ -12,7 +12,9 @@ def turn(name,axis,deg):
  p.rotation_quaternion=q.inverted()@Quaternion(axis,math.radians(deg))@q
 turn('RightUpperArm',(1,0,0),-28);turn('RightLowerArm',(1,0,0),-95)
 sc.render.resolution_x=540;sc.render.resolution_y=540
-sc.cycles.samples=10;sc.cycles.use_denoising=True;sc.cycles.denoiser='OPENIMAGEDENOISE'
+sc.cycles.samples=10
+import os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+import render_device;print('Render device:',render_device.setup(sc))
 cam=sc.camera;cam.data.type='PERSP';cam.data.lens=85
 sc.frame_set(start)
 pb=arm.pose.bones['RightHand']

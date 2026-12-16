@@ -32,24 +32,9 @@ sc = bpy.context.scene
 w, h = map(int, opts.get('--size', '1280x720').split('x'))
 sc.render.resolution_x, sc.render.resolution_y = w, h
 sc.cycles.samples = int(opts.get('--samples', '24'))
-sc.cycles.use_denoising = True
-# Use a GPU when Blender finds one, otherwise the CPU.
-try:
-    prefs = bpy.context.preferences.addons['cycles'].preferences
-    for kind in ('OPTIX', 'CUDA', 'HIP', 'METAL', 'ONEAPI'):
-        try:
-            prefs.compute_device_type = kind
-        except TypeError:
-            continue
-        prefs.get_devices()
-        gpus = [d for d in prefs.devices if d.type == kind]
-        if gpus:
-            for d in prefs.devices:
-                d.use = d.type == kind
-            sc.cycles.device = 'GPU'
-            break
-except Exception:
-    pass
+sys.path.insert(0, str(ROOT/'tools'))
+import render_device
+print('Render device:', render_device.setup(sc))
 
 arm = next(o for o in sc.objects if o.type == 'ARMATURE')
 arm.animation_data_clear()
