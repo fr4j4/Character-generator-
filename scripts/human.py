@@ -455,9 +455,11 @@ def finger(points,r,ref,thumb=False):
    relief+=amount*HAND['knuckle']*g((i-j)/2.1)*np.maximum(dorsal,0)**2-.06*g((i-j+1)/1.3)*np.maximum(-dorsal,0)**2
   # The pad is a long palmar dome from the distal crease up to the nail edge.
   relief+=.16*g((i-43.5)/4.6)*np.maximum(-dorsal,0)**1.3
-  # Folds of skin rise along both sides of the nail.
-  relief+=.07*g((i-41.5)/3.2)*g((dorsal-.6)/.2)
-  depth=np.where(dorsal[None,:]>0,1-.22*tipzone[:,None],1.)*taper[:,None]
+  # Nail bed: the skin sinks under the plate so the remeshed skin never shows
+  # through it, and the plate's top stays flush with the surrounding skin.
+  dt=np.angle(np.exp(1j*(t-sign*pi/2)))
+  relief-=.1*smooth((i-37.6)/1.6)*smooth((47.6-i)/1.6)*smooth((.95-abs(dt))/.3)[None,:]
+  depth=np.where(dorsal[None,:]>0,1-.12*tipzone[:,None],1.)*taper[:,None]
   return p[:,None,:]+lift[:,None,:]+(1+relief)[...,None]*(a[:,None,:]*(cs[None,:]*lateral[:,None])[...,None]*w[:,None,None]+bt[:,None,:]*(sn[None,:]*depth)[...,None]*(w*.95)[:,None,None])
  grid(skin,surface(polar(24)),True,True)
  # Joints, then the dorsal direction at each bone midpoint. The rig rolls each bone from it.
@@ -471,11 +473,12 @@ def finger(points,r,ref,thumb=False):
  centre=RGI((np.arange(len(p)),),axis)
  v=L(0,1,17)[:,None];phi=polar(20)[None,:];across=cos(phi)
  span=1.02*(.84+.16*smooth(v/.3))
- rows=np.broadcast_to(37.3+9.2*v,(17,20))
+ # The cuticle is a curve, lower at the centre than at the sides.
+ rows=37.3+9.2*v+1.6*across**2*(1-v)
  top=sample(np.stack([rows,t0+span*across],-1))
  out=unit(top-centre(rows[...,None]))
- offset=.048*r-.06*r*(1-smooth(v/.16))-.045*r*smooth((abs(across)-.72)/.28)
- shell=top+out*(offset+.024*r*sin(phi))[...,None]
+ offset=.035*r-.04*r*(1-smooth(v/.16))-.035*r*smooth((abs(across)-.75)/.25)
+ shell=top+out*(offset+.011*r*sin(phi))[...,None]
  # Free edge: continue the last row along the finger and round its corners.
  e=L(0,1,6)[1:,None]
  grow=(.14+.55*(HAND['nail']-1))*r
@@ -484,10 +487,6 @@ def finger(points,r,ref,thumb=False):
  plate=np.concatenate([shell,edge])
  normal=np.cross(plate[8,1]-plate[8,0],plate[9,0]-plate[8,0])
  grid(nail,plate,True,True,np.dot(normal,out[8,0])<0)
- # Lunula just in front of the cuticle.
- k=4;arc=sample(np.stack([np.full(13,rows[k,0]),t0+span[k]*L(-.62,.62,13)],-1))
- arc+=unit(arc-centre(np.full(13,rows[k,0])[:,None]))*(offset[k].max()+.026*r)
- tube(moon,arc,.024,n=6)
  for j in ([22,35] if not thumb else [34]):
   for dz in [-.11,.11]:
    t=L(-.7,.7,14);s=.017
