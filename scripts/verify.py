@@ -1,5 +1,6 @@
 """Inspect exported GLB, including actual topology and bone influences."""
 import json,struct,numpy as np
+from face import MORPHS
 
 def measure_rest(joints, stature):
  """Read segment lengths from GLB bind joints (centimetres, Y up)."""
@@ -38,7 +39,7 @@ def verify(path,cap,demo,items=None,level=None):
  check(not any('uri' in r for field in ['buffers','images'] for r in doc.get(field,[])),'recurso externo')
  parents={j:i for i,node in enumerate(nodes) for j in node.get('children',[])}
  accessories={};anchors={};stature=0;soles=[]
- total=0;hierarchy={};influenced=set();maxerr=0;vertices=0
+ total=0;hierarchy={};influenced=set();maxerr=0;vertices=0;morphs={}
  for node in nodes:
   if 'mesh' not in node:continue
   check('skin' in node,'malla sin vínculo '+node['name'])
@@ -50,6 +51,8 @@ def verify(path,cap,demo,items=None,level=None):
    anchors={nodes[j]['name']:pt for j,pt in zip(joints,xyz)}
   for j in joints:
    hierarchy[nodes[j]['name']]=nodes[parents[j]]['name'] if parents.get(j) in joints else None
+  names=doc['meshes'][node['mesh']].get('extras',{}).get('targetNames')
+  if names:morphs[node['name']]=names
   for p in doc['meshes'][node['mesh']]['primitives']:
    at=p['attributes'];ix=acc(p['indices']);v=acc(at['POSITION'])
    check(p.get('mode',4)==4 and len(ix)%3==0 and ix.max()<len(v) and np.isfinite(v).all() and np.isfinite(acc(at['NORMAL'])).all(),'geometría')
@@ -78,7 +81,13 @@ def verify(path,cap,demo,items=None,level=None):
     else:check(tex is None,'geometría de alta esperada')
    maxerr=max(maxerr,float(err));total+=len(ix)//3;vertices+=len(v)
  check(0<total<=cap,'presupuesto excedido '+str(total))
- check(len(hierarchy)==53 and hierarchy.get('Hips')=='Root' and hierarchy.get('Head')=='Neck','jerarquía')
+ face_bones=('Jaw','LeftEye','RightEye');rigged=any(b in hierarchy for b in face_bones)
+ check(len(hierarchy)==(56 if rigged else 53) and hierarchy.get('Hips')=='Root' and hierarchy.get('Head')=='Neck','jerarquía')
+ if rigged:
+  check(all(hierarchy.get(b)=='Head' for b in face_bones),'huesos faciales bajo Head')
+  skin=morphs.get('01 Rostro · Piel',[])
+  check(set(MORPHS)<=set(skin),'morfos faciales incompletos en la piel del rostro')
+ else:check(not morphs,'morfos inesperados sin rig facial')
  check(not (set(hierarchy)-influenced-{'Root'}),'sin influencias '+str(set(hierarchy)-influenced-{'Root'}))
  check(soles,'sin calzado')
  feet=np.concatenate(soles)
@@ -107,4 +116,4 @@ def verify(path,cap,demo,items=None,level=None):
    check(width==height==expected,'resolución de atlas incorrecta')
   for name,info in accessories.items():
    check(info['triangles']>20 if level=='high' else info['triangles']<=80,'geometría de accesorio '+name)
- return dict(anatomy_cm=anatomy,file=path.name,detail=level,accessories=accessories,limit=cap,triangles=total,vertices=vertices,max_error=maxerr,hierarchy=hierarchy,moving=sorted(moving))
+ return dict(anatomy_cm=anatomy,file=path.name,detail=level,accessories=accessories,limit=cap,triangles=total,vertices=vertices,max_error=maxerr,hierarchy=hierarchy,moving=sorted(moving),morphs=morphs)
