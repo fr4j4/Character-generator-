@@ -4,6 +4,7 @@ sys.dont_write_bytecode=True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import rig
 from anatomy import design_height
+from options import compact_pleats
 from mathutils import Vector
 args=sys.argv[sys.argv.index('--')+1:];fn=args[0]
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -83,20 +84,25 @@ if cap<32000:
   if s.startswith('06') and k=='Sarga verde petróleo':priorities[i]=2.1
   if s=='06 Bomber' and k=='Vista':priorities[i]=2.8
   if s=='07 Falda' and k=='Chino':priorities[i]=2.6
+# Reserve the exact panel cost before allocating the remaining triangles.
+fixed=np.array([compact_pleats(recipe,cap) and s=='07 Falda' and k=='Chino'
+                for _,s,k in parts])
 if sum(counts)>cap:
  low,high=0,5
  for _ in range(32):
   mid=(low+high)/2
-  if np.minimum(counts,np.maximum(28,counts*priorities*mid)).sum()>cap*.99:high=mid
+  estimate=np.minimum(counts,np.maximum(28,counts*priorities*mid))
+  if np.where(fixed,counts,estimate).sum()>cap*.99:high=mid
   else:low=mid
- for (ob,_,_),count,p in zip(parts,counts,priorities):
+ for (ob,_,_),count,p,keep in zip(parts,counts,priorities,fixed):
+  if keep:continue
   ratio=max(28/count,p*low)
   if ratio<1 and ob.name.split(' · ')[0] not in uv:reduce_mesh(ob,ratio)
  for _ in range(4):
   number=sum(tri(ob) for ob,s,k in parts)
   if number<=cap:break
-  for ob,s,k in parts:
-   if tri(ob)>100 and s not in uv:reduce_mesh(ob,cap/number*.95)
+  for (ob,s,k),keep in zip(parts,fixed):
+   if not keep and tri(ob)>100 and s not in uv:reduce_mesh(ob,cap/number*.95)
 rig.seat_phone(parts,scale)
 bones=rig.skeleton(digits,recipe)
 arm=rig.rig_scene(root,bones,scale)

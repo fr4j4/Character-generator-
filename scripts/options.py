@@ -37,3 +37,8 @@ SKIRTS = ('skirt', 'pleated')
 def tucked(r):
     return (r['bottom'] in SKIRTS and r['top']!='hoodie' or
             r['bottom']=='chinos' and r['top']=='shirt')
+
+
+def compact_pleats(recipe, limit):
+    """Use a fixed 16-pleat mesh at small budgets, including the 30k tier."""
+    return recipe['bottom']=='pleated' and limit<32000

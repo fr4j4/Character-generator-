@@ -22,10 +22,10 @@ def part(name,d=O,m=I):
  global sec,D,M
  sec=name;D=A(d);M=m
 def mat(k,c,r=.6,met=0,bump=0):mats[k]=(c,r,met,bump);return k
-def grid(k,p,wrap=True,cap=False,flip=False):
+def grid(k,p,wrap=True,cap=False,flip=False,*,resample=True):
  a,b,_=p.shape;key=(sec,k)
  # Thin sampling first. Keep contour endpoints and preserve finger separation.
- if not sec.startswith('ACC/') and budget<1000000 and a>=7 and b>=6 and sec!='10 Antebrazos':
+ if resample and not sec.startswith('ACC/') and budget<1000000 and a>=7 and b>=6 and sec!='10 Antebrazos':
   rate=max(.26,min(1,(budget/530000)**.39))
   if a>15 or b>13:
    ia=np.linspace(0,a-1,max(5,round(a*rate))).round().astype(int)

@@ -52,6 +52,21 @@ class Clothing(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,key):
                     resolve(base=file)
 
+    def test_pleated_hem_at_small_budgets(self):
+        cfg = resolve(preset='elena', outfit='college')
+        for limit in (10000,15000,30000):
+            with self.subTest(limit=limit):
+                v,faces = next((v,f) for s,k,v,f in surfaces(cfg,limit)
+                               if s=='07 Falda' and k=='Chino')
+                # The first patch is the cloth, followed by the belt loops.
+                self.assertEqual(faces[0].shape,(64*8,4))
+                hem = v[v[:,2]<58]
+                self.assertEqual(len(hem),64)
+                # The radii alternate between outward folds and valleys.
+                radii = np.linalg.norm(hem[:,:2],axis=1)
+                self.assertTrue(np.all(radii[::4]>radii[2::4]))
+                self.assertTrue(np.all(radii[::4]>np.roll(radii[2::4],1)))
+
     def test_shapes_and_identity(self):
         silhouettes = set()
         faces = set()
