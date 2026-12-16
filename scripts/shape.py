@@ -1,6 +1,6 @@
 """Shared transformations for clothing, body landmarks and rig coordinates."""
 import numpy as np
-from anatomy import arms, head_size, spine_offset, PALM, fit_arm
+from anatomy import arms, head_size, spine_offset, PALM, fit_arm, hand_baseline
 from faces import sculpt
 from options import tucked
 
@@ -17,8 +17,10 @@ def morph(section, points, recipe):
     if section.startswith(('ACC/bag/', 'ACC/phone/')):
         mirror=np.array([-1 if 'LeftHand' in section else 1,1,1])
         anchor=arms(recipe)[2]-PROP_WRIST
-        if recipe['hand_size']!=1.:
-            anchor+=fit_arm(PALM,recipe)-fit_arm(PALM,dict(recipe,hand_size=1.))
+        # Handles were authored at unit hand scale. Move rigid props with the
+        # palm centre without shrinking a phone or changing a bag's volume.
+        original=dict(recipe,hand_size=1./hand_baseline(recipe))
+        anchor+=fit_arm(PALM,recipe)-fit_arm(PALM,original)
         return points+anchor*mirror
     if group in ('01','02','03') or '/Head/' in section:
         if female:

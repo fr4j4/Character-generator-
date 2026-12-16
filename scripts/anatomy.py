@@ -29,6 +29,20 @@ def frame(axis):
     return np.stack((across, np.cross(down, across), down))
 
 
+def hand_baseline(recipe):
+    """Scale about the wrist, shared by the palm, watch and FK landmarks."""
+    return .95 if recipe['sex']=='female' else .97
+
+
+def hand_scale(recipe):
+    return hand_baseline(recipe) * recipe.get('hand_size', 1.)
+
+
+def finger_radius(radius, recipe):
+    """Net 6% reduction, after fit_arm applies the new hand baseline."""
+    return radius * .94 / hand_baseline(recipe)
+
+
 def fit_arm(points, recipe, sleeve=False):
     """Fit separate limb segments, preserving the shoulder cap and palm length."""
     sh, el, wr = arms(recipe)
@@ -48,7 +62,7 @@ def fit_arm(points, recipe, sleeve=False):
         girth *= 1+(recipe.get("forearm", 1.)-1)*np.sin(np.pi*t)**2
     hand = .915 if female else .97
     if not sleeve:
-        size = recipe.get('hand_size', 1.)
+        size = hand_scale(recipe)
         hand *= size
         local[..., 2] += np.maximum(local[..., 2]-length, 0)*(size-1)
     radius = girth if sleeve else girth + (hand - girth) * np.clip((t - .48) * 2, 0, 1)

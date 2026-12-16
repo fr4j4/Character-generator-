@@ -15,6 +15,8 @@ Consultar [parámetros y rangos](parametros.md). Los campos se registran en `scr
 
 Las doce plantillas comparten puntos de referencia en `scripts/anatomy.py`. Cambiar los centros de articulación allí para que el esqueleto, las mangas, las manos y los accesorios conserven sus anclajes. La contextura modifica el volumen del cuerpo y la separación de los hombros y las caderas. Usar `--face` para el ancho de cara y `--height` para la estatura.
 
+La escala neutra de mano se ajustó en torno a la muñeca. Respecto a la versión anterior, el largo y el ancho bajan un 5 % en la base femenina y un 3 % en la masculina. El grosor de los dedos baja un 6 % total en ambas. El parámetro `--hand-size` sigue siendo relativo a la base, entre 0.92 y 1.08. Al regenerar recetas antiguas se aplican las nuevas proporciones. Los archivos ya exportados se conservan. Comparar los puntos de la muñeca y la punta de `MiddleDistal` en reposo con el mismo encuadre.
+
 Leer `anatomy_cm` de cada nivel. El informe mide desde las matrices de enlace del GLB. Compara hombro a codo con codo a muñeca, cadera a rodilla con rodilla a tobillo, y registra la altura de la pelvis y las muñecas en pose A. Las distancias son entre articulaciones internas. Los márgenes de control corresponden a estas bases adultas y esta pose. Revisarlos si se cambia de estilo o postura.
 
 Comparar el frente y el perfil con cámara ortográfica, escala común, suelo visible y sin accesorios. Comprobar la caída de las mangas, el espacio entre manos y muslos, la transición de la cadera a las piernas y el apoyo de las suelas. Repetir con accesorios y en flexión. Al importar animaciones anteriores, revisar la pose de enlace y adaptar el alcance de las manos a los nuevos largos.

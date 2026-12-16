@@ -1,7 +1,7 @@
 """Mateo family. Anatomical landmarks use the same coordinates as rig.py."""
 from geometry import *
 from features import ear_points
-from anatomy import legs, TOE_OUT, leg_gain, fit_arm, fit_sleeve, WRIST, ELBOW
+from anatomy import legs, TOE_OUT, leg_gain, fit_arm, fit_sleeve, WRIST, ELBOW, finger_radius
 import geometry as geo
 import clothes
 feminine=recipe['sex']=='female'
@@ -417,6 +417,7 @@ for i,(el,wr,axis) in enumerate(zip(elbows[:1],[LW,RW],[[.44,.89,.04],[.47,.04,.
   ball(steel,o+[2.22,0,0],[.24,.31,.34],n=12,h=9)
 nail=mat('Uñas','d79880',.37);moon=mat('Borde ungueal','e1b399',.42);wrinkle=mat('Nudillos','ad6950',.64)
 def finger(points,r,ref,thumb=False):
+ r=finger_radius(r,recipe)
  p=path(points,51)
  geo.digits.append((p[[5,22,35,50]]@geo.M.T+geo.D).tolist())
  u=L(0,1,len(p));profile=PC([0,.13,.28,.43,.51,.63,.72,.83,.91,.964,.99,1],[1.19,1.04,.99,1.016,.954,.873,.891,.824,.78,.647,.39,.076])
@@ -450,7 +451,8 @@ for grip in [False]:
  loft(skin,[(-1.23,0,0,2.69,1.76),(.4,0,0,3.24,2.16),(1.9,.07,-.09,3.66,2.18),(4,.24,-.17,4.22,2.34),(6.46,.04,-.13,4.23,2),(8.53,0,-.08,4.36,1.71),(9.78,.19,-.04,4.18,1.34),(10.61,.38,-.25,3.73,.68),(10.87,.46,-.31,2.74,.1)],66,45,.78,palm)
  ball(skin,[2.21,-1.11,4.54],[2.38,1.68,3.88],rot(0,22,0),32,24)
  for j,(x,z,length,r) in enumerate([(3.11,9.72,8.21,1.025),(.99,9.92,8.93,1.032),(-1.17,9.37,8.37,.98),(-3.21,8.73,6.83,.864)]):
-  ball(skin,[x,.59 if j!=3 else .43,z-.68],[r*1.03,r*.91,r*1.53],n=20,h=15)
+  joint=finger_radius(r,recipe)
+  ball(skin,[x,.59 if j!=3 else .43,z-.68],[joint*1.03,joint*.91,r*1.53],n=20,h=15)
   line(skin,[[x*.46,1.54,2.06],[x*.68,1.84-.047*x*x,5.4],[x*.93,1.49-.039*x*x,7.97],[x,.97,z-.64]],[.09,.21,.29,.39],[.13,.17,.18,.26],n=10,ref=[1,0,0])
   if not grip:
    a=[.13,.015,-.073,-.181][j];k=[.22,.31,.42,.52][j]
