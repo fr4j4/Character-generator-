@@ -1,0 +1,26 @@
+# Skills específicas
+
+La raíz del repositorio es la skill general `crear-personajes-3d`: crea el cuerpo, la ropa, los accesorios y el rig. Esta carpeta guarda skills más estrechas que trabajan sobre un personaje ya generado. Cada una se usa cuando el pedido es solo de esa parte, sin leer la skill general completa.
+
+| Skill | Carpeta | Para qué |
+|---|---|---|
+| `character-hands` | [hands/](hands/SKILL.md) | Poses, gestos y animación de las manos; revisar su piel en primeros planos |
+| `character-face` | `face/` | Expresiones y gestos de la cara (en preparación) |
+
+## Convención
+
+Cada skill vive en `skills/<id>/`, con `<id>` técnico en inglés, en minúsculas y sin espacios.
+
+```
+skills/<id>/
+  SKILL.md          obligatorio: cuándo usarla, camino rápido, flujo, verificación y límites
+  references/       opcional: un archivo por tema, enlazado desde SKILL.md
+  examples/         opcional: solo datos que existen únicamente para esta skill
+```
+
+1. `SKILL.md` empieza con `name: character-<id>` y una `description` en español que dice cuándo usarla. Va en español, en frases completas, y se mantiene corto (menos de 150 líneas). El detalle va en `references/`.
+2. El código no se copia. Los scripts siguen en `scripts/` y las herramientas en `tools/`, compartidos con la skill general. `SKILL.md` define `ROOT` como la carpeta dos niveles arriba de él y llama a todo con rutas absolutas desde ahí.
+3. Los ejemplos que también usa la skill general o el README quedan en `examples/<Tema>/` y se enlazan. En `skills/<id>/examples/` va solo lo propio.
+4. Todo es genérico: ningún personaje, serie, historia, equipo o máquina concreta. Las herramientas usan la GPU si existe y si no, la CPU.
+5. La skill general enlaza cada skill en su sección del tema, y esta tabla lista todas.
+6. Cada cambio de comportamiento que una skill documente lleva su prueba en `tests/`.

@@ -5,10 +5,10 @@ Las manos se posan por código con anatomía real: cada articulación tiene un r
 ## Uso rápido
 
 ```bash
-python scripts/create.py --list-poses
-python scripts/hand.py fist
-python scripts/hand.py '{"preset":"fist","index":{"curl":0}}'
-python scripts/create.py --out salida --preset ana --poses examples/Manos/poses.json
+python3 -B "$ROOT/scripts/create.py" --list-poses
+python3 -B "$ROOT/scripts/hand.py" fist
+python3 -B "$ROOT/scripts/hand.py" '{"preset":"fist","index":{"curl":0}}'
+python3 -B "$ROOT/scripts/create.py" --out salida --preset ana --poses "$ROOT/examples/Manos/poses.json"
 ```
 
 `hand.py` resuelve una pose a grados sin Blender. `--poses` hornea cada clip en el GLB y el `.blend` con el nombre `pose_<clip>`. Agregar `--strict` para fallar en vez de recortar.
