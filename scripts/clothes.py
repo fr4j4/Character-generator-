@@ -5,7 +5,7 @@ from anatomy import legs, leg_gain, WRIST, ELBOW
 from geometry import (part, tube, grid, ball, path, loft, xyz, polar, g,
                       smooth, powr, PC, line, rot)
 
-from options import SKIRTS, tucked
+from options import SKIRTS, tucked, compact_pleats
 
 def closed(p):
     return np.concatenate([p,p[:1]])
@@ -41,10 +41,11 @@ def belt():
     tube('Latón',closed(np.array(corners)),.27,n=8)
     tube('Latón',[[0,13,100.66],[2.7,13,100.66]],.17,n=8)
 
-def skirt(r):
+def skirt(r, limit):
     part('07 Falda')
     pleats = r['bottom']=='pleated'
     hem = 57 if pleats else 34
+    compact = compact_pleats(r,limit)
     # Concentrate folds below the yoke and keep the waist flat.
     def surface(t,z,ease=0):
         a = smooth((92-z)/(92-hem))
@@ -52,17 +53,27 @@ def skirt(r):
         drop = smooth((101-z)/18)
         wave = (.98*cos(16*t)+.29*cos(32*t) if pleats else
                 .61*cos(8*t+.022*z)+.32*sin(5*t-.018*z))
+        if compact:
+            # A slightly deeper valley preserves the fold under smooth shading.
+            wave = 1.36*cos(16*t)+.22*cos(32*t)
         fold = wave*smooth((93-z)/14)+ease
         width = 16.55+3.8*drop+1.11*seat+(7.6 if pleats else 10)*a+fold
         depth = 11.38+2.4*drop+.68*seat+(4.8 if pleats else 6.5)*a+fold
         return xyz(width*powr(sin(t),.9),-.74*seat+depth*powr(cos(t),.9),
                    z+.42*sin(3*t)*a)
-    t = polar(240 if pleats else 144)[None,:]
-    h = L(hem,102,86)[:,None]
-    p = surface(t,h)
-    grid('Chino',p,True,False,True)
-    tube('Chino',closed(p[0]),.21)
-    tube('Pespunte',closed(surface(t[0],hem+1.24,.06)),.075,n=7)
+    if compact:
+        # Four samples per period. One shared hem ring prevents the seam
+        # from separating when the two thighs rotate in different directions.
+        t = polar(64)[None,:]
+        h = np.array([hem,64,71,77,82,87,92,98,102])[:,None]
+        grid('Chino',surface(t,h),flip=True,resample=False)
+    else:
+        t = polar(240 if pleats else 144)[None,:]
+        h = L(hem,102,86)[:,None]
+        p = surface(t,h)
+        grid('Chino',p,True,False,True)
+        tube('Chino',closed(p[0]),.21)
+        tube('Pespunte',closed(surface(t[0],hem+1.24,.06)),.075,n=7)
     if tucked(r):
         belt()
     else:

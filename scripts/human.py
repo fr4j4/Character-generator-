@@ -271,7 +271,7 @@ sole=mat('Goma','d9c7aa',.66,0,.19);rubber=mat('Caucho','433730',.72,0,.14);sued
 bottom=recipe['bottom']
 tailored=bottom=='chinos' and recipe['top']=='shirt'
 classic=(recipe['top'],bottom,recipe['outer'])==('tee','chinos','overshirt')
-if bottom in clothes.SKIRTS:clothes.skirt(recipe)
+if bottom in clothes.SKIRTS:clothes.skirt(recipe,budget)
 else:
  part('07 Pantalón')
  if not tailored:loft(tan,[(80,0,-.7,3.7,3.7),(84,0,-.8,11.8,8.67),(88,0,-.82,16.25,10.89),(92,0,-.61,17.6,11.3),(98,0,-.24,16.4,10.52),(103,0,0,15.5,9.8)],92,41,.86)
