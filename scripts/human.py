@@ -441,17 +441,28 @@ def finger(points,r,ref,thumb=False):
  relief=np.zeros((len(p),len(t)))
  for j,amount in ([(22,.12),(35,.1)] if thumb else [(22,.15),(35,.1)]):
   relief+=amount*HAND['knuckle']*g((i-j)/2.1)*np.maximum(dorsal,0)**2-.06*g((i-j+1)/1.3)*np.maximum(-dorsal,0)**2
- relief+=.11*g((i-44.5)/3.4)*np.maximum(-dorsal,0)**1.5+.05*g((i-44)/4)*cs**2
+ relief+=.07*g((i-44.5)/3.4)*np.maximum(-dorsal,0)**1.5
+ # Folds of skin rise along both sides of the nail.
+ relief+=.07*g((i-41.5)/3.2)*g((dorsal-.6)/.2)
  bt=b*(-1 if flip else 1)
- grid(skin,p[:,None,:]+(1+relief)[...,None]*(a[:,None,:]*cs[None,:,None]*w[:,None,None]+bt[:,None,:]*sn[None,:,None]*(w*.95)[:,None,None]),True,True)
+ # Distal phalanx: wider than deep, flat under the nail, its end lifted toward
+ # the nail edge so the pad curls up to meet it instead of a centred round cap.
+ tipzone=smooth((i[:,0]-37)/7)
+ # The end tapers gently over the last centimetre, without a bulb.
+ taper=1-.13*smooth((i[:,0]-41)/9)
+ lateral=taper*(1-.04*tipzone)
+ depth=np.where(dorsal[None,:]>0,1-.22*tipzone[:,None],1.)*taper[:,None]
+ lift=(.3*w*smooth((i[:,0]-41)/9))[:,None]*b
+ grid(skin,p[:,None,:]+lift[:,None,:]+(1+relief)[...,None]*(a[:,None,:]*(cs[None,:]*lateral[:,None])[...,None]*w[:,None,None]+bt[:,None,:]*(sn[None,:]*depth)[...,None]*(w*.95)[:,None,None]),True,True)
  # Joints, then the dorsal direction at each bone midpoint. The rig rolls each bone from it.
  geo.digits.append((rigid[[5,22,35,50]]@geo.M.T+geo.D).tolist())
  geo.dorsal.append((b[[13,28,42]]@geo.M.T).tolist())
  k=43
  m=stack([a[k],b[k],c[k]],-1)
  # A longer free edge grows past the fingertip, the cuticle stays in place.
- pos=p[k]+b[k]*r*.667+c[k]*.77*r*(HAND['nail']-1)
- ball(nail,pos,[.542*r,.16*r,.77*r*HAND['nail']],m,24,14,.68)
+ # The plate sits proud of the flattened dorsum and covers most of its width.
+ pos=p[k]+lift[k]+b[k]*(.95*w[k]*(1-.22*tipzone[k])*taper[k]-.05*r)+c[k]*.77*r*(HAND['nail']-1)
+ ball(nail,pos,[.6*r,.14*r,.8*r*HAND['nail']],m,24,14,.6)
  z=L(-.49,.49,17);tube(moon,pos+(xyz(z,.114-.19*z**2,.63-.51*z**2)*r)@m.T,.039,n=6)
  for j in ([22,35] if not thumb else [34]):
   for dz in [-.11,.11]:
