@@ -4,8 +4,21 @@ La raíz del repositorio es la skill general `crear-personajes-3d`: crea el cuer
 
 | Skill | Carpeta | Para qué |
 |---|---|---|
-| `character-hands` | [hands/](hands/SKILL.md) | Poses, gestos y animación de las manos; revisar su piel en primeros planos |
-| `character-face` | [face/](face/SKILL.md) | Expresiones, gestos, parpadeo, mirada y visemas de la cara (requiere `--face-rig basic`) |
+| `character-face` | [face/](face/SKILL.md) | Expresiones y emociones, mirada y parpadeo, habla con voz (labios sincronizados, guion de actuación por palabra y gestos automáticos de cejas, mirada y cabeza), transiciones sin voz y revisión en primeros planos. Requiere `--face-rig basic` |
+| `character-hands` | [hands/](hands/SKILL.md) | Poses, gestos y animación de las manos; revisar su piel en primeros planos; videos de manos |
+
+## Qué skill usar
+
+| Pedido | Leer |
+|---|---|
+| Una emoción, un gesto de la cara, una mirada | [face/SKILL.md](face/SKILL.md) y [face/references/expresiones.md](face/references/expresiones.md) |
+| Que el personaje diga un texto con una voz y lo actúe | [face/references/habla.md](face/references/habla.md) |
+| Una reacción o una secuencia de expresiones sin voz | [face/references/animacion.md](face/references/animacion.md) |
+| Una pose o un gesto de la mano, contar con los dedos, un video de manos | [hands/SKILL.md](hands/SKILL.md) y [hands/references/poses.md](hands/references/poses.md) |
+| Que hable y gesticule con la mano en el mismo plano | [face/references/cara-y-manos.md](face/references/cara-y-manos.md) |
+| Crear el personaje, su ropa o sus accesorios | La skill general, en la raíz |
+
+Las dos skills comparten el mismo personaje: un solo `create.py` con `--face-rig basic` y `--poses` deja la cara animable y los clips de mano en el mismo GLB y el mismo `.blend`.
 
 ## Convención
 
@@ -24,3 +37,4 @@ skills/<id>/
 4. Todo es genérico: ningún personaje, serie, historia, equipo o máquina concreta. Las herramientas usan la GPU si existe y si no, la CPU.
 5. La skill general enlaza cada skill en su sección del tema, y esta tabla lista todas.
 6. Cada cambio de comportamiento que una skill documente lleva su prueba en `tests/`.
+7. Cada comando, opción, nombre de preset y número que aparece en una skill se comprueba contra el código antes de escribirlo. Los tiempos de render se dan como orden de magnitud y dicen con cuántos núcleos de CPU se midieron.

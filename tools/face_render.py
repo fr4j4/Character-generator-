@@ -95,16 +95,17 @@ elif mode == 'video':
     print('FRAMES', n-1)
 elif mode == 'track':
     frames = json.loads(Path(args[4]).read_text())['frames']
-    # Cabeza: el cuello lleva el 40 % del giro y la cabeza el resto. Los huesos apuntan hacia arriba:
-    # Mismo convenio que eye_pitch/eye_yaw: head_pitch negativo baja la cara y head_yaw gira hacia el
-    # mismo lado que la mirada. En el hueso, X local = cabeceo, Y local = giro, Z local = inclinación.
+    # Cabeza: el cuello lleva el 40 % del giro y la cabeza el resto. Mismo convenio que eye_pitch y
+    # eye_yaw: head_pitch negativo baja la cara y head_yaw positivo gira hacia la izquierda del
+    # personaje, el mismo lado que la mirada. head_roll positivo inclina la cabeza hacia su hombro
+    # derecho. Los huesos apuntan hacia arriba: X local = cabeceo, Y local = giro, Z local = inclinación.
     neck_head = [(rig.pose.bones[n], w) for n, w in (('Neck', .4), ('Head', .6)) if n in rig.pose.bones]
 
     def still(path, values, _still=still):
         for bone, w in neck_head:
             bone.rotation_mode = 'XYZ'
             bone.rotation_euler = tuple(math.radians(w*sign*values.get(k, 0.))
-                                        for k, sign in (('head_pitch', -1), ('head_yaw', -1), ('head_roll', 1)))
+                                        for k, sign in (('head_pitch', -1), ('head_yaw', 1), ('head_roll', 1)))
         _still(path, values)
     frame(float(args[5]) if len(args) > 5 else 12)
     prev = None
