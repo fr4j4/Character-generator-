@@ -77,13 +77,23 @@ for s in [-1,1]:
   r=L(iris_radius(ri),iris_radius(ro),7)[:,None];x=s*3.08+r*cos(t);z=clip(.085+r*sin(t),-.416+.08*(x*s-3.12),.576+.08*(x*s-3.12));grid(k,xyz(x,eY(x,z)+bias+.03*(1-r),z),True,False,False)
  for dx,dz,rr in [(-.19,.28,.081),(.16,-.17,.03)]:
   x=s*3.08+dx;z=.06+dz;ball(shine,[x,eY(x,z)+.074,z],[rr,.031,rr],n=12,h=9)
- x,z=eye(t);y=eY(x,z);f=L(0,1,15)[:,None];xx=x+s*.89*f*cos(t);zz=z+f*(.88*sin(t))
- yy=(1-smooth(f))*(y+.028)+smooth(f)*(front(xx,zz)-.055)+.13*sin(pi*f)+.067*g((f-.15)/.15)
- if basic:yy=yy+.12*g(f/.5)  # thicker lid rim: rotated irises stay under the lids
- grid(skin,xyz(xx,yy,zz),True,False,s==-1)
- for a,b,k,w in [(0,pi,hair,[.012,.068,.057,.023]),(pi,2*pi,blush,[.019,.038,.021])]:
-  x,z=eye(L(a,b,38));tube(k,xyz(x,eY(x,z)+.067,z),w,n=8)
- t=L(.12,3.08,40);x,z=eye(t);x+=s*.46*cos(t);z+=(.48+1.65*(recipe["lid_crease"]-1))*sin(t);tube(crease,xyz(x,.43*eY(*eye(t))+.57*front(x,z)+.125,z),[.01,.036,.027,.007])
+ if basic:
+  # Anatomical lids: a margin with thickness, pretarsal skin over the globe, a crease groove and the
+  # orbital fold above it (upper lid only), a flat lower lid with a soft lid-cheek groove, flat corners.
+  # The ring meets the face skin tangentially, so no edge shows where it ends.
+  xx,yy,zz=fc.lid_ring(s,t,front,recipe['lid_crease'])
+  grid(skin,xyz(xx,yy,zz),True,False,s==-1)
+  for a,b,k,w in [(0,pi,hair,[.01,.05,.045,.018]),(pi,2*pi,blush,[.012,.025,.014])]:
+   x,z=eye(L(a,b,38));tube(k,xyz(x,eY(x,z)+fc.LID_EDGE-.01,z),w,n=8)
+  # Crease: a thin shadow line at the bottom of the groove.
+  t2=L(.25,2.95,40);cx,cy,cz=fc.lid_crease_line(s,t2,front,recipe['lid_crease']);tube(crease,xyz(cx,cy+.004,cz),[.004,.011,.009,.003],n=5)
+ else:
+  x,z=eye(t);y=eY(x,z);f=L(0,1,15)[:,None];xx=x+s*.89*f*cos(t);zz=z+f*(.88*sin(t))
+  yy=(1-smooth(f))*(y+.028)+smooth(f)*(front(xx,zz)-.055)+.13*sin(pi*f)+.067*g((f-.15)/.15)
+  grid(skin,xyz(xx,yy,zz),True,False,s==-1)
+  for a,b,k,w in [(0,pi,hair,[.012,.068,.057,.023]),(pi,2*pi,blush,[.019,.038,.021])]:
+   x,z=eye(L(a,b,38));tube(k,xyz(x,eY(x,z)+.067,z),w,n=8)
+  t=L(.12,3.08,40);x,z=eye(t);x+=s*.46*cos(t);z+=(.48+1.65*(recipe["lid_crease"]-1))*sin(t);tube(crease,xyz(x,.43*eY(*eye(t))+.57*front(x,z)+.125,z),[.01,.036,.027,.007])
  # brows
  t=L(0,1,44)
  def brow(t):
@@ -135,7 +145,18 @@ if basic:
 for s in [-1,1]:
  for i in range(min(53,budget//7000)):
   t=R(.18,2.91);x,z=eye(t);u=L(0,1,5);length=R(.18,.38)*(1-t/5)*(1+3.8*(recipe["lash_length"]-1))
-  tube(hair,xyz(x+s*length*.55*u,eY(x,z)+.055+u*length,z+.025+.42*length*u*u),[.018,.012,.003],n=4,cap=False)
+  if not basic:tube(hair,xyz(x+s*length*.55*u,eY(x,z)+.055+u*length,z+.025+.42*length*u*u),[.018,.012,.003],n=4,cap=False)
+ if basic:
+  # Real lash lengths (upper .55-.85 cm, longest in the lateral third; lower .3-.45 cm), rooted on the
+  # anterior lid edge. Own random stream: the rest of the character keeps its random draws.
+  lr=np.random.default_rng(recipe['seed']*7+(s>0));scale=1+3.8*(recipe["lash_length"]-1)
+  for i in range(min(96,budget//2500)):
+   t=lr.uniform(.12,3.02);x,z=eye(t);u=L(0,1,6);lat=smooth((s*(x-s*3.12)+.4)/1.3)
+   length=lr.uniform(.5,.62)*(.85+.4*lat)*scale;sp=lr.uniform(-.06,.06)
+   tube(hair,xyz(x+s*length*(.25+.3*lat)*u+sp*u,eY(x,z)+fc.LID_EDGE-.02+u*length*.8,z+.01+.55*length*u*u),[.014,.01,.003],n=4,cap=False)
+  for i in range(min(40,budget//6000)):
+   t=lr.uniform(3.4,6.0);x,z=eye(t);u=L(0,1,5);length=lr.uniform(.28,.42)*scale
+   tube(hair,xyz(x+s*length*.2*u,eY(x,z)+fc.LID_EDGE-.03+u*length*.75,z-.01-.4*length*u*u),[.01,.007,.002],n=4,cap=False)
 from scipy.ndimage import gaussian_filter1d
 part('02 Barba y bigote',geo.D,geo.M)
 bt=PC([0,.15,.28,.37,.49,.64,.9,1.13,1.29,1.44,1.51,1.68],[-8,-8.18,-8.77,-8.4,-6.84,-6.03,-5.28,-4.28,-2.48,.32,-.07,-6.37])

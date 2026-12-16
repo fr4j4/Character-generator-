@@ -140,7 +140,7 @@ class Basic(unittest.TestCase):
                 self.assertLess(np.abs(face.field(name, eyes, 'Piel')).max(), 1e-3)
             if name.startswith('eyeBlink'):
                 self.assertEqual(np.abs(face.field(name, mouth, 'Piel')).max(), 0)
-                self.assertEqual(np.abs(face.field(name, brow, 'Piel')).max(), 0)
+                self.assertLess(np.abs(face.field(name, brow, 'Piel')).max(), 1e-6)
         # Cada lado actúa sobre su propio ojo y su propia comisura (izquierda = +x).
         blink = face.field('eyeBlinkLeft', np.array([[3.12, 8.3, .6], [-3.12, 8.3, .6]]), 'Piel')
         self.assertLess(blink[0, 2], -.3)
@@ -159,7 +159,7 @@ class Basic(unittest.TestCase):
             zu, zl = face.lids(np.array(e))
             p = np.array([[3.12+e, 8.3, float(zu)], [3.12+e, 8.3, float(zl)]])
             moved = p[:, 2]+face.field('eyeBlinkLeft', p, 'Piel')[:, 2]
-            np.testing.assert_allclose(moved, zl+.3*(zu-zl), atol=1e-9)
+            np.testing.assert_allclose(moved, zl+.12*(zu-zl), atol=1e-9)
 
 
 class Expressions(unittest.TestCase):

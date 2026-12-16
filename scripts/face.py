@@ -66,6 +66,63 @@ def lids(e):
     return (.494+.071*st)*st+base, -(.494-.071*st)*st+base
 
 
+# ---------------------------------------------------------------- párpados (solo con rig básico)
+LID_EDGE = .17  # arista anterior del borde libre, delante del globo (cm)
+
+
+def lid_extent(t):
+    """Ancho del anillo de párpado desde el contorno: 1,25 arriba, 1 abajo, ,65 lateral, ,45 medial."""
+    c, sn = cos(t), sin(t)
+    return np.where(sn > 0, 1.25, 1.)*sn*sn+np.where(c > 0, .65, .45)*c*c
+
+
+def _crease(t, crease):
+    return np.maximum(.48+1.65*(crease-1), .2)*np.maximum(sin(t), 0)
+
+
+def _lid_y(s, t, d, xx, zz, front, crease):
+    """Profundidad del anillo a la distancia d (cm) del borde, por sector."""
+    E = lid_extent(t)
+    f = d/E
+    S = smooth(f)
+    up = smooth(sin(t)*4)
+    low = smooth(-sin(t)*4)
+    # Pretarsal sobre el globo (+.17 a +.13 arriba, +.17 a +.08 abajo) que se funde con la cara.
+    on_globe = eY(s, xx, zz)+LID_EDGE-up*.04*smooth(d/.42)-low*.09*smooth(d/.35)
+    fr = front(xx, zz)
+    y = (1-S)*on_globe+S*fr
+    dc = _crease(t, crease)
+    y = y-.11*up*g((d-dc)/.09)+.10*(1+.4*cos(t))*up*g((d-dc-.24)/.2)
+    y = y-.06*(1-.5*cos(t))*low*g((d-.6)/.15)
+    # Nunca por debajo de la piel de la cara (máximo suave): el anillo baja hasta ella y la toca en
+    # tangente, sin canto, y su borde exterior queda apenas debajo.
+    a, b, k = y-fr, .006, .03
+    lift = (a+b+sqrt((a-b)**2+k*k))/2
+    return fr+lift*(1-smooth((f-.7)/.3))-.012*smooth((f-.85)/.15)
+
+
+def lid_ring(s, t, front, crease=1.):
+    """Superficie del párpado: borde libre con grosor y anillo hasta la cara. t: (1, n) ángulos."""
+    x0, z0 = eye(s, t)
+    E = lid_extent(t)
+    rows = []
+    for y_off in (.06, .15):  # cara interna del borde (sobre el globo) y canto redondeado
+        rows.append((x0, eY(s, x0, z0)+y_off, z0))
+    for d in np.concatenate(([.025], np.linspace(.06, 1, 18)))[:, None]*E:
+        f = d/E
+        xx, zz = x0+s*d*cos(t), z0+d*sin(t)
+        rows.append((xx, _lid_y(s, t, d, xx, zz, front, crease), zz))
+    return tuple(np.concatenate([np.broadcast_to(r[i], x0.shape) for r in rows]) for i in range(3))
+
+
+def lid_crease_line(s, t, front, crease=1.):
+    """Fondo del surco palpebral superior (línea de sombra)."""
+    x0, z0 = eye(s, t)
+    d = _crease(t, crease)
+    xx, zz = x0+s*d*cos(t), z0+d*sin(t)
+    return xx, _lid_y(s, t, d, xx, zz, front, crease), zz
+
+
 # ---------------------------------------------------------------- interior de la boca
 # Dientes por lado, del incisivo central al primer molar: ancho, alto y espesor (cm, adulto medio).
 UPPER_TEETH = ((.86, 1.05, .62), (.66, .9, .55), (.76, 1., .7), (.7, .82, .75), (.68, .78, .75), (1., .7, .9))
@@ -162,18 +219,58 @@ def _side(s, x):
     return smooth((s*x+.4)/.8)
 
 
-def _blink(s, p):
+def _blink(s, p, material='Piel', crease=1.):
+    """Cierre del párpado: la placa tarsal baja rígida hasta un 12 % de la apertura, la piel sobre el
+    pliegue se despliega (no se estira), el borde inferior sube poco y va hacia medial, el párpado cerrado
+    sigue la curvatura del globo y de la córnea, y las pestañas giran hacia abajo."""
     x, y, z = p.T
     e = s*x-3.12
     zu, zl = lids(e)
-    zm = zl+.3*(zu-zl)
+    zm = zl+.12*(zu-zl)
+    # Las pestañas del canto lateral salen más allá del contorno: las sigue un peso más ancho.
+    wx = smooth(((2.9 if material == 'Cabello' else 2.4)-abs(e))/(.6 if material == 'Cabello' else .9))
+    d, dl = z-zu, zl-z
+    upper = z >= zm
+    w_up = 1-.65*smooth((d-.4)/.35)-.35*smooth((d-.65)/.4)
+    w_low = 1-smooth(dl/.6)
+    w = np.where(upper, w_up, w_low)*wx
+    dz = np.where(upper, zm-zu, zm-zl)*w
+    dx = np.where(upper, 0., -s*.08*w)
+    frac = w*clip((zu-zl)/.5, 0, 1)
+    zn = z+dz
+    r = sqrt((x-s*3.08)**2+(zn-.085)**2)
+    # Conserva la distancia de cada punto al globo mientras baja.
+    dy = (eY(s, x, zn)-eY(s, x, z))*frac+(.05+.07*g(r/.55)+.07*smooth((abs(e)-.8)/.6))*frac
+    # Lo que termina sobre la abertura queda delante del globo (en los cantos el anillo estaba más atrás).
+    zun, zln = lids(e)
+    over = (zn > zln-.05) & (zn < zun+.05)
+    floor = eY(s, x, zn)+.1+.07*g(r/.55)
+    dy = dy+np.maximum(0, floor-(y+dy))*smooth((frac-.3)/.4)*over
+    # El pliegue se despliega: el surco se rellena y el rodete orbitario se desinfla.
+    dc = max(.48+1.65*(crease-1), .2)*sqrt(clip(1-(e/1.49)**2, 0, 1))
+    dy += np.where(upper, .09*g((d-dc)/.09)-.05*g((d-dc-.24)/.2), 0.)*wx*(1-smooth((d-.95)/.15))
+    if material == 'Cabello':
+        h = np.maximum(y-(eY(s, x, z)+LID_EDGE-.03), 0)
+        near = wx*np.where(upper, (1-smooth((d-.6)/.2))*(d > -.1), (1-smooth((dl-.5)/.2))*(dl > -.1))
+        dz += np.where(upper, -.75*h, .3*h)*near
+        dy += np.where(upper, -.2*h, 0.)*near
+    return np.column_stack((dx, dy, dz))
+
+
+def _wide(s, p, crease=1.):
+    """Ojos muy abiertos: sube solo el pretarsal y se esconde bajo el pliegue; el inferior baja algo."""
+    x, y, z = p.T
+    e = s*x-3.12
+    zu, zl = lids(e)
+    mid = (zu+zl)/2
     wx = smooth((2.4-abs(e))/.9)
-    up = (zm-zu)*(1-smooth((z-zu)/1.))
-    low = (zm-zl)*(1-smooth((zl-z)/.6))
-    dz = np.where(z >= zm, up, low)*wx
-    # Fracción recorrida: el párpado sigue la curvatura del globo y queda por delante de él.
-    frac = np.where(z >= zm, 1-smooth((z-zu)/1.), 1-smooth((zl-z)/.6))*wx*clip((zu-zl)/.5, 0, 1)
-    dy = (eY(s, x, z+dz)-eY(s, x, clip(z, zl, zu)))*frac+.15*frac
+    d, dl = z-zu, zl-z
+    top = smooth((z-mid)/.25)
+    frac = (1-smooth((d-.3)/.3))*top*wx
+    dz = .28*frac-.04*(1-smooth(dl/.4))*(1-top)*wx
+    dy = (eY(s, x, clip(z+dz, zl, zu+.3))-eY(s, x, clip(z, zl, zu+.3)))*frac
+    dc = max(.48+1.65*(crease-1), .2)*sqrt(clip(1-(e/1.49)**2, 0, 1))
+    dy += (-.05*g((d-dc)/.09)+.03*g((d-dc-.24)/.2))*top*wx
     return np.column_stack((np.zeros_like(z), dy, dz))
 
 
@@ -183,19 +280,6 @@ def _brow(p, centre, spread, amount, s=None, pull=0.):
     zf = smooth((z-.55)/.7)*(1-smooth((z-2.2)/3.5))*smooth((y-3)/3)
     w = g((abs(x)-centre)/spread)*zf*(1 if s is None else _side(s, x))
     return np.column_stack((-pull*np.sign(x)*w, .08*np.sign(amount)*w, amount*w))
-
-
-def _wide(s, p):
-    """Párpado superior que sube sobre el globo (deja ver esclerótica sobre el iris)."""
-    x, y, z = p.T
-    e = s*x-3.12
-    zu, zl = lids(e)
-    mid = (zu+zl)/2
-    wx = smooth((2.4-abs(e))/.9)
-    frac = (1-smooth((z-zu)/1.2))*smooth((z-mid)/.25)*wx
-    dz = .28*frac
-    dy = (eY(s, x, clip(z+dz, zl, zu+.2))-eY(s, x, clip(z, zl, zu+.2)))*frac
-    return np.column_stack((np.zeros_like(z), dy, dz))
 
 
 def _corner(s, p):
@@ -224,7 +308,7 @@ def _pucker(p):
     return np.column_stack((-.5*x*w, .8*w, .15*(z+6.7)*w))
 
 
-def field(name, p, material):
+def field(name, p, material, crease=1.):
     """Desplazamiento (N,3) del morfo `name` en puntos locales de origen del material dado."""
     if material in EYEBALL:
         return np.zeros((len(p), 3))
@@ -233,9 +317,9 @@ def field(name, p, material):
         return np.zeros((len(p), 3))
     s = 1 if name.endswith('Left') else -1
     if name.startswith('eyeBlink'):
-        return _blink(s, p)
+        return _blink(s, p, material, crease)
     if name.startswith('eyeWide'):
-        return _wide(s, p)
+        return _wide(s, p, crease)
     if name == 'browInnerUp':
         return _brow(p, 1.7, 1.5, .8, pull=.1)
     if name.startswith('browDown'):
@@ -298,7 +382,7 @@ def attach(face, section, material, source, neutral, recipe, chain):
     face['jaw'][key] = jaw_weights(material, p).round(3).tolist()
     found = {}
     for name in MORPHS:
-        d = field(name, p, material)
+        d = field(name, p, material, recipe.get('lid_crease', 1.))
         idx = np.flatnonzero(abs(d).max(1) > 1e-6)
         if not len(idx):
             continue
