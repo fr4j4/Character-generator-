@@ -518,7 +518,7 @@ for grip in [False]:
   ball(skin,[x,.59 if j!=3 else .43,z-.68],[kn*1.03,kn*.91,kn*1.53],n=20,h=15)
   line(skin,[[x*.46,1.54,2.06],[x*.68,1.84-.047*x*x,5.4],[x*.93,1.49-.039*x*x,7.97],[x,.97,z-.64]],[.09,.21,.29,.39],[.13,.17,.18,.26],n=10,ref=[1,0,0])
   if not grip:
-   a=[.13,.015,-.073,-.181][j];k=[.22,.31,.42,.52][j]
+   a=[.27,.03,-.15,-.29][j];k=[.22,.31,.42,.52][j]
    points=[[x*.92,.02,z-1.15],[x,.06,z+.45],[x+a*2,-.13-k,z+.27*length],[x+a*3,-k*3.68,z+.51*length],[x+a*4,-.58-k*5.64,z+.73*length],[x+a*4.15,-1.46-k*6.02,z+.88*length],[x+a*4.36,-2.26-k*6.51,z+.96*length]]
    points=[q if i<2 else A(points[1])+(A(q)-points[1])*scales[j] for i,q in enumerate(points)]
   else:
