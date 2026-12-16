@@ -1,0 +1,32 @@
+# Control de calidad y extensión
+
+## Presupuesto por personaje
+
+- Para un humano lejano partir con 15.000 a 30.000, para distancia media 45.000 a 90.000 y para primeros planos 150.000 a 400.000. En una solicitud de detalle máximo usar 3.000.000 como techo inicial. Respetar siempre el objetivo explícito y distinguir máximo por personaje de máximo del lote. Si se da un total de escena repartirlo primero.
+- El mínimo automático es 10.000. Por debajo de ese valor crear una copia de trabajo de la malla, simplificar mechones, costuras, dedos lejanos, interior y accesorios, preservar los bucles de flexión y volver a medir. Conservar ojos, manos y silueta legibles a la distancia de uso. Reducir materiales y llamadas de dibujo por separado si el destino es una multitud.
+- Interpretar una cifra sin indicación de exactitud como techo. Si se pide una cantidad exacta medir el déficit sobre el GLB final y ajustar detalle visible localizado. Declarar cualquier diferencia. Evitar vértices duplicados, caras invisibles y subdivisión sin efecto.
+- Para `--build` admitir 0.85–1.17, para `--face` 0.90–1.10, para `--jaw` 0.87–1.12 y para `--nose` 0.80–1.20. Revisar la unión de mandíbula y cuello en los extremos. La semilla va de 0 a 4294967295.
+
+## Comprobar el rig
+
+El generador calcula 53 huesos, incluidos Root, Hips, columna, cuello, cabeza, clavículas, brazos, manos, tres segmentos por dedo, piernas, pies y puntas. Mantener la escala en metros, el origen en el suelo y la orientación glTF estándar. El lado Left corresponde a la izquierda del personaje.
+
+El control lee los accesores del GLB final y comprueba presupuesto, triángulos indexados, normales y coordenadas finitas, jerarquía, matrices de enlace invertibles, hasta cuatro influencias, pesos normalizados y cobertura de huesos salvo Root. Con demo también comprueba curvas variables. Los controles numéricos no detectan todas las intersecciones.
+
+Para validar en Godot 4, fijar MODEL y SKILL a rutas absolutas. Utilizar un proyecto temporal limpio. Omitir el último argumento si no hay demo.
+
+```bash
+CHECK=$(mktemp -d)
+printf 'config_version=5\n' > "$CHECK/project.godot"
+godot --headless --path "$CHECK" --script "$SKILL/scripts/check_godot.gd" -- "$MODEL" --demo
+```
+
+Comprobar que el motor devuelve OK. El script abre el GLB, recuenta triángulos y comprueba el vínculo con Skeleton3D. Si hay un clip de diagnóstico, lo adelanta y comprueba el giro del antebrazo. Para una acción distinta modificar esa comprobación en una copia según el hueso que deba moverse. Verificar en el destino antes de prometer compatibilidad con un sistema de retargeting concreto.
+
+## Recuperación y variantes fuera de plantilla
+
+- Si la salida existe, usar una carpeta nueva y conservar la versión aprobada. Si el proceso falla, revisar el mensaje final. No marcar completo un GLB sin pesos, sin validar o por encima del máximo.
+- Si cambia la silueta al simplificar, reservar más caras para la zona afectada y compensar en adornos dentro del mismo máximo. Si el cráneo atraviesa el pelo, corregir la separación local del casquete y su prioridad. Si al doblar una extremidad se separa la ropa, ajustar los pesos de ambas superficies y volver a probar.
+- Trabajar sobre una copia del generador para un proyecto específico. En geometry.py se definen los perfiles interpolados, tubos, anillos, materiales y escala. human.py construye cada sección en centímetros, con Z vertical y el frente en +Y antes de la conversión a Blender. Conservar los identificadores de sección al reemplazar geometría. Modelar volumen y contorno antes de costuras, uñas, pelo y vello. Usar fotos y cotas del pedido cuando existan.
+- Para cambiar la anatomía, mover conjuntamente articulaciones, mallas y ropa. Ajustar la silueta desde frente y perfil, la posición de ojos y manos, anchura de hombros y pelvis, flexión de rodillas y apoyo de ambos pies. Crear prendas nuevas sobre el cuerpo en reposo, con holgura en codo, axila e ingle. Para un objeto en la mano, crear una pieza rígida ligada a Hand y animar el agarre desde reposo. No congelar la pose en el esqueleto de enlace.
+- En rig.py mantener nombres y padres estables. Actualizar puntos de anclaje y zonas de mezcla. Para dedos conservar cada cadena en la falange correspondiente. En export.py medir después de modificadores y antes de exportar. En verify.py verificar el GLB terminado. Reabrir la escena, revisar reposo, máxima flexión y vuelta a reposo. Usar el render de la geometría final en toda comparación.

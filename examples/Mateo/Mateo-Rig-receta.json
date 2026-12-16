@@ -1,0 +1,22 @@
+{
+  "name": "Mateo-Rig",
+  "seed": 42,
+  "height": 181,
+  "build": 1.0,
+  "face": 1.0,
+  "jaw": 1.0,
+  "nose": 1.0,
+  "cut": "swept",
+  "beard": true,
+  "watch": true,
+  "skin": "c48260",
+  "hair": "251a19",
+  "eyes": "6b492e",
+  "shirt": "245051",
+  "tee": "eddfc6",
+  "pants": "966042",
+  "triangles": [
+    120000,
+    30000
+  ]
+}

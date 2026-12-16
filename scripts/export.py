@@ -1,0 +1,114 @@
+import bpy,sys,math,os,gzip,json,numpy as np
+from pathlib import Path
+sys.dont_write_bytecode=True
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import rig
+from mathutils import Vector
+args=sys.argv[sys.argv.index('--')+1:];fn=args[0]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+sc=bpy.context.scene
+sc.render.engine='CYCLES';sc.cycles.samples=int(os.getenv('SAMPLES','5'));sc.cycles.use_denoising=False;sc.cycles.max_bounces=4;sc.cycles.diffuse_bounces=2;sc.cycles.glossy_bounces=2
+sc.render.resolution_percentage=100;sc.render.image_settings.file_format='PNG';sc.view_settings.view_transform='AgX';sc.view_settings.look='AgX - Medium High Contrast';sc.view_settings.exposure=-.16
+world=bpy.data.worlds.new('Luz ambiental');sc.world=world;world.use_nodes=True;world.node_tree.nodes.get('Background').inputs[0].default_value=(.49,.55,.67,1);world.node_tree.nodes.get('Background').inputs[1].default_value=.37
+def color(hex):return [((int(hex[i:i+2],16)/255+.055)/1.055)**2.4 for i in [0,2,4]]+[1]
+def make(k,c,r,met,bump):
+ m=bpy.data.materials.new(k);m.diffuse_color=color(c);m.use_nodes=True;nodes=m.node_tree.nodes;link=m.node_tree.links.new;bs=nodes.get('Principled BSDF')
+ bs.inputs['Base Color'].default_value=color(c);bs.inputs['Roughness'].default_value=r;bs.inputs['Metallic'].default_value=met
+ if k=="Piel":bs.inputs["Subsurface Weight"].default_value=.08;bs.inputs["Subsurface Scale"].default_value=.003
+ if k=="Reflejo":bs.inputs['Emission Color'].default_value=color(c);bs.inputs['Emission Strength'].default_value=1.6
+ if bump:
+  tex=nodes.new('ShaderNodeTexNoise');tex.location=(-600,-200);tex.inputs['Scale'].default_value=1450 if bump<.2 else 950;tex.inputs['Detail'].default_value=3
+  uv=nodes.new('ShaderNodeTexCoord');uv.location=(-850,-200);link(uv.outputs['Object'],tex.inputs[0])
+  b=nodes.new('ShaderNodeBump');b.location=(-240,-230);b.inputs['Distance'].default_value=.00028;b.inputs['Strength'].default_value=bump;link(tex.outputs['Fac'],b.inputs['Height']);link(b.outputs[0],bs.inputs['Normal'])
+ return m
+
+cap=int(args[1]);demo=bool(int(args[2]));sc.cycles.samples=int(args[3])
+with gzip.open('data.gz','rt') as file:recipe,mats,objs,digits=json.load(file)
+mt={k:make(k,*v) for k,v in mats.items()}
+root=bpy.data.collections.new('Personaje');sc.collection.children.link(root)
+height=recipe['height']*.01
+max_z={'swept':180.75,'short':179.88,'bald':178.65}[recipe['cut']]
+scale=np.array([recipe['build'],-1,1])*height/max_z
+parts=[]
+def tri(ob):
+ return sum(len(p.vertices)-2 for p in ob.data.polygons)
+def select(ob):
+ bpy.context.view_layer.objects.active=ob
+ ob.select_set(True)
+def reduce_mesh(ob,ratio):
+ select(ob)
+ mod=ob.modifiers.new('Presupuesto','DECIMATE')
+ mod.ratio=ratio;mod.use_collapse_triangulate=True
+ bpy.ops.object.modifier_apply(modifier=mod.name)
+ ob.select_set(False)
+for s,k,v,f in objs:
+ if cap<24000 and (k in ('Hilo','Costura de sarga','Pespunte','Pliegues','Miel','Vista','Interior del puño','Sombra','Cuero vivo') or (s[:2]=='08' and k in ('Ribete','Acero'))):continue
+ if cap<50000 and k in ('Borde ungueal','Nudillos','Hilo','Interior del puño'):continue
+ if cap<22000 and (s[:2]=='11' and k not in ('Cuero','Acero','Esfera') or k in ('Pespunte','Cuero vivo','Costura de sarga','Pliegues')):continue
+ coll=bpy.data.collections.get(s)
+ if not coll:coll=bpy.data.collections.new(s);root.children.link(coll)
+ mesh=bpy.data.meshes.new(s+' · '+k)
+ mesh.from_pydata((np.array(v)*scale).tolist(),[],f);mesh.flip_normals();mesh.update()
+ mesh.materials.append(mt[k]);ob=bpy.data.objects.new(mesh.name,mesh);coll.objects.link(ob)
+ if s.startswith('10') and k=='Piel':
+  select(ob)
+  mesh.remesh_voxel_size=np.clip(.0017*(90000/cap)**.37,.00059,.0023)*height/1.81
+  bpy.ops.object.voxel_remesh()
+  m=ob.modifiers.new('Pulido','SMOOTH');m.factor=.62;m.iterations=4
+  bpy.ops.object.modifier_apply(modifier=m.name)
+  ob.select_set(False)
+ parts.append((ob,s,k))
+# Allocate more faces to facial landmarks and articulated regions than to small trim.
+counts=np.array([tri(ob) for ob,s,k in parts])
+priorities=np.array([{'01':1.7,'02':.7,'03':.73,'04':.5,'05':.75,'06':1.04,'07':1.15,'08':.62,'09':1.1,'10':.44 if k=='Piel' else .36,'11':.38}[s[:2]] for ob,s,k in parts])
+if cap<32000:
+ for i,(ob,s,k) in enumerate(parts):
+  if s.startswith('03') and k=='Cabello':priorities[i]=2.55
+  if s.startswith('01') and k=='Piel':priorities[i]=1.15
+  if s.startswith('10') and k=='Piel':priorities[i]=.21
+  if s.startswith('06') and k=='Sarga verde petróleo':priorities[i]=2.1
+if sum(counts)>cap:
+ low,high=0,5
+ for _ in range(32):
+  mid=(low+high)/2
+  if np.minimum(counts,np.maximum(28,counts*priorities*mid)).sum()>cap*.99:high=mid
+  else:low=mid
+ for (ob,_,_),count,p in zip(parts,counts,priorities):
+  ratio=max(28/count,p*low)
+  if ratio<1:reduce_mesh(ob,ratio)
+ for _ in range(4):
+  number=sum(tri(ob) for ob,s,k in parts)
+  if number<=cap:break
+  for ob,s,k in parts:
+   if tri(ob)>100:reduce_mesh(ob,cap/number*.95)
+bones=rig.skeleton(digits)
+arm=rig.rig_scene(root,bones,scale)
+for ob,s,k in parts:
+ if not len(ob.data.polygons):raise ValueError('Pieza vacía '+ob.name)
+ ob.data.polygons.foreach_set('use_smooth',[True]*len(ob.data.polygons))
+ rig.bind(ob,s,arm,bones,scale)
+rig.movement(arm,demo)
+bpy.context.view_layer.update()
+bpy.ops.export_scene.gltf(filepath=os.path.abspath(fn+'.glb'),export_format='GLB',export_yup=True,export_materials='EXPORT',export_skins=True,export_animations=demo,export_def_bones=False,export_animation_mode='ACTIONS')
+studio=bpy.data.collections.new('Estudio');sc.collection.children.link(studio)
+def aim(ob,t):ob.rotation_euler=(Vector(t)-ob.location).to_track_quat('-Z','Y').to_euler()
+def light(name,loc,energy,sz,col):
+ a=bpy.data.lights.new(name,'AREA');a.energy=energy;a.shape='DISK';a.size=sz;a.color=col;o=bpy.data.objects.new(name,a);studio.objects.link(o);o.location=loc;aim(o,(0,0,1.28))
+light('Ventana',(-2.4,-2.35,3.87),213,2.1,(1,.86,.74));light('Rebote',(2.1,-2.1,2.3),66,2,(.77,.87,1));light('Contorno',(1.6,1.25,3.2),310,1.55,(1,.86,.7))
+ca=bpy.data.cameras.new('Retrato');cam=bpy.data.objects.new('Cámara',ca);studio.objects.link(cam);sc.camera=cam;ca.type='ORTHO'
+bpy.ops.mesh.primitive_plane_add(size=200);plane=bpy.context.object;plane.name='Fondo';plane.data.materials.append(make('Estudio','b4b6b3',.84,0,0));sc.collection.objects.unlink(plane);studio.objects.link(plane)
+def shot(x,y,z,a,b,size,w,h):
+ t=Vector((x/100,-y/100,z/100));a,b=math.radians(a),math.radians(b);cam.location=t+4*Vector((math.sin(a)*math.cos(b),-math.cos(a)*math.cos(b),math.sin(b)));aim(cam,t);ca.ortho_scale=size/100;sc.render.resolution_x=w;sc.render.resolution_y=h
+
+def view(angle):
+ shot(0,0,height*50,angle,4,height*116,800,1000)
+view(-12)
+for a in bpy.context.screen.areas:
+ if a.type=='VIEW_3D':
+  v=a.spaces.active;v.region_3d.view_distance=height*1.6;v.region_3d.view_location=(0,0,height/2);v.region_3d.view_rotation=cam.rotation_euler.to_quaternion();v.shading.color_type='MATERIAL';v.overlay.show_overlays=False
+studio.hide_viewport=True
+bpy.context.view_layer.objects.active=arm;arm.select_set(True)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(fn+'.blend'),compress=True)
+for suffix,angle,frame in [('frente',-12,1),('espalda',154,1)]+([('prueba',18,25)] if demo else []):
+ sc.frame_set(frame);view(angle);sc.render.filepath=os.path.abspath(fn+'-'+suffix+'.png')
+ bpy.ops.render.render(write_still=True)

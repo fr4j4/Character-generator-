@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.blend[0-9]*
+.godot/
+.DS_Store
+/salida*/
