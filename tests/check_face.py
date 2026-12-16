@@ -1,0 +1,65 @@
+"""blender -b character.blend --python-exit-code 1 -P tests/check_face.py -- salida.json
+
+Inspecciona un personaje con rig facial: huesos, morfos, pesos de mandíbula, apertura de la
+boca, interior de la boca detrás de la piel y párpados cerrados sobre los globos oculares."""
+import bpy, bmesh, json, sys
+import numpy as np
+from mathutils.bvhtree import BVHTree
+from mathutils import Vector
+
+EYEBALL = ('Esclerótica', 'Avellana', 'Limbo', 'Miel', 'Pupila', 'Reflejo')
+out = {}
+rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+out['bones'] = len(rig.data.bones)
+out['parents'] = {n: rig.data.bones[n].parent.name for n in ('Jaw', 'LeftEye', 'RightEye')}
+meshes = {o.name: o for o in bpy.data.objects if o.type == 'MESH'}
+skin = meshes['01 Rostro · Piel']
+out['morphs'] = [k.name for k in skin.data.shape_keys.key_blocks][1:]
+jaw = skin.vertex_groups['Jaw'].index
+weights = [g.weight for v in skin.data.vertices for g in v.groups if g.group == jaw]
+out['jaw_max'] = max(weights)
+out['jaw_vertices'] = len(weights)
+out['lip_groups'] = {k: sorted(g.name for g in meshes['01 Rostro · '+k].vertex_groups) for k in ('Labio', 'Bermellón')}
+out['has_interior'] = all('01 Rostro · '+k in meshes for k in ('Boca', 'Dientes'))
+lips = np.array([v.co[:] for k in ('Labio', 'Bermellón') for v in meshes['01 Rostro · '+k].data.vertices])
+centre = (lips.min(0)+lips.max(0))/2
+bm = bmesh.new(); bm.from_mesh(skin.data)
+out['mouth_boundary_edges'] = sum(1 for e in bm.edges if e.is_boundary and all(abs(v.co.x-centre[0]) < .03 and abs(v.co.z-centre[2]) < .02 for v in e.verts))
+
+def pose(jaw_open=0., blink=0.):
+    for k in skin.data.shape_keys.key_blocks:
+        if k.name.startswith('eyeBlink'):k.value = blink
+    for b, a in (('Jaw', np.deg2rad(jaw_open)),):
+        rig.pose.bones[b].rotation_mode = 'XYZ'; rig.pose.bones[b].rotation_euler = (a, 0, 0)
+    bpy.context.view_layer.update()
+    return bpy.context.evaluated_depsgraph_get()
+
+def covered(graph, names, extra=()):
+    """(fraction, poking) of the given meshes: covered by the skin in front of them (forward = -Y), and vertices in front of the skin."""
+    verts, polys = [], []
+    for name in ('01 Rostro · Piel', *extra):
+        ev = meshes[name].evaluated_get(graph)
+        base = len(verts)
+        verts += [(ev.matrix_world @ v.co)[:] for v in ev.data.vertices]
+        polys += [tuple(base+i for i in p.vertices) for p in ev.data.polygons]
+    tree = BVHTree.FromPolygons(verts, polys)
+    total = hidden = 0
+    poking = []
+    for name in names:
+        ev = meshes[name].evaluated_get(graph)
+        for v in ev.data.vertices:
+            p = ev.matrix_world @ v.co
+            total += 1
+            # The lids meet along a line: a vertex on it counts as covered if the skin is 2 mm above or below.
+            if any(tree.ray_cast(p+Vector((0, 0, dz)), Vector((0, -1, 0)))[0] is not None for dz in (0, .002, -.002)):hidden += 1
+            else:poking.append(name)
+    return hidden/total, poking
+
+eyes = [n for n in meshes if n.startswith('01 Rostro') and n.split(' · ')[1] in EYEBALL]
+inner = ['01 Rostro · Boca', '01 Rostro · Dientes']
+g = pose()
+out['interior_covered'] = covered(g, inner, ('01 Rostro · Labio', '01 Rostro · Bermellón'))[0]
+g = pose(jaw_open=18, blink=1)
+out['eyes_covered_blink_jaw18'], out['eyes_poking'] = covered(g, eyes)
+g = pose(jaw_open=0, blink=0)
+print('FACECHECK ' + json.dumps(out))
