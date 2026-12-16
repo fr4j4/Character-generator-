@@ -96,7 +96,7 @@ def _lid_y(s, t, d, xx, zz, front, crease):
     fr = front(xx, zz)
     y = (1-S)*on_globe+S*fr
     dc = _crease(t, crease)
-    y = y-.11*up*g((d-dc)/.09)+.10*(1+.4*cos(t))*up*g((d-dc-.24)/.2)
+    y = y-.13*up*g((d-dc)/.09)+.10*(1+.4*cos(t))*up*g((d-dc-.24)/.2)
     y = y-.06*(1-.5*cos(t))*low*g((d-.6)/.15)
     # Nunca por debajo de la piel de la cara (máximo suave): el anillo baja hasta ella y la toca en
     # tangente, sin canto, y su borde exterior queda apenas debajo.
@@ -117,14 +117,6 @@ def lid_ring(s, t, front, crease=1.):
         xx, zz = x0+s*d*cos(t), z0+d*sin(t)
         rows.append((xx, _lid_y(s, t, d, xx, zz, front, crease), zz))
     return tuple(np.concatenate([np.broadcast_to(r[i], x0.shape) for r in rows]) for i in range(3))
-
-
-def lid_crease_line(s, t, front, crease=1.):
-    """Fondo del surco palpebral superior (línea de sombra)."""
-    x0, z0 = eye(s, t)
-    d = _crease(t, crease)
-    xx, zz = x0+s*d*cos(t), z0+d*sin(t)
-    return xx, _lid_y(s, t, d, xx, zz, front, crease), zz
 
 
 # ---------------------------------------------------------------- interior de la boca

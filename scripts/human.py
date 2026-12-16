@@ -85,8 +85,7 @@ for s in [-1,1]:
   grid(skin,xyz(xx,yy,zz),True,False,s==-1)
   for a,b,k,w in [(0,pi,hair,[.01,.05,.045,.018]),(pi,2*pi,blush,[.012,.025,.014])]:
    x,z=eye(L(a,b,38));tube(k,xyz(x,eY(x,z)+fc.LID_EDGE-.01,z),w,n=8)
-  # Crease: a thin shadow line at the bottom of the groove.
-  t2=L(.25,2.95,40);cx,cy,cz=fc.lid_crease_line(s,t2,front,recipe['lid_crease']);tube(crease,xyz(cx,cy+.004,cz),[.004,.011,.009,.003],n=5)
+  # No drawn crease line: the groove in the ring (fc._lid_y) shades the real lid crease.
  else:
   x,z=eye(t);y=eY(x,z);f=L(0,1,15)[:,None];xx=x+s*.89*f*cos(t);zz=z+f*(.88*sin(t))
   yy=(1-smooth(f))*(y+.028)+smooth(f)*(front(xx,zz)-.055)+.13*sin(pi*f)+.067*g((f-.15)/.15)
