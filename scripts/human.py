@@ -4,14 +4,16 @@ from features import ear_points
 from anatomy import legs, TOE_OUT, leg_gain, fit_arm, fit_sleeve, WRIST, ELBOW
 import geometry as geo
 import clothes
+import face as fc
 feminine=recipe['sex']=='female'
+basic=recipe.get('face_rig','none')=='basic'
 
 skin=mat('Piel','c48260',.53,0,.09); blush=mat('Pómulo','ba7255',.56,0,.08); crease=mat('Pliegues','985138')
 lip=mat('Labio','aa574a',.47);rose=mat('Bermellón','bc6759',.45)
 ink=mat('Comisuras','4a211e');black=mat('Pupila','140f12',.25)
 white=mat('Esclerótica','e3d4c2',.25);shine=mat('Reflejo','fff9eb',.12)
 iris=mat('Avellana','6b492e',.28);dark=mat('Limbo','32201a',.27);honey=mat('Miel','a16c35',.37)
-hair=mat('Cabello','251a19',.49,0,.14);lock=mat('Mechones','33231e',.49,0,.14);glint=mat('Castaño','463029',.51);tip=mat('Puntas','583e2f',.5)
+hair=mat('Cabello','251a19',.49,0,.14);lash=mat('Pestañas','251a19',.49,0,.14);lock=mat('Mechones','33231e',.49,0,.14);glint=mat('Castaño','463029',.51);tip=mat('Puntas','583e2f',.5)
 beard=mat('Barba','36231f',.67,0,.25);stubble=mat('Sombra de barba','734533',.67,0,.25)
 steel=mat('Acero','a5a4a0',.29,.82);brass=mat('Latón','c99053',.32,.73)
 
@@ -32,7 +34,13 @@ def front(x,z):
 def skull(t,z):
  w,c,d=np.moveaxis(prof(z),-1,0);x=w*sin(t);y=c+d*np.where(cos(t)>0,sqrt(clip(1-abs(sin(t))**2.55,0,1)),cos(t))+detail(x,z)*smooth(cos(t)*4)
  return xyz(x,y,z)
-grid(skin,skull(polar(240)[None,:],L(-11.8,11.65,215)[:,None]),True,True,True)
+if basic:
+ # Full-density skin so the mouth opening exists at every LOD.
+ T=polar(240)[None,:];P=skull(T,L(-11.8,11.65,215)[:,None])
+ # The skin under each lid ring sinks out of the way: only the ring is seen there, in every pose.
+ P[...,1]-=sum(fc.lid_sink(s,P[...,0],P[...,2]) for s in (1,-1))*(cos(T)>0)
+ grid(skin,P,True,True,True,thin=False,drop=fc.mouth_hole(P[...,0],P[...,2],cos(T)>.3))
+else:grid(skin,skull(polar(240)[None,:],L(-11.8,11.65,215)[:,None]),True,True,True)
 def on(x,z,off=.02):return xyz(x,front(x,z)+off,z)
 for s in [-1,1]:
  # nostrils, alar folds
@@ -54,24 +62,50 @@ for s in [-1,1]:
   for j in range(first,len(chunks)):
    chunks[j]=ear_points(chunks[j],recipe)
  # eye surface and eyelids
- def eye(t,f=1):
-  dx=1.49*cos(t)*f;dz=(.494+.071*sin(t))*sin(t)*f+.083*dx-.035*dx*dx+.026
-  return s*(3.12+dx),dz
- def eY(x,z):return 8.39-.342*(s*x-3.12)**2-.29*z*z-.17*(s*x-3.12)
- t=polar(88)[None,:];x,z=eye(t,L(.001,1,16)[:,None]);grid(white,xyz(x,eY(x,z),z),True,False,s==-1)
- for k,ri,ro,bias in [(dark,.55,.63,.015),(iris,.26,.56,.023),(honey,.235,.345,.026),(black,.0001,.27,.04)]:
+ def eye(t,f=1):return fc.eye(s,t,f)
+ def eY(x,z):return fc.eY(s,x,z)
+ t=polar(88)[None,:]
+ def iris_radius(r):
   # Preserve the shared pupil/iris boundary and vary only the outer iris rings.
-  def iris_radius(r):
-   return r*(recipe['pupil_size'] if r<=.27 else recipe['iris_size'])
-  r=L(iris_radius(ri),iris_radius(ro),7)[:,None];x=s*3.08+r*cos(t);z=clip(.085+r*sin(t),-.416+.08*(x*s-3.12),.576+.08*(x*s-3.12));grid(k,xyz(x,eY(x,z)+bias+.03*(1-r),z),True,False,False)
- for dx,dz,rr in [(-.19,.28,.081),(.16,-.17,.03)]:
-  x=s*3.08+dx;z=.06+dz;ball(shine,[x,eY(x,z)+.074,z],[rr,.031,rr],n=12,h=9)
- x,z=eye(t);y=eY(x,z);f=L(0,1,15)[:,None];xx=x+s*.89*f*cos(t);zz=z+f*(.88*sin(t))
- yy=(1-smooth(f))*(y+.028)+smooth(f)*(front(xx,zz)-.055)+.13*sin(pi*f)+.067*g((f-.15)/.15)
- grid(skin,xyz(xx,yy,zz),True,False,s==-1)
- for a,b,k,w in [(0,pi,hair,[.012,.068,.057,.023]),(pi,2*pi,blush,[.019,.038,.021])]:
-  x,z=eye(L(a,b,38));tube(k,xyz(x,eY(x,z)+.067,z),w,n=8)
- t=L(.12,3.08,40);x,z=eye(t);x+=s*.46*cos(t);z+=(.48+1.65*(recipe["lid_crease"]-1))*sin(t);tube(crease,xyz(x,.43*eY(*eye(t))+.57*front(x,z)+.125,z),[.01,.036,.027,.007])
+  return r*(recipe['pupil_size'] if r<=.27 else recipe['iris_size'])
+ rings=[(dark,.55,.63,.015),(iris,.26,.56,.023),(honey,.235,.345,.026),(black,.0001,.27,.04)]
+ shines=[(-.19,.28,.081),(.16,-.17,.03)]
+ if basic:
+  # A real globe: a sphere turning on its own centre (the eye bone). The iris and pupil are concentric
+  # discs on it, so they stay round in every gaze direction and the lids never cut into them; the sclera
+  # runs far under the lids, so no gap opens when the eye turns.
+  c,Rg=fc.globe(s)
+  # The sclera reaches .38 cm past the opening in every direction and then curls back into the head.
+  cap=fc.globe_cap(s,t);f=L(.001,1,30)[:,None]
+  curl=np.concatenate([fc.on_globe(s,f*cap,t),fc.on_globe(s,cap+A([.05,.1])[:,None],t,-A([.15,.5])[:,None])])
+  grid(white,curl,True,False,s==-1)
+  for k,ri,ro,bias in rings:
+   r=L(iris_radius(ri),iris_radius(ro),7)[:,None];grid(k,fc.on_globe(s,r/Rg,t,bias+.03*(1-r)),True,False,s==-1)
+  for dx,dz,rr in shines:
+   ball(shine,fc.on_globe(s,np.hypot(dx,dz-.025)/Rg,np.arctan2(dz-.025,s*dx),.074),[rr,.031,rr],n=12,h=9)
+ else:
+  x,z=eye(t,L(.001,1,16)[:,None]);ball_y=eY(x,z)
+  grid(white,xyz(x,ball_y,z),True,False,s==-1)
+  for k,ri,ro,bias in rings:
+   r=L(iris_radius(ri),iris_radius(ro),7)[:,None];x=s*3.08+r*cos(t);z=clip(.085+r*sin(t),-.416+.08*(x*s-3.12),.576+.08*(x*s-3.12));grid(k,xyz(x,eY(x,z)+bias+.03*(1-r),z),True,False,False)
+  for dx,dz,rr in shines:
+   x=s*3.08+dx;z=.06+dz;ball(shine,[x,eY(x,z)+.074,z],[rr,.031,rr],n=12,h=9)
+ if basic:
+  # Anatomical lids: a margin with thickness, pretarsal skin over the globe, a crease groove and the
+  # orbital fold above it (upper lid only), a flat lower lid with a soft lid-cheek groove, flat corners.
+  # The ring meets the face skin tangentially, so no edge shows where it ends.
+  xx,yy,zz=fc.lid_ring(s,t,front,recipe['lid_crease'])
+  grid(skin,xyz(xx,yy,zz),True,False,s==-1)
+  for a,b,k,w in [(0,pi,lash,[.01,.05,.045,.018]),(pi,2*pi,blush,[.012,.025,.014])]:
+   x,z=eye(L(a,b,38));tube(k,xyz(x,fc.gY(s,x,z)+fc.LID_EDGE-.01,z),w,n=8)
+  # No drawn crease line: the groove in the ring (fc._lid_y) shades the real lid crease.
+ else:
+  x,z=eye(t);y=eY(x,z);f=L(0,1,15)[:,None];xx=x+s*.89*f*cos(t);zz=z+f*(.88*sin(t))
+  yy=(1-smooth(f))*(y+.028)+smooth(f)*(front(xx,zz)-.055)+.13*sin(pi*f)+.067*g((f-.15)/.15)
+  grid(skin,xyz(xx,yy,zz),True,False,s==-1)
+  for a,b,k,w in [(0,pi,hair,[.012,.068,.057,.023]),(pi,2*pi,blush,[.019,.038,.021])]:
+   x,z=eye(L(a,b,38));tube(k,xyz(x,eY(x,z)+.067,z),w,n=8)
+  t=L(.12,3.08,40);x,z=eye(t);x+=s*.46*cos(t);z+=(.48+1.65*(recipe["lid_crease"]-1))*sin(t);tube(crease,xyz(x,.43*eY(*eye(t))+.57*front(x,z)+.125,z),[.01,.036,.027,.007])
  # brows
  t=L(0,1,44)
  def brow(t):
@@ -87,17 +121,55 @@ for s in [-1,1]:
   a=R(0,.98);u=L(a,min(a+.126,1.02),6);x,z=brow(u);z+=brow_scale*R(-.32,.14)*(1-a)+L(-.03,.24*(1-a),6);tube(rng.choice([lock,hair,glint]),on(x,z,.19-.09*a),[.017,.024,.002],n=4,cap=False)
 # lips
 t=L(-1,1,93)[None,:];f=L(0,1,14)[:,None];x=2.57*t
-z=-6.72+.25*t**2+.079*g(t/.19)-.06*g((abs(t)-.45)/.33)+.08*t
+z=fc.seam(t)
 for up in [1,-1]:
  dz=(1-t**2)*(.52+.21*g((abs(t)-.23)/.17) if up==1 else .78)
  zz=z+up*dz*f
  yy=front(x,zz)+(.27*(1-f)+.24*sin(pi*f))*(1-t**2)-.015
  grid(lip if up==1 else rose,xyz(x,yy,zz),False,False,up>0)
-tube(ink,on(x,z,.288*(1-t*t))[0],[.014,.038,.046,.034,.01],n=8)
+if basic:
+ # Two thin lip edges instead of one tube across the seam: each follows its own lip when the jaw opens.
+ for up in (1,-1):tube(ink,on(.94*x,fc.seam(.94*t)+up*.03,.2*(1-t*t))[0],[.01,.02,.022,.018,.006],n=6)
+else:tube(ink,on(x,z,.288*(1-t*t))[0],[.014,.038,.046,.034,.01],n=8)
+if basic:
+ cavity=mat('Boca','2a1012',.7);teeth=mat('Dientes','e9e2cf',.3);lower=mat('Dientes inferiores','f2ebdc',.28);gum=mat('Encía','b4585a',.36);tongue=mat('Lengua','ae5257',.45)
+ behind=[]
+ def inside(p,first=0):
+  # Everything in the mouth stays behind the skin surface: y < front-.2.
+  fr=front(p[...,0],p[...,2]);p[...,1]=np.minimum(p[...,1],fr-.2);behind.append((fr-p[...,1])[first:].min());return p
+ for ap in fc.arches(front,6 if budget>=50000 else 4):
+  up=ap['side']>0
+  # Inner lip (mucosa) from the lip edge back to the vestibule, then gum and palate (or floor).
+  t=ap['t'];x=ap['lip_x'];zs=fc.seam(t);F=front(x,zs)
+  edge=xyz(x,F+.27*(1-t**2)-.015,zs);end=ap['profile'][0]
+  # The inner lip turns towards the vestibule right away, hugging the teeth: no shelf in front of them.
+  f=L(0,1,7)[:,None];mid=edge+xyz(0*x,-.5+0*x,ap['side']*.45+0*x)
+  sheet=(1-f)[...,None]**2*edge+2*(f*(1-f))[...,None]*mid+(f[...,None]**2)*end
+  grid(lip if up else rose,inside(sheet,1),False,False,up)
+  grid(gum,inside(ap['profile']),False,False,not up)
+  for c,r,ang in ap['teeth']:
+   grid(teeth if up else lower,inside(fc.tooth(c,r,ang,ap['side'])),True,True,up)
+ tg=fc.tongue(front)
+ grid(tongue,inside(tg),True,True)
+ grid(cavity,inside(fc.cavity(front)),True,False,True,thin=False)
+ geo.FACE['interior_margin']=float(min(behind))
+ geo.FACE['landmarks']={'Jaw':(A([0,.65,-1.9])+geo.D,A([0,front(0,-10.4),-10.4])+geo.D)}
+ for s,n in [(1,'Left'),(-1,'Right')]:geo.FACE['landmarks'][n+'Eye']=(fc.globe(s)[0]+geo.D,fc.globe(s)[0]+A([0,1.6,0])+geo.D)
 for s in [-1,1]:
  for i in range(min(53,budget//7000)):
   t=R(.18,2.91);x,z=eye(t);u=L(0,1,5);length=R(.18,.38)*(1-t/5)*(1+3.8*(recipe["lash_length"]-1))
-  tube(hair,xyz(x+s*length*.55*u,eY(x,z)+.055+u*length,z+.025+.42*length*u*u),[.018,.012,.003],n=4,cap=False)
+  if not basic:tube(hair,xyz(x+s*length*.55*u,eY(x,z)+.055+u*length,z+.025+.42*length*u*u),[.018,.012,.003],n=4,cap=False)
+ if basic:
+  # Real lash lengths (upper .55-.85 cm, longest in the lateral third; lower .3-.45 cm), rooted on the
+  # anterior lid edge. Own random stream: the rest of the character keeps its random draws.
+  lr=np.random.default_rng(recipe['seed']*7+(s>0));scale=1+3.8*(recipe["lash_length"]-1)
+  for i in range(min(96,budget//2500)):
+   t=lr.uniform(.12,3.02);x,z=eye(t);u=L(0,1,6);lat=smooth((s*(x-s*3.12)+.4)/1.3)
+   length=lr.uniform(.5,.62)*(.85+.4*lat)*scale;sp=lr.uniform(-.06,.06)
+   tube(lash,xyz(x+s*length*(.25+.3*lat)*u+sp*u,fc.gY(s,x,z)+fc.LID_EDGE-.02+u*length*.8,z+.01+.55*length*u*u),[.014,.01,.003],n=4,cap=False)
+  for i in range(min(40,budget//6000)):
+   t=lr.uniform(3.4,6.0);x,z=eye(t);u=L(0,1,5);length=lr.uniform(.28,.42)*scale
+   tube(lash,xyz(x+s*length*.2*u,fc.gY(s,x,z)+fc.LID_EDGE-.03+u*length*.75,z-.01-.4*length*u*u),[.01,.007,.002],n=4,cap=False)
 from scipy.ndimage import gaussian_filter1d
 part('02 Barba y bigote',geo.D,geo.M)
 bt=PC([0,.15,.28,.37,.49,.64,.9,1.13,1.29,1.44,1.51,1.68],[-8,-8.18,-8.77,-8.4,-6.84,-6.03,-5.28,-4.28,-2.48,.32,-.07,-6.37])
@@ -195,7 +267,11 @@ def btn(pos,r=.71,m=I):
  t=polar(29);tube(leather2,close(xyz(.78*r*cos(t),.184,.78*r*sin(t)))@m.T+pos,.046,n=6)
  for s in [-1,1]:tube(thread,xyz([-.14,.14],.21,[s*.14,-s*.14])@m.T+pos,.035,n=6)
 part('04 Cuello')
-loft(skin,[(141,0,0,10,7),(147,0,0,8.2,6.9),(151,-.4,.6,6.29,6.15),(155,-.76,1.33,5.91,5.9),(160,-.94,2.4,6.01,6.3),(163,-1,2.7,5.47,6.24)],80)
+neck=[(141,0,0,10,7),(147,0,0,8.2,6.9),(151,-.4,.6,6.29,6.15),(155,-.76,1.33,5.91,5.9),(160,-.94,2.4,6.01,6.3),(163,-1,2.7,5.47,6.24)]
+# With the face rig the mouth opens: the neck ends under the jaw (inside the face skin), so it never shows
+# inside the mouth or through the cheeks when the jaw drops.
+if basic:neck=neck[:4]+[(157.6,-.9,1.4,5.7,5.3),(158.6,-.95,.9,4.6,4.0)]
+loft(skin,neck,80)
 part('05 Polera')
 tor=PC([88,92,98,103,110,119,126,134,140,144,147,149,151,152],[
 [0,.1,18.2,12.44],[0,.2,17.9,12.1],[0,0,17.2,11.7],[0,.24,16.62,11.56],[0,.42,15.78,11.3],[0,.43,16.65,11.56],[0,0,18.07,12.2],[0,-.24,19.45,13.06],[0,-.49,20.2,11.99],[0,-.84,19.82,10.42],[0,-.61,17.84,8.82],[0,-.22,13.75,7.99],[0,0,8.5,7.53],[0,0,7.64,7.1]])
@@ -415,22 +491,78 @@ for i,(el,wr,axis) in enumerate(zip(elbows[:1],[LW,RW],[[.44,.89,.04],[.47,.04,.
   for u in polar(12):tube(tee,o+xyz(sin(u)*A([1.54,1.84]),-.63,cos(u)*A([1.54,1.84])),.051,n=6)
   for u,r in [(.86,1.55),(-1.06,1.16)]:tube(brass,A([o+[0,-.7,0],o+[r*sin(u),-.7,r*cos(u)]]),.069,n=6)
   ball(steel,o+[2.22,0,0],[.24,.31,.34],n=12,h=9)
-nail=mat('Uñas','d79880',.37);moon=mat('Borde ungueal','e1b399',.42);wrinkle=mat('Nudillos','ad6950',.64)
+nail=mat('Uñas','dfa58f',.22);moon=mat('Borde ungueal','e1b399',.42);wrinkle=mat('Nudillos','ad6950',.64)
+HAND=dict(palm=recipe['palm_width'],girth=recipe['finger_girth'],knuckle=recipe['knuckle_size'],nail=recipe['nail_length'])
 def finger(points,r,ref,thumb=False):
  p=path(points,51)
- geo.digits.append((p[[5,22,35,50]]@geo.M.T+geo.D).tolist())
+ # Straight phalanges: the spline only sets the joints, each segment between
+ # them is a rigid bone and the bend gathers in a short rounded corner.
+ rigid=p.copy()
+ for a,b in [(5,22),(22,35),(35,50)]:
+  rigid[a:b+1]=p[a]+(p[b]-p[a])*L(0,1,b-a+1)[:,None]
+ p=np.concatenate([p[:5],gaussian_filter1d(rigid,1.6,axis=0,mode='nearest')[5:]])
+ r=r*HAND['girth']
  u=L(0,1,len(p));profile=PC([0,.13,.28,.43,.51,.63,.72,.83,.91,.964,.99,1],[1.19,1.04,.99,1.016,.954,.873,.891,.824,.78,.647,.39,.076])
  w=r*profile(u)
- tube(skin,p,w,w*.95,24,ref=ref,q=.9)
  c=unit(np.gradient(p,axis=0));b=unit(np.cross(c,ref));a=unit(np.cross(b,c))
  # nail plates
- if np.dot(b[-1],np.array([0,1,0]))<0 and not grip:b*=-1
- if thumb and not grip:pass
- k=43
- m=stack([a[k],b[k],c[k]],-1)
- pos=p[k]+b[k]*r*.667
- ball(nail,pos,[.542*r,.16*r,.77*r],m,24,14,.68)
- z=L(-.49,.49,17);tube(moon,pos+(xyz(z,.114-.19*z**2,.63-.51*z**2)*r)@m.T,.039,n=6)
+ flip=np.dot(b[-1],np.array([0,1,0]))<0 and not grip
+ if flip:b*=-1
+ # Same section as tube(), then local relief: each phalanx stays a rigid segment,
+ # the dorsal knuckles protrude, the palmar creases sink at the joints and the
+ # fingertip pad is fuller and broader than its dorsal side under the nail.
+ sign=-1 if flip else 1
+ bt=b*sign
+ i=np.arange(len(p))[:,None]
+ # Distal phalanx: wider than deep, flat under the nail, its end lifted toward
+ # the nail edge so the pad curls up to meet it instead of a centred round cap.
+ tipzone=smooth((i[:,0]-37)/7)
+ # The end tapers gently over the last centimetre, without a bulb.
+ taper=1-.13*smooth((i[:,0]-41)/9) if not thumb else 1-.22*smooth((i[:,0]-33)/15)
+ lateral=taper*(1-.04*tipzone)
+ lift=(.42*w*smooth((i[:,0]-42)/8)**1.5)[:,None]*b
+ def surface(t):
+  # Same section as tube(), then local relief: each phalanx stays a rigid segment,
+  # the dorsal knuckles protrude, the palmar creases sink at the joints.
+  cs,sn=powr(cos(t),.9),powr(sin(t),.9)
+  dorsal=sn*sign
+  relief=np.zeros((len(p),len(t)))
+  for j,amount in ([(22,.12),(35,.1)] if thumb else [(22,.15),(35,.1)]):
+   relief+=amount*HAND['knuckle']*g((i-j)/2.1)*np.maximum(dorsal,0)**2-.06*g((i-j+1)/1.3)*np.maximum(-dorsal,0)**2
+  # The pad is a long palmar dome from the distal crease up to the nail edge.
+  relief+=.16*g((i-43.5)/4.6)*np.maximum(-dorsal,0)**1.3
+  # Nail bed: the skin sinks under the plate so the remeshed skin never shows
+  # through it, and the plate's top stays flush with the surrounding skin.
+  dt=np.angle(np.exp(1j*(t-sign*pi/2)))
+  relief-=.1*smooth((i-37.6)/1.6)*smooth((47.6-i)/1.6)*smooth((.95-abs(dt))/.3)[None,:]
+  depth=np.where(dorsal[None,:]>0,1-.12*tipzone[:,None],1.)*taper[:,None]
+  return p[:,None,:]+lift[:,None,:]+(1+relief)[...,None]*(a[:,None,:]*(cs[None,:]*lateral[:,None])[...,None]*w[:,None,None]+bt[:,None,:]*(sn[None,:]*depth)[...,None]*(w*.95)[:,None,None])
+ grid(skin,surface(polar(24)),True,True)
+ # Joints, then the dorsal direction at each bone midpoint. The rig rolls each bone from it.
+ geo.digits.append((rigid[[5,22,35,50]]@geo.M.T+geo.D).tolist())
+ geo.dorsal.append((b[[13,28,42]]@geo.M.T).tolist())
+ # Nail plate: a thin shell that follows the dorsal curvature, sunk under the
+ # proximal and lateral folds, its free edge running a little past the pad.
+ from scipy.interpolate import RegularGridInterpolator as RGI
+ t0=sign*pi/2;T=L(t0-1.3,t0+1.3,105);S=surface(T);axis=p+lift
+ sample=RGI((np.arange(len(p)),T),S)
+ centre=RGI((np.arange(len(p)),),axis)
+ v=L(0,1,17)[:,None];phi=polar(20)[None,:];across=cos(phi)
+ span=1.02*(.84+.16*smooth(v/.3))
+ # The cuticle is a curve, lower at the centre than at the sides.
+ rows=37.3+9.2*v+1.6*across**2*(1-v)
+ top=sample(np.stack([rows,t0+span*across],-1))
+ out=unit(top-centre(rows[...,None]))
+ offset=.035*r-.04*r*(1-smooth(v/.16))-.035*r*smooth((abs(across)-.75)/.25)
+ shell=top+out*(offset+.011*r*sin(phi))[...,None]
+ # Free edge: continue the last row along the finger and round its corners.
+ e=L(0,1,6)[1:,None]
+ grow=(.14+.55*(HAND['nail']-1))*r
+ edge=shell[-1][None]+c[49][None,None,:]*(e*grow)[...,None]
+ edge=shell[-1][None].mean(1,keepdims=True)+(edge-shell[-1][None].mean(1,keepdims=True))*np.sqrt(np.clip(1-(e*.93)**2,0,1))[...,None]+c[49]*(e*grow)[...,None]*(1-np.sqrt(np.clip(1-(e*.93)**2,0,1)))[...,None]
+ plate=np.concatenate([shell,edge])
+ normal=np.cross(plate[8,1]-plate[8,0],plate[9,0]-plate[8,0])
+ grid(nail,plate,True,True,np.dot(normal,out[8,0])<0)
  for j in ([22,35] if not thumb else [34]):
   for dz in [-.11,.11]:
    t=L(-.7,.7,14);s=.017
@@ -447,20 +579,32 @@ for grip in [False]:
   p[:,:,2]+=(.37*sin(t)-.57*sin(t)**2)*smooth(z/8)
   p[:,:,1]+=(.1*cos(6*t)+.11*cos(4*t))*g((z-7.86)/2.74)
   return p
- loft(skin,[(-1.23,0,0,2.69,1.76),(.4,0,0,3.24,2.16),(1.9,.07,-.09,3.66,2.18),(4,.24,-.17,4.22,2.34),(6.46,.04,-.13,4.23,2),(8.53,0,-.08,4.36,1.71),(9.78,.19,-.04,4.18,1.34),(10.61,.38,-.25,3.73,.68),(10.87,.46,-.31,2.74,.1)],66,45,.78,palm)
- ball(skin,[2.21,-1.11,4.54],[2.38,1.68,3.88],rot(0,22,0),32,24)
+ pw=HAND['palm']
+ # Palm frame: +X toward the thumb, -Y palmar, +Z toward the fingers.
+ geo.hand_frame.update(palmar=(geo.M@A([0.,-1.,0.])).tolist(),radial=(geo.M@A([1.,0.,0.])).tolist(),
+                       origin=(geo.D).tolist())
+ loft(skin,[(z,x*pw,y,w*pw,d) for z,x,y,w,d in [(-1.23,0,0,2.69,1.76),(.4,0,0,3.24,2.16),(1.9,.07,-.09,3.66,2.18),(4,.24,-.17,4.22,2.34),(6.46,.04,-.13,4.23,2),(8.53,0,-.08,4.36,1.71),(9.78,.19,-.04,4.18,1.34),(10.61,.38,-.25,3.73,.68),(10.87,.46,-.31,2.74,.1)]],66,45,.78,palm)
+ ball(skin,[2.21*pw,-1.11,4.54],[2.38*pw,1.68,3.88],rot(0,22,0),32,24)
+ # Index and ring lengths diverge with the 2D:4D ratio; the middle finger keeps its length.
+ ratio=recipe['digit_ratio']**.5
+ scales=[recipe['finger_length']*ratio,recipe['finger_length'],recipe['finger_length']/ratio,recipe['finger_length']]
  for j,(x,z,length,r) in enumerate([(3.11,9.72,8.21,1.025),(.99,9.92,8.93,1.032),(-1.17,9.37,8.37,.98),(-3.21,8.73,6.83,.864)]):
-  ball(skin,[x,.59 if j!=3 else .43,z-.68],[r*1.03,r*.91,r*1.53],n=20,h=15)
+  x*=pw
+  kn=r*HAND['girth']*HAND['knuckle']
+  ball(skin,[x,.59 if j!=3 else .43,z-.68],[kn*1.03,kn*.91,kn*1.53],n=20,h=15)
   line(skin,[[x*.46,1.54,2.06],[x*.68,1.84-.047*x*x,5.4],[x*.93,1.49-.039*x*x,7.97],[x,.97,z-.64]],[.09,.21,.29,.39],[.13,.17,.18,.26],n=10,ref=[1,0,0])
   if not grip:
-   a=[.13,.015,-.073,-.181][j];k=[.22,.31,.42,.52][j]
+   a=[.27,.03,-.15,-.29][j];k=[.22,.31,.42,.52][j]
    points=[[x*.92,.02,z-1.15],[x,.06,z+.45],[x+a*2,-.13-k,z+.27*length],[x+a*3,-k*3.68,z+.51*length],[x+a*4,-.58-k*5.64,z+.73*length],[x+a*4.15,-1.46-k*6.02,z+.88*length],[x+a*4.36,-2.26-k*6.51,z+.96*length]]
+   points=[q if i<2 else A(points[1])+(A(q)-points[1])*scales[j] for i,q in enumerate(points)]
   else:
    points=[[x*.93,.04,z-1.41],[x,.07,z],[x+.06,-.59,z+1.86],[x+.1,-1.91,z+3.14],[x+.08,-3.73,z+3.43],[x+.03,-5.31,z+2.4],[x,-5.62,z+.86]]
    if j==3:points=[[a,b*.88,z+(c-z)*.84] for a,b,c in points]
   finger(points,r,[1,0,0])
  if not grip:
-  finger([[2.21,-.79,3.21],[3.94,-1.44,5.21],[4.79,-2.11,6.57],[5.26,-2.81,8.12],[5.53,-3.56,9.53],[5.45,-4.12,10.74],[5.22,-4.51,11.66]],1.26,[.33,-1,-.19],True)
+  thumb=A([[2.21,-.79,3.21],[3.94,-1.44,5.21],[4.79,-2.11,6.57],[5.26,-2.81,8.12],[5.53,-3.56,9.53],[5.45,-4.12,10.74],[5.22,-4.51,11.66]])
+  thumb=thumb[0]+(thumb-thumb[0])*recipe['thumb_length']+[2.21*(pw-1),0,0]
+  finger(thumb,1.26,[.33,-1,-.19],True)
  else:
   finger([[1.88,-.51,2.32],[3.17,-1.83,3.82],[4.27,-2.64,5.06],[4.77,-3.18,6.43],[4.99,-3.61,7.66],[4.9,-4.12,9.1],[4.51,-4.46,10.09]],1.21,[0,-1,0],True)
 fuzz=mat('Vello fino','654436',.8)

@@ -4,12 +4,14 @@ from pathlib import Path
 sys.dont_write_bytecode=True
 from controls import CONTROLS, validate, describe
 from faces import PROFILES
+from face import BONES as FACE_BONES
 from options import ITEMS,LEVELS,level,selected,GARMENTS,OUTFITS
 ROOT=Path(__file__).resolve().parent
+FACE_RIGS=('none','basic')
 DEFAULT=dict(name='Mateo',sex='male',detail='auto',seed=42,cut='swept',
              face_shape='oval',
              beard=True,watch=True,cap=False,backpack=False,purse=False,bag=False,phone=False,jewelry=False,skin='c48260',hair='251a19',eyes='6b492e',
-             shirt='245051',tee='eddfc6',pants='966042',triangles=[80000])
+             shirt='245051',tee='eddfc6',pants='966042',face_rig='none',triangles=[80000])
 DEFAULT.update({k:v[0] for k,v in GARMENTS.items()})
 DEFAULT.update({k:v.default for k,v in CONTROLS.items()})
 PRESETS={'ana':dict(name='Ana',sex='female',seed=21,height=167,build=.98,face=.98,jaw=.95,nose=.94,
@@ -66,6 +68,7 @@ def recipe(args):
  validate(c)
  if type(c['seed'])!=int or not 0<=c['seed']<=2**32-1:raise ValueError('Semilla fuera de rango')
  if c['face_shape'] not in PROFILES:raise ValueError('Usar una forma de rostro válida: '+', '.join(PROFILES))
+ if c['face_rig'] not in FACE_RIGS:raise ValueError('face_rig debe ser uno de '+', '.join(FACE_RIGS))
  if c['sex'] not in ('female','male') or c['detail'] not in LEVELS:raise ValueError('Revisar sex o detail')
  if type(c['seed'])!=int or c['cut'] not in ['swept','short','bald','ponytail'] or any(type(c[k])!=bool for k in ('beard',*ITEMS)):raise ValueError('Revisar seed, cut, beard y accesorios')
  if not isinstance(c['triangles'],list) or not c['triangles'] or any(type(n)!=int or n<10000 for n in c['triangles']):raise ValueError('Usar uno o varios máximos enteros desde 10000. Para menos, retopologizar y verificar aparte.')
@@ -83,6 +86,7 @@ def main():
  for key,value in DEFAULT.items():
   if type(value)==bool:ap.add_argument('--'+key,action=argparse.BooleanOptionalAction,default=None)
   elif key in GARMENTS:ap.add_argument('--'+key,choices=GARMENTS[key])
+  elif key=='face_rig':ap.add_argument('--face-rig',choices=FACE_RIGS,help='Rig facial: none (53 huesos) o basic (mandíbula, ojos y 31 morfos)')
   elif key=='face_shape':ap.add_argument('--face-shape',choices=PROFILES)
   elif key in CONTROLS:
    spec=CONTROLS[key]
@@ -94,15 +98,28 @@ def main():
  ap.add_argument('--portrait',action='store_true',help='Añadir retratos frontal y tres cuartos de cada nivel')
  ap.add_argument('--demo',action='store_true',help='Incluir el clip de diagnóstico en los archivos finales')
  ap.add_argument('--samples',type=int,default=8)
+ ap.add_argument('--poses',type=Path,help='Archivo JSON de clips de manos que se hornean en el GLB como pose_<nombre>')
+ ap.add_argument('--pose-presets',type=Path,nargs='+',default=[],help='Presets de mano propios; pisan a los del generador con el mismo nombre')
+ ap.add_argument('--strict',action='store_true',help='Fallar si una pose pide algo fuera de la anatomía en vez de recortarlo')
+ ap.add_argument('--list-poses',action='store_true',help='Mostrar los presets de mano')
  args=ap.parse_args()
  if args.list_controls:return describe()
+ if args.list_poses:
+  import hand
+  for name,pose in hand.load_presets(*args.pose_presets).items():print(f'{name:<12}',json.dumps(pose,ensure_ascii=False))
+  return
  if args.list_outfits:
   print('Conjunto     Superior      Inferior      Exterior     --tee   --pants --shirt')
   for name,c in OUTFITS.items():
    print(f"{name:<12} {c['top']:<13} {c['bottom']:<13} {c['outer']:<12} {c['tee']}  {c['pants']}  {c['shirt']}")
   return
  if args.out is None:ap.error('Falta --out')
- try:c=recipe(args)
+ try:
+  c=recipe(args)
+  clips={}
+  if args.poses:
+   import hand
+   clips=hand.clips(json.loads(args.poses.read_text()),c['joint_laxity'],hand.load_presets(*args.pose_presets),args.strict)
  except ValueError as e:ap.error(str(e))
  blender=shutil.which('blender')
  if not blender:raise SystemExit('Requiere Blender 4.3 en PATH')
@@ -114,6 +131,7 @@ def main():
  with tempfile.TemporaryDirectory(dir=out) as tmp:
   tmp=Path(tmp)
   (tmp/(name+'-receta.json')).write_text(json.dumps(c,indent=2))
+  if clips:(tmp/'poses.json').write_text(json.dumps(clips))
   results=[]
   for cap in c['triangles']:
    stem=name+'-'+str(cap)
@@ -123,12 +141,16 @@ def main():
    with logfile.open('w') as log:
     result=subprocess.run(cmd,cwd=tmp,stdout=log,stderr=subprocess.STDOUT)
    if result.returncode:raise SystemExit(logfile.read_text(errors='replace')[-3500:]+'\nFalló Blender')
-   report=verify(tmp/(stem+'.glb'),cap,args.demo,selected(c),level(c,cap))
+   report=verify(tmp/(stem+'.glb'),cap,args.demo,selected(c),level(c,cap),clips=list(clips))
+   report['hands']=json.loads((tmp/'hands.json').read_text())
+   report['hands']['warnings']=[w for clip in clips.values() for k in clip['keys'] for w in k.get('warnings',[])]
    report['clothes']={k:c[k] for k in GARMENTS}
    report['sex']=c['sex']
    report['face_shape']=c['face_shape']
+   report['face']=dict(rig=c['face_rig'],bones=[b for b in FACE_BONES if b in report['hierarchy']],morphs=report['morphs'].get('01 Rostro · Piel',[]))
    if results and results[0]['hierarchy']!=report['hierarchy']:raise ValueError('Jerarquía inconsistente entre LOD')
    if results and results[0]['anatomy_cm']!=report['anatomy_cm']:raise ValueError('Cambió el reposo entre LOD')
+   if results and results[0]['hands']['axes']!=report['hands']['axes']:raise ValueError('Cambiaron los ejes de la mano entre LOD')
    results.append(report)
    print(stem,report['triangles'],'triángulos',len(report['hierarchy']),'huesos',flush=True)
   (tmp/(name+'-control.json')).write_text(json.dumps(results,indent=2,ensure_ascii=False))

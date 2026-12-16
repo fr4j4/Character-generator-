@@ -118,3 +118,18 @@ Las claves con guion bajo en JSON usan un guion simple en el comando. Por ejempl
 | Contorno | `chin_cleft` | Hendidura de mentón | 0.9–1.1 |
 | Contorno | `chin_roundness` | Redondez del mentón | 0.9–1.1 |
 | Contorno | `chin_fold` | Profundidad del surco bajo el labio | 0.9–1.1 |
+
+## Mano
+
+Ocho controles más, aparte de los 100 anteriores. Los siete primeros cambian la malla de las dos manos. `joint_laxity` no cambia la malla: escala los rangos articulares que usan las poses de [la guía de poses](../skills/hands/references/poses.md).
+
+| Zona | Clave JSON | Efecto | Rango |
+|---|---|---|---|
+| Palma | `palm_width` | Ancho de palma y separación de nudillos | 0.92–1.08 |
+| Dedos | `finger_length` | Largo de los cuatro dedos | 0.92–1.08 |
+| Dedos | `digit_ratio` | Proporción índice/anular (2D:4D); alarga uno y acorta el otro | 0.92–1.04 |
+| Dedos | `thumb_length` | Largo del pulgar | 0.92–1.08 |
+| Dedos | `finger_girth` | Grosor de dedos | 0.9–1.1 |
+| Dedos | `knuckle_size` | Volumen de nudillos | 0.9–1.1 |
+| Uñas | `nail_length` | Largo libre de la uña | 0.9–1.2 |
+| Articulaciones | `joint_laxity` | Escala de los rangos articulares de la mano | 0.85–1.15 |
