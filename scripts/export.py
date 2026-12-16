@@ -53,7 +53,7 @@ def reduce_mesh(ob,ratio):
  bpy.ops.object.modifier_apply(modifier=mod.name)
  ob.select_set(False)
 for s,k,v,f in objs:
- if not s.startswith('ACC/') and cap<24000 and (k in ('Hilo','Costura de sarga','Pespunte','Pliegues','Miel','Vista','Interior del puño','Sombra','Cuero vivo') or (s[:2]=='08' and k in ('Ribete','Acero'))):continue
+ if not s.startswith('ACC/') and cap<24000 and s!='06 Bomber' and (k in ('Hilo','Costura de sarga','Pespunte','Pliegues','Miel','Vista','Interior del puño','Sombra','Cuero vivo') or (s[:2]=='08' and k in ('Ribete','Acero'))):continue
  if cap<50000 and k in ('Borde ungueal','Nudillos','Hilo','Interior del puño'):continue
  if not s.startswith('ACC/') and cap<22000 and (s[:2]=='11' and k not in ('Cuero','Acero','Esfera') or k in ('Pespunte','Cuero vivo','Costura de sarga','Pliegues')):continue
  coll=bpy.data.collections.get(s)
@@ -81,6 +81,8 @@ if cap<32000:
   if s.startswith('01') and k=='Piel':priorities[i]=1.15
   if s.startswith('10') and k=='Piel':priorities[i]=.21
   if s.startswith('06') and k=='Sarga verde petróleo':priorities[i]=2.1
+  if s=='06 Bomber' and k=='Vista':priorities[i]=2.8
+  if s=='07 Falda' and k=='Chino':priorities[i]=2.6
 if sum(counts)>cap:
  low,high=0,5
  for _ in range(32):

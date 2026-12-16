@@ -3,6 +3,7 @@ from geometry import *
 from features import ear_points
 from anatomy import legs, TOE_OUT, leg_gain, fit_arm, fit_sleeve, WRIST, ELBOW
 import geometry as geo
+import clothes
 feminine=recipe['sex']=='female'
 
 skin=mat('Piel','c48260',.53,0,.09); blush=mat('Pómulo','ba7255',.56,0,.08); crease=mat('Pliegues','985138')
@@ -210,91 +211,124 @@ def body(t,z,out=0):
  x,y,w,d=np.moveaxis(tor(z),-1,0)
  off=.63*folds(z,t)+.22*sin(9*t+.23*z)*g((z-105)/21)+out
  return xyz(x+(w+off)*powr(sin(t),.91),y+(d+off)*powr(cos(t),.91),z+.046*w*sin(t))
-t=polar(128)[None,:];f=L(0,1,114)[:,None]
-top=151.4-6.8*np.maximum(cos(t),0)**2.5
-z=(93+.7*sin(t*3)+.51*cos(4*t))*(1-f)+top*f
-p=body(t,z);grid(tee,p,True,False,True)
-def neckband(t,f):
- out=body(t,151.4-6.8*np.maximum(cos(t),0)**2.5)
- inside=xyz(-.39+7.58*sin(t),.41+7.62*cos(t),151.74-5.77*np.maximum(cos(t),0)**2.5)
- return out+(inside-out)*f[...,None]+xyz(0,0,.14*sin(f*pi))
-grid(tee,neckband(t,L(0,1,20)[:,None]),True,False,True)
-v=neckband(t[0],np.ones(128));tube(tee,close(v),.62,n=12);tube(tee2,close(v+xyz(.62*sin(t[0]),.62*cos(t[0]),.06)),.072)
-tube(tee,close(p[0]),.24);tube(tee2,close(p[0]+[0,.04,.85]),.06)
-part('06 Sobrecamisa')
-opening=PC([88,100,112,123,135,141,146,149,152],[.39,.29,.23,.185,.221,.26,.41,.67,1.16])
-def jacket(t,z,off=0):
- x,y,w,d=np.moveaxis(tor(z),-1,0)
- wave=.39*sin(11*t+.8*sin(.23*z)+.054*z)+.19*sin(18*t+.15*z)
- scallop=1.41+.69*g((z-96)/15)+.49*folds(z,t)+wave*(.51+.6*g((z-94)/21))+off
- return body(t,z,scallop)+xyz(.54*g((z-91)/11)*sin(t),.41*cos(t)*g((z-100)/14),0)
-def panel(s,u,z,bias=0):
- t=s*(opening(z)+(pi-opening(z))*u)
- return jacket(t,z,bias)
-for s in [-1,1]:
- u=L(0,1,94)[None,:];f=L(0,1,121)[:,None];z=(89+3.72*g((u-.43)/.18)-1.61*u+1.24*sin(5*u+s))*(1-f)+151.7*f
- p=panel(s,u,z);grid(denim,p,False,False,s==1)
- tube(denim,p[0],.21);tube(edge,p[0]+[0,.08,.69],.067)
- tube(denim,p[:,0],.22)
- u=L(0,1,11)[None,:];zz=z[:,:1]
- tt=s*(opening(zz)+u*2.9/tor(zz)[...,2]);pp=jacket(tt,zz,.125)
- grid(denim if s>0 else facing,pp,False,False,s==1)
- for j in [1,-2]:
-  tube(edge,pp[:,j],.048,n=6);stitches(edge,pp[:,j]+[0,.067,0])
- for z1 in np.arange(95,144,9.35):
-  t1=s*(opening(z1)+1.46/tor(z1)[2]);pos=jacket(t1,z1,.28)
-  if s<0:btn(pos,.68,rot(0,0,-math.degrees(t1)*.6))
-  else:line(shade,[pos-[0,0,.78],pos,pos+[0,0,.78]],.075,n=8)
- # patch pockets
- def pocket(u,v,out):
-  z=120.3+1.84*abs(2*u-1)+v*(14.45-1.84*abs(2*u-1))
-  return jacket(s*(.388+.674*u),z,out+.33*sin(pi*u)*sin(pi*v))
- u=L(0,1,36)[None,:];v=L(0,1,31)[:,None];p=pocket(u,v,.29)
- grid(denim,p,False,False,s==1)
- for a in [p[:,0],p[:,-1],p[0],p[-1]]:tube(edge,a,.083,n=7);stitches(edge,a+[0,.07,0])
- p=jacket(s*(.38+.686*u),131.2+.95*abs(2*u-1)+v*(4.3-.95*abs(2*u-1)),.72+.1*sin(v*pi))
- grid(facing,p,False,False,s==1);tube(edge,p[0],.12);tube(shade,p[-1],.079)
- btn(jacket(s*.71,132.88,.99),.65,rot(0,0,-s*31))
- # collar tips
- u=L(0,1,33)[None,:];v=L(0,1,26)[:,None]
- a=path([[4.6*s,10.65,144],[5.7*s,7.73,149.51],[6.64*s,4.48,153.04],[7.56*s,0,153.6],[5.39*s,-5.78,153.71],[0,-7.75,153.75]],33)
- b=path([[9.67*s,12.33,138.08+s*.44],[11.21*s,10.72,144.72],[11.25*s,7.31,149],[11.82*s,0,150.89],[8.13*s,-7.61,150.15],[0,-9.36,149.13]],33)
- p=a[None,:,:]*(1-v[...,None])+b[None,:,:]*v[...,None]+xyz(0,.83*sin(pi*v)*cos(pi*u),.53*sin(pi*v))
- grid(facing,p,False,False,s<0)
- for a in [p[:,0],p[0],p[-1]]:tube(facing,a,.21);stitches(edge,a+xyz(0,.15,.12))
+if recipe['top']=='tee':
+ t=polar(128)[None,:];f=L(0,1,114)[:,None]
+ top=151.4-6.8*np.maximum(cos(t),0)**2.5
+ z=(93+.7*sin(t*3)+.51*cos(4*t))*(1-f)+top*f
+ p=body(t,z);grid(tee,p,True,False,True)
+ def neckband(t,f):
+  out=body(t,151.4-6.8*np.maximum(cos(t),0)**2.5)
+  inside=xyz(-.39+7.58*sin(t),.41+7.62*cos(t),151.74-5.77*np.maximum(cos(t),0)**2.5)
+  return out+(inside-out)*f[...,None]+xyz(0,0,.14*sin(f*pi))
+ grid(tee,neckband(t,L(0,1,20)[:,None]),True,False,True)
+ v=neckband(t[0],np.ones(128));tube(tee,close(v),.62,n=12);tube(tee2,close(v+xyz(.62*sin(t[0]),.62*cos(t[0]),.06)),.072)
+ tube(tee,close(p[0]),.24);tube(tee2,close(p[0]+[0,.04,.85]),.06)
+else:clothes.top(recipe,body,btn)
+if recipe['outer']=='overshirt':
+ part('06 Sobrecamisa')
+ opening=PC([88,100,112,123,135,141,146,149,152],[.39,.29,.23,.185,.221,.26,.41,.67,1.16])
+ def jacket(t,z,off=0):
+  x,y,w,d=np.moveaxis(tor(z),-1,0)
+  wave=.39*sin(11*t+.8*sin(.23*z)+.054*z)+.19*sin(18*t+.15*z)
+  scallop=1.41+.69*g((z-96)/15)+.49*folds(z,t)+wave*(.51+.6*g((z-94)/21))+off
+  return body(t,z,scallop)+xyz(.54*g((z-91)/11)*sin(t),.41*cos(t)*g((z-100)/14),0)
+ def panel(s,u,z,bias=0):
+  t=s*(opening(z)+(pi-opening(z))*u)
+  return jacket(t,z,bias)
+ for s in [-1,1]:
+  u=L(0,1,94)[None,:];f=L(0,1,121)[:,None];z=(89+3.72*g((u-.43)/.18)-1.61*u+1.24*sin(5*u+s))*(1-f)+151.7*f
+  p=panel(s,u,z);grid(denim,p,False,False,s==1)
+  tube(denim,p[0],.21);tube(edge,p[0]+[0,.08,.69],.067)
+  tube(denim,p[:,0],.22)
+  u=L(0,1,11)[None,:];zz=z[:,:1]
+  tt=s*(opening(zz)+u*2.9/tor(zz)[...,2]);pp=jacket(tt,zz,.125)
+  grid(denim if s>0 else facing,pp,False,False,s==1)
+  for j in [1,-2]:
+   tube(edge,pp[:,j],.048,n=6);stitches(edge,pp[:,j]+[0,.067,0])
+  for z1 in np.arange(95,144,9.35):
+   t1=s*(opening(z1)+1.46/tor(z1)[2]);pos=jacket(t1,z1,.28)
+   if s<0:btn(pos,.68,rot(0,0,-math.degrees(t1)*.6))
+   else:line(shade,[pos-[0,0,.78],pos,pos+[0,0,.78]],.075,n=8)
+  # patch pockets
+  def pocket(u,v,out):
+   z=120.3+1.84*abs(2*u-1)+v*(14.45-1.84*abs(2*u-1))
+   return jacket(s*(.388+.674*u),z,out+.33*sin(pi*u)*sin(pi*v))
+  u=L(0,1,36)[None,:];v=L(0,1,31)[:,None];p=pocket(u,v,.29)
+  grid(denim,p,False,False,s==1)
+  for a in [p[:,0],p[:,-1],p[0],p[-1]]:tube(edge,a,.083,n=7);stitches(edge,a+[0,.07,0])
+  p=jacket(s*(.38+.686*u),131.2+.95*abs(2*u-1)+v*(4.3-.95*abs(2*u-1)),.72+.1*sin(v*pi))
+  grid(facing,p,False,False,s==1);tube(edge,p[0],.12);tube(shade,p[-1],.079)
+  btn(jacket(s*.71,132.88,.99),.65,rot(0,0,-s*31))
+  # collar tips
+  u=L(0,1,33)[None,:];v=L(0,1,26)[:,None]
+  a=path([[4.6*s,10.65,144],[5.7*s,7.73,149.51],[6.64*s,4.48,153.04],[7.56*s,0,153.6],[5.39*s,-5.78,153.71],[0,-7.75,153.75]],33)
+  b=path([[9.67*s,12.33,138.08+s*.44],[11.21*s,10.72,144.72],[11.25*s,7.31,149],[11.82*s,0,150.89],[8.13*s,-7.61,150.15],[0,-9.36,149.13]],33)
+  p=a[None,:,:]*(1-v[...,None])+b[None,:,:]*v[...,None]+xyz(0,.83*sin(pi*v)*cos(pi*u),.53*sin(pi*v))
+  grid(facing,p,False,False,s<0)
+  for a in [p[:,0],p[0],p[-1]]:tube(facing,a,.21);stitches(edge,a+xyz(0,.15,.12))
+elif recipe['outer']!='none':clothes.outer(recipe,body,btn)
 sole=mat('Goma','d9c7aa',.66,0,.19);rubber=mat('Caucho','433730',.72,0,.14);suede=mat('Gamuza','9f6344',.88,0,.33);canvas=mat('Lona cruda','ece1c7',.74,0,.31)
-part('07 Pantalón')
-loft(tan,[(80,0,-.7,3.7,3.7),(84,0,-.8,11.8,8.67),(88,0,-.82,16.25,10.89),(92,0,-.61,17.6,11.3),(98,0,-.24,16.4,10.52),(103,0,0,15.5,9.8)],92,41,.86)
+bottom=recipe['bottom']
+tailored=bottom=='chinos' and recipe['top']=='shirt'
+classic=(recipe['top'],bottom,recipe['outer'])==('tee','chinos','overshirt')
+if bottom in clothes.SKIRTS:clothes.skirt(recipe)
+else:
+ part('07 Pantalón')
+ if not tailored:loft(tan,[(80,0,-.7,3.7,3.7),(84,0,-.8,11.8,8.67),(88,0,-.82,16.25,10.89),(92,0,-.61,17.6,11.3),(98,0,-.24,16.4,10.52),(103,0,0,15.5,9.8)],92,41,.86)
+ if clothes.tucked(recipe):
+  # A narrow fly covers the centre join.
+  u=L(0,1,13)[None,:];v=L(85,100,30)[:,None]
+  panel_fly=xyz(-.88+2.28*u,11.54+.65*smooth((v-85)/15)+.17*sin(pi*u),v)
+  grid(tan,panel_fly,False,False,True)
+  tube(tanseam,panel_fly[:,0],.052,n=6)
+  clothes.belt()
 for s in [-1,1]:
  part('07 Pierna'+(' L' if s==1 else ' R'))
  hip,knee,ankle,_,_=legs(recipe,s)
  foot=ankle*[1,1,0];angle=-s*TOE_OUT
- # Knee, calf, lower thigh and seat share the leg's centre line.
- heights=[9,12,15,19,25,34,41,46,50,53,58,67,76,83,89,95,101]
- center=np.interp(heights,[10,50,93],[ankle[0],knee[0],hip[0]])
- centers_y=[0,0,0,-.46,-.59,-.7,-.14,.92,knee[1],1.77,1.27,.89,.04,-.65,-.8,-.56,-.33]
- width=A([5.25,5.6,5.51,5.57,5.84,6.34,6.12,5.86,6.18,6.45,7.08,8.22,9.03,9.46,9.21,8.94,8.4])
- depth=A([6.1,6.25,6.49,6.56,6.94,7.85,7.48,7.14,7.3,7.76,8.32,9.7,10.57,11.31,11.56,11.1,10.3])
- width*=1+.62*(recipe['build']-1)+(.085*smooth((A(heights)-53)/29) if feminine else 0)
- # Taper into the hip and calf. Keep the knee and hem stable.
- gain=leg_gain(A(heights),recipe)
- width*=gain
- depth*=gain
- profile=PC(heights,stack([center,centers_y,width,depth*(1+.42*(recipe['build']-1))],-1))
- def pant(t,z,o=0):
-  x,y,w,d=np.moveaxis(profile(z),-1,0)
-  f=.23*sin(7*t+.13*z)+.11*sin(11*t-.08*z)
-  for a,b,c,r,l in [(15,1,1.6,1.2,.78),(19,-1.7,2,1.5,.91),(23,.21,-2,1.6,.55),(43,2.86,2.7,1.54,.61),(46,1.49,-2.8,1.19,.64),(49,-2.55,1.66,1.5,1.1),(54,.59,-2.51,1.66,.57),(77,-1.1,3.22,1.73,.58),(82,-.6,-2.6,1.29,.66),(88,.77,3,1.23,.51)]:
-   q=t-b*s-.26*s;u=(z-a-c*sin(q)-1.5*s)/r;f+=l*(g(u)-.68*g(u-1.3))*exp(1.9*(cos(q)-1))
-  return xyz(x+(w+o+f-1.4*smooth((z-88)/7))*powr(sin(t),.94),y+(d+o+f-2.55*smooth((z-87)/8))*powr(cos(t),.94),z+.45*sin(3*t+.14*z))
- t=polar(88)[None,:];z=L(10,101,156)[:,None]
- grid(tan,pant(t,z),True,True,True)
- for dt in [0,.058]:tube(tanseam,pant(s*pi/2+dt,z[:,0],.037),.056,n=6)
- t1=s*L(.52,1.49,48);z1=L(96,79,48)
- tube(tan3,pant(t1,z1,.07),.18);tube(tanseam,pant(t1+.026,z1+.07,.15),.083)
- z=L(10,14,13)[:,None];p=pant(t,z,.46+.13*g((z-12)/1.6));grid(tan2,p,True,False,True)
- for a in [p[0],p[-1]]:tube(tan2,close(a),.216,n=9)
- stitches(tanseam,close(p[3]),.045)
+ if bottom in clothes.SKIRTS or bottom=='shorts':
+  clothes.bare_leg(recipe,s,82 if bottom in clothes.SKIRTS else 68)
+ if bottom not in clothes.SKIRTS:
+  # Knee, calf, lower thigh and seat share the leg's centre line.
+  heights=[9,12,15,19,25,34,41,46,50,53,58,67,76,83,89,95,101]
+  center=np.interp(heights,[10,50,93],[ankle[0],knee[0],hip[0]])
+  centers_y=[0,0,0,-.46,-.59,-.7,-.14,.92,knee[1],1.77,1.27,.89,.04,-.65,-.8,-.56,-.33]
+  width=A([5.25,5.6,5.51,5.57,5.84,6.34,6.12,5.86,6.18,6.45,7.08,8.22,9.03,9.46,9.21,8.94,8.4])
+  depth=A([6.1,6.25,6.49,6.56,6.94,7.85,7.48,7.14,7.3,7.76,8.32,9.7,10.57,11.31,11.56,11.1,10.3])
+  width*=1+.62*(recipe['build']-1)+(.085*smooth((A(heights)-53)/29) if feminine else 0)
+  # Taper into the hip and calf. Keep the knee and hem stable.
+  gain=leg_gain(A(heights),recipe)
+  if bottom in ('jeans','cargo','shorts'):
+   flare={'jeans':1.52,'cargo':2.18,'shorts':1.43}[bottom]
+   ease=flare*(1-smooth((A(heights)-59)/24))
+   width+=ease
+   depth+=ease*.85
+  if not classic:
+   # Ease both trouser legs into the single hip panel under the top.
+   taper=smooth((A(heights)-86)/10)
+   width*=1-.22*taper
+   depth*=1-.18*taper
+   center*=1-.09*taper
+  width*=gain
+  depth*=gain
+  profile=PC(heights,stack([center,centers_y,width,depth*(1+.42*(recipe['build']-1))],-1))
+  def pant(t,z,o=0):
+   x,y,w,d=np.moveaxis(profile(z),-1,0)
+   f=.23*sin(7*t+.13*z)+.11*sin(11*t-.08*z)
+   for a,b,c,r,l in [(15,1,1.6,1.2,.78),(19,-1.7,2,1.5,.91),(23,.21,-2,1.6,.55),(43,2.86,2.7,1.54,.61),(46,1.49,-2.8,1.19,.64),(49,-2.55,1.66,1.5,1.1),(54,.59,-2.51,1.66,.57),(77,-1.1,3.22,1.73,.58),(82,-.6,-2.6,1.29,.66),(88,.77,3,1.23,.51)]:
+    q=t-b*s-.26*s;u=(z-a-c*sin(q)-1.5*s)/r;f+=l*(g(u)-.68*g(u-1.3))*exp(1.9*(cos(q)-1))
+   panel_pants=xyz(x+(w+o+f-1.4*smooth((z-88)/7))*powr(sin(t),.94),y+(d+o+f-2.55*smooth((z-87)/8))*powr(cos(t),.94),z+.45*sin(3*t+.14*z))
+   return clothes.tailor(panel_pants,t,z,o,s) if tailored else panel_pants
+  hem=57 if bottom=='shorts' else 10
+  t=polar(88)[None,:];z=L(hem,101,156)[:,None]
+  grid(tan,pant(t,z),True,True,True)
+  for dt in [0,.058]:tube(tanseam,pant(s*pi/2+dt,z[:,0],.037),.056,n=6)
+  t1=s*L(.52,1.49,48);z1=L(96,79,48)
+  tube(tan3,pant(t1,z1,.07),.18);tube(tanseam,pant(t1+.026,z1+.07,.15),.083)
+  if bottom=='cargo':clothes.cargo_pocket(pant,s,btn)
+  z=L(hem,hem+(2 if bottom in ('jeans','shorts') else 4),13)[:,None];p=pant(t,z,.46+.13*g((z-12)/1.6));grid(tan2,p,True,False,True)
+  for a in [p[0],p[-1]]:tube(tan2,close(a),.216,n=9)
+  stitches(tanseam,close(p[3]),.045)
  shoe_scale=recipe['foot_size']
  part('08 Zapatillas',foot,rot(0,0,angle)@np.diag([.925*shoe_scale,(.92 if feminine else .945)*shoe_scale,1.]))
  def shoe(t,z,w,fore,rear,offset=0):
@@ -327,9 +361,9 @@ for s in [-1,1]:
   y=13.67-1.42*j;z=6.54+.64*j+.035*(j-2)**2
   for a in [-1,1]:
    x=2.79*a-s*.04*y;ball(steel,[x,y,z-.43],[.41,.39,.107],rot(28,0,0),n=14,h=8)
-   line(tee,[[x,y,z-.35],[x*.53,y-.13,z+.06],[-.39*x,y-1,z+.51],[-2.63*a-s*.04*y,y-1.29,z+.49]],.17,n=8,h=10)
+   line(tee if classic else canvas,[[x,y,z-.35],[x*.53,y-.13,z+.06],[-.39*x,y-1,z+.51],[-2.63*a-s*.04*y,y-1.29,z+.49]],.17,n=8,h=10)
  for a in [-1,1]:
-  line(tee,[[0,7.82,10.04],[2.8*a,7.88,10.54],[3.61*a,9.21,9.64],[1.42*a,8.67,9.98],[0,7.82,10.04],[1.81*a,9.4,10.36],[3.81*a,10.6,8.12]],.155,n=8,h=32)
+  line(tee if classic else canvas,[[0,7.82,10.04],[2.8*a,7.88,10.54],[3.61*a,9.21,9.64],[1.42*a,8.67,9.98],[0,7.82,10.04],[1.81*a,9.4,10.36],[3.81*a,10.6,8.12]],.155,n=8,h=32)
 def sleeve(s):
  c=1 if s==1 else 0
  P=[[111.1, -25.17,-.97,.3,.4],[112,-25.22,-1,5.2,5.3],[114,-25.18,-.96,6.23,6.55],[117,-25,-.85,6.45,6.93],[122,-24.1,-.6,6.96,7.19],[129,-23.49,-.36,7.04,7.35],[137,-21.93,-.4,7.08,7.62],[140,-21.09,-.45,7.24,7.8],[143,-20.04,-.48,6.41,7.21],[146,-18.74,-.7,4.68,5.42],[147.44,-17.58,-.7,.11,.1]]
@@ -344,7 +378,7 @@ def sleeve(s):
  loft(denim,P,80,94,deform=wr)
 sleeveMat=mat('Interior del puño','436d68',.77,0,.3)
 part('09 Mangas')
-sleeve(-1)
+if recipe['outer']=='overshirt':sleeve(-1)
 # wrists
 LW=WRIST;RW=A([17.4,19.17,134.75])
 elbows=[ELBOW,A([27.8,6.43,115.03])]
@@ -358,15 +392,18 @@ for i,(el,wr,axis) in enumerate(zip(elbows[:1],[LW,RW],[[.44,.89,.04],[.47,.04,.
   off=.13*sin(3*t+.14*z)+.1*sin(5*t-.11*z)+.23*g((z-dist+2)/1.56)*cos(t*2)
   return p+xyz(sin(t)*off,cos(t)*off,0)
  loft(skin,[(-2,0,0,3.5,3.5),(0,0,0,4.42,4.34),(6,.35,.03,5.31,5.16),(10,.48,.22,5.25,4.98),(14,.36,.27,4.79,4.31),(19,.1,.19,3.83,3.58),(dist-3,0,.1,3.21,2.56),(dist,0,0,3.16,2.22),(dist+1.61,0,0,2.94,1.77)],64,66,deform=armshape)
- part('09 Puño',el,B)
- def cuff(p,t,z):return p+xyz(sin(t),cos(t),.84)*(.16*sin(t*4+.49*z)+.13*sin(t*7-.16*z)+.26*sin(t*2))[...,None]
- a=5.84 if i else 6.07
- loft(facing,[(a-4.87,0,0,5.91,6.05),(a-4.52,0,0,6.95,7.06),(a-2.91,0,0,7.22,7.31),(a-.64,0,0,6.97,7.22),(a,0,0,6.51,6.73),(a+.24,0,0,5.61,5.64)],72,26,deform=cuff)
- t=polar(75)
- for z,r,k in [(a-4.28,7.14,sleeveMat),(a-1.08,7.14,edge),(a-.48,6.96,facing)]:
-  p=cuff(xyz(r*sin(t),(r+.15)*cos(t),z),t,z)
-  tube(k,close(p),.14 if k!=edge else .071,n=8)
+ if recipe['outer']=='overshirt':
+  part('09 Puño',el,B)
+  def cuff(p,t,z):return p+xyz(sin(t),cos(t),.84)*(.16*sin(t*4+.49*z)+.13*sin(t*7-.16*z)+.26*sin(t*2))[...,None]
+  a=5.84 if i else 6.07
+  loft(facing,[(a-4.87,0,0,5.91,6.05),(a-4.52,0,0,6.95,7.06),(a-2.91,0,0,7.22,7.31),(a-.64,0,0,6.97,7.22),(a,0,0,6.51,6.73),(a+.24,0,0,5.61,5.64)],72,26,deform=cuff)
+  t=polar(75)
+  for z,r,k in [(a-4.28,7.14,sleeveMat),(a-1.08,7.14,edge),(a-.48,6.96,facing)]:
+   p=cuff(xyz(r*sin(t),(r+.15)*cos(t),z),t,z)
+   tube(k,close(p),.14 if k!=edge else .071,n=8)
+ else:clothes.sleeve(recipe,frame)
  if not i:
+  t=polar(75)
   part('11 Reloj',el,B)
   # dorsal side local y negative
   dial=mat('Esfera','10282a',.33,.32)

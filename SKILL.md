@@ -1,6 +1,6 @@
 ---
 name: crear-personajes-3d
-description: Crear hombres y mujeres 3D animables de una misma familia visual con 100 parámetros anatómicos, doce plantillas, seis formas de rostro, gorras, mochilas, carteras, bolsas, teléfonos, relojes y joyería, NPC para simuladores, variantes del personaje Mateo, personajes con rig y pesos, niveles de detalle o presupuestos de triángulos. Usar para generar y verificar archivos Blender y GLB compatibles con Godot, conservar identidad visual y variar parámetros sin rediseñar el cuerpo.
+description: Crear hombres y mujeres 3D animables de una misma familia visual con 100 parámetros anatómicos, doce plantillas, seis formas de rostro, vestuario combinable con camisas, poleras, faldas, abrigos y pantalones, gorras, mochilas, carteras, bolsas, teléfonos, relojes y joyería, NPC para simuladores, variantes del personaje Mateo, personajes con rig y pesos, niveles de detalle o presupuestos de triángulos. Usar para generar y verificar archivos Blender y GLB compatibles con Godot, conservar identidad visual y variar parámetros sin rediseñar el cuerpo.
 ---
 
 # Crear personajes 3D animables
@@ -23,7 +23,7 @@ Usar el generador incluido. Resolver pedidos sencillos sin escribir código 3D. 
 | La misma persona con mochila, sin gorra | `--base /ruta/receta.json --backpack --no-cap` |
 | Mateo con esqueleto y muestra de movimiento | `--preset mateo --name Mateo --demo` |
 | Variante sin barba y pelo corto | `--preset leo --name Leo` |
-| Variante alta de camisa azul | `--preset tomas --name Tomas` |
+| Variante alta de camisa azul | `--preset tomas --outfit office --tee 5684ac` |
 | Un personaje con tres LOD | `--preset mateo --triangles 120000 45000 15000` |
 
 3. Ejecutar una vez por identidad. Si no hay instrucciones adicionales, este comando produce un personaje animable con un máximo de 80.000 triángulos.
@@ -35,6 +35,34 @@ python3 -B "$SKILL/scripts/create.py" --out "$PWD/salida" --preset mateo --trian
 4. Usar `--demo` si se solicita una animación, una prueba de funcionamiento o un ejemplo inicial con rig. Genera un clip de dos segundos que vuelve al reposo. Sin ese argumento también se genera el esqueleto completo y los pesos, sin clips. Para otra acción animar el rig en una copia y comprobar la nueva acción.
 5. Leer el resultado de la consola y el archivo `*-control.json`. Comprobar que `anatomy_cm` coincida en todos los niveles de cada personaje. Abrir las imágenes de frente, espalda y prueba si existe. Revisar silueta, ojos, pelo, continuidad de hombros y ropa, manos, rodillas y contacto de los pies. Comparar variantes a igual encuadre. Corregir los defectos visibles y repetir la verificación antes de entregar. Para Godot, presupuestos ajustados, cambios de anatomía o errores consultar [references/controles.md](references/controles.md).
 6. Guardar y entregar los archivos solicitados. Por defecto incluir GLB, Blender, vista y receta reutilizable. En lotes grandes agrupar por identidad. Informar el número real de triángulos de cada GLB, si hay un clip y las limitaciones pertinentes. No incluir archivos temporales ni carpetas del motor.
+
+## Vestuario
+
+Elegir un conjunto con `--outfit` o combinar prendas. Funciona en todas las plantillas. Para ver los diez conjuntos con sus colores ejecutar `python3 -B "$SKILL/scripts/create.py" --list-outfits`.
+
+| Estilo | `--outfit` | Prendas |
+|---|---|---|
+| Diario | `casual` | Polera de manga corta y jeans rectos |
+| Verano | `summer` | Polera y shorts con dobladillo |
+| Oficina | `office` | Camisa abotonada, cinturón y pantalón chino |
+| Universitario | `college` | Camisa y falda plisada sobre la rodilla |
+| Tejido | `knit` | Suéter de cuello alto y falda midi |
+| Urbano | `street` | Polerón con capucha, bolsillo canguro y pantalón cargo |
+| Deportivo | `sport` | Chaqueta bomber, polera y cargo |
+| Invierno | `winter` | Abrigo de solapas, suéter y jeans |
+| Ciudad | `city` | Abrigo, camisa y falda midi |
+| Original | `classic` | Sobrecamisa abierta, polera y chinos |
+
+| Capa | Elección de corte | Color RGB |
+|---|---|---|
+| Superior | `--top tee`, `shirt`, `turtleneck`, `hoodie` | `--tee` |
+| Inferior | `--bottom chinos`, `jeans`, `cargo`, `shorts`, `skirt` (midi), `pleated` (plisada) | `--pants` |
+| Exterior | `--outer none`, `overshirt`, `bomber`, `coat` | `--shirt` |
+
+- Para vestir a la misma persona, partir de `--base`. Cambiar solo el corte solicitado. Por ejemplo, `--base Ana-receta.json --name AnaInvierno --outer coat --shirt 243954` conserva el resto de su ropa. Para quitar la capa exterior usar `--outer none`.
+- Para una camisa blanca sin chaqueta, usar `--top shirt --tee f5f1e8 --outer none`. Para una polera, falda plisada y bomber, usar `--top tee --bottom pleated --outer bomber`.
+- El orden de aplicación es plantilla o receta, conjunto, ajustes individuales. El conjunto sustituye las tres prendas y sus colores. La receta guarda los valores finales. Las recetas antiguas conservan sobrecamisa, polera y chinos. Al crear desde plantilla sin conjunto, indicar `--top` deja la prenda a la vista salvo que se indique una capa exterior.
+- Las prendas se modelan en 3D en todos los niveles. La capa exterior determina las mangas visibles. La sobrecamisa lleva las mangas remangadas. Para ver la capucha y el bolsillo completos elegir `--outer none`. Usar `--demo` para inspeccionar codos, cintura y rodillas desde frente y espalda. Revisar abrigos, faldas y correas con la animación de destino. La tela sigue el esqueleto y puede atravesar otras piezas en poses amplias o al sentarse.
 
 ## Ajustar anatomía sin escribir código
 
@@ -105,4 +133,4 @@ Para tres niveles, usar `--triangles 120000 45000 15000 --detail auto`. Desde 10
 - Tomar como base la última receta aprobada en pedidos de continuidad. Si solo se pidió cambiar la camisa, mantener cara, cuerpo, pelo, semilla y accesorios. Si falta la receta, buscarla con los archivos del personaje. Para un modelo externo conservar la fuente y trabajar sobre una copia.
 - Distinguir personajes de variaciones de vestuario. Para una persona nueva de la misma serie variar dos o tres rasgos del rostro, un rasgo de la silueta y un color. Conservar estilo semirrealista, escala, acabado, proporciones anatómicas, jerarquía y luces salvo pedido explícito.
 - Mantener la identidad al cambiar de LOD. Cambiar solo el límite. Compartir jerarquía y reposo, evitando prometer índices de vértices idénticos.
-- Las plantillas representan hombres y mujeres adultos con sobrecamisa, polera, pantalón y zapatillas en pose A relajada. El rig es corporal FK con dedos. No incluye controles faciales, IK, física textil ni simulación de agarre. Para otra anatomía, vestuario o accesorios seguir el procedimiento de extensión de la referencia y verificar el resultado. No presentar un cambio de color como una nueva prenda.
+- Las plantillas representan hombres y mujeres adultos con prendas combinables y zapatillas en pose A relajada. El rig es corporal FK con dedos. No incluye controles faciales, IK, física textil ni simulación de agarre. Para otra anatomía, vestuario o accesorios seguir el procedimiento de extensión de la referencia y verificar el resultado. No presentar un cambio de color como una nueva prenda.

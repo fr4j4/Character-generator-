@@ -4,6 +4,54 @@ Generador de hombres y mujeres animables para Blender y Godot. Parte de una rece
 
 ![Mateo en reposo, en movimiento y de espaldas](examples/Mateo/vistas.jpg)
 
+## Diez conjuntos y 96 combinaciones de prendas
+
+![Diez ejemplos de vestuario](examples/Vestuario/Vestuario.jpg)
+
+Cada corte cambia la geometría de la ropa. Las [recetas de la galería](examples/Vestuario/) se pueden modificar y volver a exportar. Ejecutar desde la raíz del proyecto.
+
+```bash
+python scripts/create.py --out salida-otono --preset ana --outfit city --demo
+python scripts/create.py --out salida-verano --base salida-otono/Ana-receta.json --outfit summer
+python scripts/create.py --out salida-mixta --preset dario --top tee --outer bomber --bottom jeans
+```
+
+Elegir un conjunto con `--outfit` o combinar prendas. Funciona en todas las plantillas. Para ver los diez conjuntos con sus colores ejecutar `python scripts/create.py --list-outfits`.
+
+| Estilo | `--outfit` | Prendas |
+|---|---|---|
+| Diario | `casual` | Polera de manga corta y jeans rectos |
+| Verano | `summer` | Polera y shorts con dobladillo |
+| Oficina | `office` | Camisa abotonada, cinturón y pantalón chino |
+| Universitario | `college` | Camisa y falda plisada sobre la rodilla |
+| Tejido | `knit` | Suéter de cuello alto y falda midi |
+| Urbano | `street` | Polerón con capucha, bolsillo canguro y pantalón cargo |
+| Deportivo | `sport` | Chaqueta bomber, polera y cargo |
+| Invierno | `winter` | Abrigo de solapas, suéter y jeans |
+| Ciudad | `city` | Abrigo, camisa y falda midi |
+| Original | `classic` | Sobrecamisa abierta, polera y chinos |
+
+| Capa | Elección de corte | Color RGB |
+|---|---|---|
+| Superior | `--top tee`, `shirt`, `turtleneck`, `hoodie` | `--tee` |
+| Inferior | `--bottom chinos`, `jeans`, `cargo`, `shorts`, `skirt` (midi), `pleated` (plisada) | `--pants` |
+| Exterior | `--outer none`, `overshirt`, `bomber`, `coat` | `--shirt` |
+
+- Para vestir a la misma persona, partir de `--base`. Cambiar solo el corte solicitado. Por ejemplo, `--base Ana-receta.json --name AnaInvierno --outer coat --shirt 243954` conserva el resto de su ropa. Para quitar la capa exterior usar `--outer none`.
+- Para una camisa blanca sin chaqueta, usar `--top shirt --tee f5f1e8 --outer none`. Para una polera, falda plisada y bomber, usar `--top tee --bottom pleated --outer bomber`.
+- El orden de aplicación es plantilla o receta, conjunto, ajustes individuales. El conjunto sustituye las tres prendas y sus colores. La receta guarda los valores finales. Las recetas antiguas conservan sobrecamisa, polera y chinos. Al crear desde plantilla sin conjunto, indicar `--top` deja la prenda a la vista salvo que se indique una capa exterior.
+- Las prendas se modelan en 3D en todos los niveles. La capa exterior determina las mangas visibles. La sobrecamisa lleva las mangas remangadas. Para ver la capucha y el bolsillo completos elegir `--outer none`. Usar `--demo` para inspeccionar codos, cintura y rodillas desde frente y espalda. Revisar abrigos, faldas y correas con la animación de destino. La tela sigue el esqueleto y puede atravesar otras piezas en poses amplias o al sentarse.
+
+Ver la [prueba de movimiento](examples/Vestuario/Movimiento.jpg). Los archivos JSON guardan prendas, accesorios y presupuestos. Para repetir el clip de los ejemplos, añadir `--demo` al regenerarlos.
+
+```bash
+python scripts/create.py --out salida-elena --base examples/Vestuario/Elena-receta.json --demo
+blender -b salida-elena/Elena-70000.blend -t 4 --python-exit-code 1 -P tests/check_skirt.py
+python -B tests/test_clothes.py
+```
+
+La prueba de Blender detecta cruces entre la falda y las piernas en cada fotograma del clip. La auditoría de Python compara las coordenadas de las prendas en reposo para las 96 combinaciones de Ana y Mateo y revisa sus índices de malla. Los colores se excluyen de la comparación. La auditoría en reposo no evalúa colisiones.
+
 ## 100 controles anatómicos
 
 El [catálogo](references/parametros.md) reúne 24 controles corporales, 36 faciales y 40 de detalle. Cada clave se puede ajustar desde la línea de comandos o en la receta JSON. Las doce plantillas y las seis formas de cara son puntos de partida adicionales. Las recetas anteriores heredan valores neutros en las claves nuevas.

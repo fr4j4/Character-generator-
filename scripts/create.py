@@ -4,12 +4,13 @@ from pathlib import Path
 sys.dont_write_bytecode=True
 from controls import CONTROLS, validate, describe
 from faces import PROFILES
-from options import ITEMS,LEVELS,level,selected
+from options import ITEMS,LEVELS,level,selected,GARMENTS,OUTFITS
 ROOT=Path(__file__).resolve().parent
 DEFAULT=dict(name='Mateo',sex='male',detail='auto',seed=42,cut='swept',
              face_shape='oval',
              beard=True,watch=True,cap=False,backpack=False,purse=False,bag=False,phone=False,jewelry=False,skin='c48260',hair='251a19',eyes='6b492e',
              shirt='245051',tee='eddfc6',pants='966042',triangles=[80000])
+DEFAULT.update({k:v[0] for k,v in GARMENTS.items()})
 DEFAULT.update({k:v.default for k,v in CONTROLS.items()})
 PRESETS={'ana':dict(name='Ana',sex='female',seed=21,height=167,build=.98,face=.98,jaw=.95,nose=.94,
               cut='ponytail',beard=False,watch=False,shirt='934052',pants='354454',hair='39241d'),
@@ -50,12 +51,18 @@ def recipe(args):
  if args.accessories is not None:
   if 'none' in args.accessories and len(args.accessories)>1:raise ValueError('Usar none sin otros accesorios')
   c.update({key:key in args.accessories for key in ITEMS})
+ if getattr(args,'outfit',None):
+  c.update(OUTFITS[args.outfit])
+ elif getattr(args,'top',None) and not args.base:
+  c['outer']='none'
  for key in DEFAULT:
   if getattr(args,key,None) is not None:c[key]=getattr(args,key)
  if not re.fullmatch(r'[\w-]{1,48}',c['name']):raise ValueError('Nombre de 1 a 48 letras, números, _ o -')
  for key in ('skin','hair','eyes','shirt','tee','pants'):
   c[key]=c[key].lstrip('#').lower()
   if not re.fullmatch('[a-f0-9]{6}',c[key]):raise ValueError(key+' requiere 6 dígitos hexadecimales')
+ for key,choices in GARMENTS.items():
+  if c[key] not in choices:raise ValueError(key+' debe ser uno de '+', '.join(choices))
  validate(c)
  if type(c['seed'])!=int or not 0<=c['seed']<=2**32-1:raise ValueError('Semilla fuera de rango')
  if c['face_shape'] not in PROFILES:raise ValueError('Usar una forma de rostro válida: '+', '.join(PROFILES))
@@ -67,12 +74,15 @@ def recipe(args):
 def main():
  ap=argparse.ArgumentParser(description='Humanos 3D con rig FK y presupuesto por LOD.')
  ap.add_argument('--list-controls',action='store_true',help='Mostrar los controles anatómicos y sus límites')
+ ap.add_argument('--list-outfits',action='store_true',help='Mostrar conjuntos y cortes')
+ ap.add_argument('--outfit',choices=OUTFITS,help='Aplicar el conjunto antes de las prendas y colores individuales')
  ap.add_argument('--out',type=Path)
  src=ap.add_mutually_exclusive_group()
  src.add_argument('--base');src.add_argument('--preset',choices=PRESETS,default='mateo')
  ap.add_argument('--accessories',nargs='+',choices=(*ITEMS,'none'),help='Reemplazar la selección completa. Usar --cap o --no-cap para cambios individuales.')
  for key,value in DEFAULT.items():
   if type(value)==bool:ap.add_argument('--'+key,action=argparse.BooleanOptionalAction,default=None)
+  elif key in GARMENTS:ap.add_argument('--'+key,choices=GARMENTS[key])
   elif key=='face_shape':ap.add_argument('--face-shape',choices=PROFILES)
   elif key in CONTROLS:
    spec=CONTROLS[key]
@@ -86,6 +96,11 @@ def main():
  ap.add_argument('--samples',type=int,default=8)
  args=ap.parse_args()
  if args.list_controls:return describe()
+ if args.list_outfits:
+  print('Conjunto     Superior      Inferior      Exterior     --tee   --pants --shirt')
+  for name,c in OUTFITS.items():
+   print(f"{name:<12} {c['top']:<13} {c['bottom']:<13} {c['outer']:<12} {c['tee']}  {c['pants']}  {c['shirt']}")
+  return
  if args.out is None:ap.error('Falta --out')
  try:c=recipe(args)
  except ValueError as e:ap.error(str(e))
@@ -109,6 +124,7 @@ def main():
     result=subprocess.run(cmd,cwd=tmp,stdout=log,stderr=subprocess.STDOUT)
    if result.returncode:raise SystemExit(logfile.read_text(errors='replace')[-3500:]+'\nFalló Blender')
    report=verify(tmp/(stem+'.glb'),cap,args.demo,selected(c),level(c,cap))
+   report['clothes']={k:c[k] for k in GARMENTS}
    report['sex']=c['sex']
    report['face_shape']=c['face_shape']
    if results and results[0]['hierarchy']!=report['hierarchy']:raise ValueError('Jerarquía inconsistente entre LOD')

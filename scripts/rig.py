@@ -71,6 +71,20 @@ def weights(section,points,bones):
     if prefix=='04':
         a=ramp((z-145)/6);b=ramp((z-152)/7)
         return {'UpperChest':1-a,'Neck':a-b,'Head':b}
+    if section in ('07 Falda','06 Abrigo'):
+        # A continuous panel follows each leg near its side. The centre blends
+        # across the legs. Knee, hip and spine transitions never overlap.
+        # A broader blend toward the hem avoids a sudden step at the centre.
+        span=8+9*ramp((85-z)/32)
+        left=ramp(.5+.5*x/span)
+        legs=ramp((96-z)/16)
+        knee=ramp((56-z)/12)
+        a=ramp((z-97)/16)
+        b=ramp((z-111)/14)
+        c=ramp((z-125)/14)
+        return {'Hips':1-legs-a,'Spine':a-b,'Chest':b-c,'UpperChest':c,
+                'LeftUpperLeg':left*(legs-knee),'RightUpperLeg':(1-left)*(legs-knee),
+                'LeftLowerLeg':left*knee,'RightLowerLeg':(1-left)*knee}
     if prefix in ['05','06']:
         a=ramp((z-97)/16);b=ramp((z-111)/14);c=ramp((z-125)/14)
         return {'Hips':1-a,'Spine':a-b,'Chest':b-c,'UpperChest':c}

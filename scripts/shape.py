@@ -2,6 +2,7 @@
 import numpy as np
 from anatomy import arms, head_size, spine_offset, PALM, fit_arm
 from faces import sculpt
+from options import tucked
 
 # Wrist in the coordinate system of the bag handle and phone case.
 PROP_WRIST=np.array([-46.63,5.2,97.75])
@@ -32,7 +33,7 @@ def morph(section, points, recipe):
         q[:,0]*=recipe['neck_width']
         q[:,1]*=recipe['neck_depth']
         q[:,1]+=spine_offset(z,recipe)*np.clip((159-z)/11,0,1)
-    elif group in ('05','06') or section=='07 Pantalón' or group=='AC':
+    elif group in ('05','06') or section in ('07 Pantalón','07 Falda') or group=='AC':
         if female and group!='AC':
             q[:,0]*=1+.105*gauss(92,12)-.087*gauss(110,10)-.1*gauss(141,14)
             q[:,1]*=1+.06*gauss(91,12)-.05*gauss(110,10)
@@ -41,10 +42,20 @@ def morph(section, points, recipe):
         q[:,0]*=1+build*(.63+.37*gauss(109,23))
         q[:,1]*=1+.48*build
         q=torso(section,q,recipe)
-    if group=='07':
+    if group=='05':
+        if tucked(recipe):
+            # Pull the lower panels inside the waistband while retaining chest ease.
+            q[:,:2]*=(1-.18*np.clip((106-z)/5,0,1))[:,None]
+        elif recipe['outer']!='overshirt' or recipe['bottom']!='chinos':
+            q[:,:2]*=(1+.084*gauss(93,6))[:,None]
+    if group=='07' or section=='06 Abrigo':
         # The rear panel and both legs receive the same offset at the seat.
         rear=np.clip(-y/8,0,1)
         q[:,1]-=(recipe['seat']-1+.46*(recipe['adiposity']-1))*17*gauss(87,9)*rear
+    if (section.startswith('07 Pierna') and recipe['bottom']=='chinos'
+            and recipe['top']=='shirt'):
+        a=np.clip((z-76)/14,0,1)[:,None]
+        q+=(morph('07 Pantalón',points,recipe)-q)*a*a*(3-2*a)
     return q
 
 

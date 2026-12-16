@@ -2,7 +2,7 @@
 import gzip,json,math
 from shape import morph
 from features import deform, ear_offset
-from options import level
+from options import level, GARMENTS
 import numpy as np
 from scipy.interpolate import PchipInterpolator as PC,CubicSpline as CS
 from scipy.spatial.transform import Rotation
@@ -65,7 +65,7 @@ digits=[]
 def surfaces(config,limit):
  """Yield the exact rest surfaces before topology reduction and texture baking."""
  global rng,R,meshes,mats,recipe,budget
- meshes={};mats={};recipe=config;budget=limit
+ meshes={};mats={};recipe={**{k:v[0] for k,v in GARMENTS.items()},**config};budget=limit
  digits.clear()
  rng=np.random.default_rng(recipe['seed']);R=rng.uniform
  part('00')

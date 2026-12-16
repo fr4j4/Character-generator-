@@ -41,6 +41,12 @@ godot --headless --path "$CHECK" --script "$SKILL/scripts/check_godot.gd" -- "$M
 
 Comprobar que el motor devuelve OK. El script abre el GLB, recuenta triángulos y comprueba el vínculo con Skeleton3D. Si hay un clip de diagnóstico, lo adelanta y comprueba el giro del antebrazo. Para una acción distinta modificar esa comprobación en una copia según el hueso que deba moverse. Verificar en el destino antes de prometer compatibilidad con un sistema de retargeting concreto.
 
+## Ajuste de prendas
+
+Comprobar `clothes` en el informe y `top`, `outer` y `bottom` en la receta. La ropa se elige al generar el personaje. Se omiten las piezas cubiertas, como las mangas interiores. Para quitar una chaqueta, regenerar con `--base` y `--outer none` en una carpeta nueva.
+
+En `scripts/options.py` se declaran los cortes y los conjuntos. En `scripts/clothes.py` se modelan prendas, piel expuesta y detalles sobre los perfiles de `human.py`. Las mangas se construyen en los marcos del hombro y del codo. Conservar los nombres de sección al añadir variantes. En `rig.py` se mezclan los pesos de ambas piernas en el centro de las faldas y los faldones del abrigo. Para un personaje sentado probar la postura completa en el asiento. Ajustar la tela o crear una forma correctiva si aparecen cruces.
+
 ## Recuperación y variantes fuera de plantilla
 
 - Si la salida existe, usar una carpeta nueva y conservar la versión aprobada. Si el proceso falla, revisar el mensaje final. No marcar completo un GLB sin pesos, sin validar o por encima del máximo.
