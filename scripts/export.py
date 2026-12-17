@@ -124,6 +124,11 @@ for ob,s,k in parts:
  rig.bind(ob,s,arm,bones,scale,extra_weights.get(ob))
 rig.movement(arm,demo,recipe['phone'])
 bpy.context.view_layer.update()
+mobile=recipe.get('phone_action') in ('read','browse')
+if mobile:
+ import mobile_motion
+ motion=mobile_motion.animate(arm,bones,scale,parts,recipe,recipe['phone_action'])
+ Path('mobile.json').write_text(json.dumps(motion))
 if 'nedo' in recipe:drape.audit(parts,drape_report,demo,scale[2])
 if reports:asset_fit.inspect_fit(parts,reports,demo)
 bpy.ops.export_scene.gltf(filepath=os.path.abspath(fn+'.glb'),export_format='GLB',export_yup=True,export_materials='EXPORT',export_skins=True,export_animations=demo,export_def_bones=False,export_animation_mode='ACTIONS')
@@ -146,7 +151,7 @@ for a in bpy.context.screen.areas:
 studio.hide_viewport=True
 bpy.context.view_layer.objects.active=arm;arm.select_set(True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(fn+'.blend'),compress=True)
-for suffix,angle,frame in [('frente',-12,1),('espalda',154,1)]+([('prueba',18,25)] if demo else []):
+for suffix,angle,frame in [('frente',-12,1),('espalda',154,1)]+([('prueba',18,71 if mobile else 25)] if demo else []):
  sc.frame_set(frame);view(angle);sc.render.filepath=os.path.abspath(fn+'-'+suffix+'.png')
  bpy.ops.render.render(write_still=True)
 if len(args)>4 and int(args[4]):

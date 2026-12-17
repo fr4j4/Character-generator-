@@ -50,3 +50,47 @@ class SmartphoneTests(unittest.TestCase):
         local=(np.asarray(v)-center)@axes
         np.testing.assert_allclose(local[:4,1],-.52)
         np.testing.assert_allclose(local[4:8,1],.52)
+
+    def test_actions(self):
+        self.assertNotIn('phone_action',recipe(phone=True))
+        self.assertNotIn('phone_action',recipe(demo=True))
+        self.assertEqual(recipe(phone=True,demo=True)['phone_action'],'browse')
+        self.assertEqual(recipe(phone_action='read')['smartphone'],'standard')
+        self.assertEqual(recipe(phone_action='hold',demo=True)['phone_action'],'hold')
+        self.assertEqual(recipe(phone=True,bag=True,demo=True)['phone_action'],'read')
+        for bad in [dict(bag=True,phone_action='browse'),dict(phone=False,phone_action='read'),
+                    dict(phone_action='other')]:
+            with self.assertRaises(ValueError):
+                recipe(**bad)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'base.json'
+            cfg = recipe(phone_action='browse')
+            path.write_text(json.dumps(cfg))
+            self.assertEqual(recipe(base=path),cfg)
+            self.assertEqual(recipe(base=path,bag=True)['phone_action'],'read')
+            self.assertNotIn('phone_action',recipe(base=path,phone=False))
+
+    def test_screen_path(self):
+        from mobile_motion import interaction
+        x,z,gap = np.array([interaction(f) for f in range(146)]).T
+        self.assertTrue(np.all(np.diff(z[65:79]) < 0))
+        self.assertAlmostEqual(z[65]-z[78],3.25)
+        self.assertTrue(np.all(np.abs(x[65:99]) < 1))
+        self.assertTrue(np.all(gap[65:79] == 0))
+        self.assertTrue(np.all(gap[96:99] == 0))
+        self.assertTrue(gap[88] > 1 and gap[104] > 1)
+
+    def test_two_link_fk(self):
+        from mobile_motion import arm_pose, turn, Z
+        from anatomy import arms
+        for sex in ('female','male'):
+            sh,el,wr = arms(recipe(sex=sex))
+            bones = {'Right'+key:(pt,None,None) for key,pt in zip(
+                     ('UpperArm','LowerArm','Hand'),(sh,el,wr))}
+            goal = np.array([-6.,22.,132.])
+            hand = turn(Z,25)
+            result = arm_pose(bones,'Right',goal,hand,np.array([-.56,-.03,-1.]))
+            upper = result['RightUpperArm']
+            lower = upper@result['RightLowerArm']
+            np.testing.assert_allclose(sh+upper@(el-sh)+lower@(wr-el),goal)
+            np.testing.assert_allclose(lower@result['RightHand'],hand,atol=1e-8)

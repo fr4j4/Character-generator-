@@ -6,6 +6,27 @@ Generador de hombres y mujeres animables para Blender y Godot. Parte de una rece
 
 ## Smartphones
 
+### Animar el uso del teléfono
+
+```sh
+python -B scripts/create.py --preset tomas --smartphone pro --phone-action browse --out navegacion
+python -B scripts/create.py --preset ana --bag --smartphone compact --phone-action read --out lectura
+```
+
+| Acción | Clip en Blender y Godot | Movimiento |
+|---|---|---|
+| `browse` | `Usar_telefono` | Levanta el equipo con la izquierda, orienta cabeza y cuello, desliza el índice derecho, lo levanta, toca y vuelve al reposo. |
+| `read` | `Leer_telefono` | Lee con una mano. La derecha conserva su posición para llevar una bolsa. |
+| `hold` | Sin clip de uso | Mantiene el agarre inicial. Con `--demo` incluye solo la prueba del esqueleto. |
+
+Al pedir `browse` o `read` se incluye también `Prueba_movimiento` como diagnóstico independiente. La acción se guarda en la receta. Con teléfono y `--demo` se elige `browse` salvo que haya una bolsa en la derecha. En ese caso se usa `read`. Una petición explícita de `browse` con bolsa genera un error. `--no-phone` quita el dispositivo y la acción de una receta.
+
+Cada gesto dura seis segundos a 24 fps, con el fotograma 145 igual al primero para cerrar el ciclo. Las rotaciones quedan grabadas en los 53 huesos existentes. La pantalla es una imagen fija de una conversación. El deslizamiento ocurre entre los fotogramas 65 y 78 y el toque entre el 96 y el 98. El personaje inclina la cabeza y el cuello, sin seguimiento ocular independiente.
+
+Para validar el gesto, conservar la receta junto al archivo y ejecutar `blender -b navegacion/Tomas-80000.blend -t 4 --python-exit-code 1 -P tests/check_phone_action.py`. La prueba revisa las dos manos y el equipo en cada fotograma, el cierre del ciclo, la orientación de la pantalla y la distancia de la piel al vidrio. Revisar aparte ropas holgadas, accesorios y cuerpos extremos.
+
+### Elegir el equipo
+
 Usa `--smartphone compact`, `standard` o `pro` para seleccionar un equipo de una, dos o tres cámaras. Cada modelo activa el agarre izquierdo. Con `--phone` se elige el estándar. Elige una funda con `--case-color 547369`. Usa `--no-phone` para volver a la mano libre al cambiar una receta.
 
 ```sh

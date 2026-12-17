@@ -43,7 +43,7 @@ def recipe(args):
  c={**DEFAULT,**PRESETS[args.preset]}
  if args.base:
   new=json.loads(Path(args.base).read_text())
-  if not isinstance(new,dict) or set(new)-set(DEFAULT)-{'assets','nedo','smartphone','case_color'}:raise ValueError('Usar una receta .json creada por este generador')
+  if not isinstance(new,dict) or set(new)-set(DEFAULT)-{'assets','nedo','smartphone','case_color','phone_action'}:raise ValueError('Usar una receta .json creada por este generador')
   c.update(new)
  if args.sex and args.sex!=c['sex']:
   if args.sex=='female':
@@ -68,12 +68,20 @@ def recipe(args):
  if getattr(args,'assets',None) or 'assets' in c:
   from assets import configure
   configure(c,getattr(args,'assets',None),args.base)
- if getattr(args,'smartphone',None) or getattr(args,'case_color',None):
-  if args.phone is False:raise ValueError('No combinar --no-phone con un modelo o color de teléfono')
+ action=getattr(args,'phone_action',None)
+ if action or getattr(args,'smartphone',None) or getattr(args,'case_color',None):
+  if args.phone is False:raise ValueError('No combinar --no-phone con un modelo, acción o color de teléfono')
   c['phone']=True
  if c['phone']:
   c['smartphone']=getattr(args,'smartphone',None) or c.get('smartphone','standard')
   if c['smartphone'] not in MODELS:raise ValueError('Modelo de teléfono no válido')
+  if action or 'phone_action' in c or getattr(args,'demo',False):
+   mode=action or c.get('phone_action','read' if c['bag'] else 'browse')
+   if mode not in ('read','browse','hold'):raise ValueError('Acción de teléfono no válida')
+   if c['bag'] and mode=='browse':
+    if action:raise ValueError('La bolsa ocupa la mano derecha. Usa --phone-action read')
+    mode='read'
+   c['phone_action']=mode
   if getattr(args,'case_color',None):c['case_color']=args.case_color
   if 'case_color' in c:
    if not isinstance(c['case_color'],str) or not re.fullmatch('#?[a-fA-F0-9]{6}',c['case_color']):raise ValueError('Usa RRGGBB para --case-color')
@@ -81,6 +89,7 @@ def recipe(args):
  else:
   c.pop('smartphone',None)
   c.pop('case_color',None)
+  c.pop('phone_action',None)
  fabric.configure(c,args)
  validate(c)
  if type(c['seed'])!=int or not 0<=c['seed']<=2**32-1:raise ValueError('Semilla fuera de rango')
@@ -95,6 +104,7 @@ def main():
  ap.add_argument('--list-controls',action='store_true',help='Mostrar los controles anatómicos y sus límites')
  ap.add_argument('--list-outfits',action='store_true',help='Mostrar conjuntos y cortes')
  ap.add_argument('--outfit',choices=OUTFITS,help='Aplicar el conjunto antes de las prendas y colores individuales')
+ ap.add_argument('--phone-action',choices=('read','browse','hold'),help='Leer, deslizar y tocar o solo sostener el teléfono')
  ap.add_argument('--smartphone',choices=MODELS,help='Modelo de teléfono en la mano izquierda')
  ap.add_argument('--case-color',help='Color de la funda RRGGBB')
  ap.add_argument('--nedo',choices=('off',*fabric.SLOTS),help='Simular la caída en reposo antes de crear los niveles de detalle')
@@ -130,6 +140,7 @@ def main():
  if args.out is None:ap.error('Falta --out')
  try:c=recipe(args)
  except (OSError,ValueError) as e:ap.error(str(e))
+ if c.get('phone_action') in ('read','browse'):args.demo=True
  blender=shutil.which('blender')
  if not blender:raise SystemExit('Requiere Blender 4.3 en PATH')
  import geometry
@@ -163,6 +174,10 @@ def main():
      report['external'][slot].update(value)
    report['clothes']={k:c[k] for k in GARMENTS}
    if c['phone']:report['smartphone']=dict(model=c['smartphone'],case_color=c.get('case_color',MODELS[c['smartphone']][1]))
+   if c.get('phone_action') in ('read','browse'):
+    report['smartphone'].update(json.loads((tmp/'mobile.json').read_text()))
+    from mobile_motion import check_export
+    report['clips']=check_export(tmp/(stem+'.glb'),report['smartphone'])
    if addon:report['nedo']=json.loads((tmp/'drape.json').read_text())
    report['sex']=c['sex']
    report['face_shape']=c['face_shape']
