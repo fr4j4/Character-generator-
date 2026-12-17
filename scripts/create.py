@@ -2,6 +2,7 @@
 import argparse, json, tempfile, subprocess, os, shutil, re, sys
 from pathlib import Path
 sys.dont_write_bytecode=True
+import fabric
 from controls import CONTROLS, validate, describe
 from faces import PROFILES
 from options import ITEMS,LEVELS,level,selected,GARMENTS,OUTFITS
@@ -41,7 +42,7 @@ def recipe(args):
  c={**DEFAULT,**PRESETS[args.preset]}
  if args.base:
   new=json.loads(Path(args.base).read_text())
-  if not isinstance(new,dict) or set(new)-set(DEFAULT)-{'assets'}:raise ValueError('Usar una receta .json creada por este generador')
+  if not isinstance(new,dict) or set(new)-set(DEFAULT)-{'assets','nedo'}:raise ValueError('Usar una receta .json creada por este generador')
   c.update(new)
  if args.sex and args.sex!=c['sex']:
   if args.sex=='female':
@@ -66,6 +67,7 @@ def recipe(args):
  if getattr(args,'assets',None) or 'assets' in c:
   from assets import configure
   configure(c,getattr(args,'assets',None),args.base)
+ fabric.configure(c,args)
  validate(c)
  if type(c['seed'])!=int or not 0<=c['seed']<=2**32-1:raise ValueError('Semilla fuera de rango')
  if c['face_shape'] not in PROFILES:raise ValueError('Usar una forma de rostro válida: '+', '.join(PROFILES))
@@ -79,6 +81,10 @@ def main():
  ap.add_argument('--list-controls',action='store_true',help='Mostrar los controles anatómicos y sus límites')
  ap.add_argument('--list-outfits',action='store_true',help='Mostrar conjuntos y cortes')
  ap.add_argument('--outfit',choices=OUTFITS,help='Aplicar el conjunto antes de las prendas y colores individuales')
+ ap.add_argument('--nedo',choices=('off',*fabric.SLOTS),help='Simular la caída en reposo antes de crear los niveles de detalle')
+ ap.add_argument('--nedo-root',type=Path,help='Repositorio local de NeDO de confianza. También admite NEDO_ROOT')
+ ap.add_argument('--fabric',choices=fabric.MATERIALS,help='Material de la prenda simulada')
+ ap.add_argument('--settle',type=int,help='Fotogramas de asentamiento NeDO (2–120)')
  ap.add_argument('--assets',type=Path,help='Lista JSON de prendas y accesorios externos')
  ap.add_argument('--out',type=Path)
  src=ap.add_mutually_exclusive_group()
@@ -118,7 +124,9 @@ def main():
  with tempfile.TemporaryDirectory(dir=out) as tmp:
   tmp=Path(tmp)
   from assets import stage,portable
-  try:stage(c.get('assets',[]),tmp)
+  try:
+   addon=fabric.addon_root(args.nedo_root) if 'nedo' in c else None
+   stage(c.get('assets',[]),tmp)
   except (OSError,ValueError) as exc:ap.error(str(exc))
   (tmp/(name+'-receta.json')).write_text(json.dumps(portable(c,out),indent=2))
   results=[]
@@ -126,6 +134,7 @@ def main():
    stem=name+'-'+str(cap)
    geometry.build(c,cap,tmp/'data.gz')
    cmd=[blender,'-b','--factory-startup','--disable-autoexec','-t','6','--python-exit-code','1','-P',str(ROOT/'export.py'),'--',stem,str(cap),str(int(args.demo)),str(max(2,args.samples)),str(int(args.portrait))]
+   if addon:cmd.append(addon)
    logfile=tmp/'build.log'
    with logfile.open('w') as log:
     result=subprocess.run(cmd,cwd=tmp,stdout=log,stderr=subprocess.STDOUT)
@@ -137,6 +146,7 @@ def main():
     for slot,value in fit.items():
      report['external'][slot].update(value)
    report['clothes']={k:c[k] for k in GARMENTS}
+   if addon:report['nedo']=json.loads((tmp/'drape.json').read_text())
    report['sex']=c['sex']
    report['face_shape']=c['face_shape']
    if results and results[0]['hierarchy']!=report['hierarchy']:raise ValueError('Jerarquía inconsistente entre LOD')

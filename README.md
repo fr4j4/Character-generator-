@@ -4,6 +4,18 @@ Generador de hombres y mujeres animables para Blender y Godot. Parte de una rece
 
 ![Mateo en reposo, en movimiento y de espaldas](examples/Mateo/vistas.jpg)
 
+## Caída opcional con NeDO
+
+Para calcular la forma de la tela antes de simplificar y asignar pesos, configura `NEDO_ROOT` según la [guía de NeDO](references/nedo.md). Prueba una falda en dos niveles de detalle.
+
+```sh
+python -B scripts/create.py --preset ana --outfit knit --nedo skirt --fabric cotton --triangles 45000 15000 --demo --out con-tela
+```
+
+Admite falda, polera, abrigo y chaleco importado. Calcula una prenda en reposo por receta y reutiliza su deformación en todos los niveles. El juego anima con el esqueleto sin ejecutar el simulador. El informe separa los cruces de las superficies de simulación de los contactos de la malla final en las poses de prueba. El modo predeterminado sigue funcionando sin NeDO.
+
+Para comprobar la integración desde el repositorio, ejecuta `python -B tests/check_nedo.py` con Blender y NeDO disponibles.
+
 ## Diez conjuntos y 96 combinaciones de prendas
 
 ![Diez ejemplos de vestuario](examples/Vestuario/Vestuario.jpg)
