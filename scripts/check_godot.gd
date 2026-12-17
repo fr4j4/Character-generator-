@@ -13,18 +13,43 @@ func check():
  var model=loader.generate_scene(state)
  root.add_child(model)
  var rigs=model.find_children("*","Skeleton3D",true,false)
- if rigs.size()!=1 or rigs[0].get_bone_count()!=53:
+ if rigs.size()!=1:
   quit(2)
   return
+ var rig=rigs[0]
+ var bones=rig.get_bone_count()
+ var head=rig.find_bone("Head")
+ var facial=0
+ for part in ["Jaw","LeftEye","RightEye"]:
+  var idx=rig.find_bone(part)
+  if idx>=0:
+   if head<0 or rig.get_bone_parent(idx)!=head:
+    quit(2)
+    return
+   facial+=1
+ if facial not in [0,3] or bones!=53+facial:
+  quit(2)
+  return
+ var skin_shapes=0
  var triangles=0
  var count=0
  for obj in model.find_children("*","MeshInstance3D",true,false):
   if not obj.skin or obj.get_node_or_null(obj.skeleton)!=rigs[0]:
    quit(3)
    return
+  if obj.name=="01 Rostro · Piel":
+   skin_shapes=obj.get_blend_shape_count()
+   if facial:
+    for morph in ["eyeBlinkLeft","eyeBlinkRight","mouthSmileLeft","mouthSmileRight"]:
+     if obj.find_blend_shape_by_name(morph)<0:
+      quit(7)
+      return
   count+=1
   for surface in obj.mesh.get_surface_count():
    triangles+=obj.mesh.surface_get_array_index_len(surface)/3
+ if skin_shapes!=(31 if facial else 0):
+  quit(7)
+  return
  var players=model.find_children("*","AnimationPlayer",true,false)
  var clips=[]
  for player in players:
@@ -57,6 +82,6 @@ func check():
  if "--demo" in args and clips.is_empty():
   quit(5)
   return
- print("OK ",count," meshes, ",triangles," triangles, 53 bones, clips ",clips)
+ print("OK ",count," meshes, ",triangles," triangles, ",bones," bones, ",skin_shapes," facial shapes, clips ",clips)
  model.free()
  quit(0 if count>0 and triangles>0 else 6)
