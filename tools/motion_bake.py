@@ -56,6 +56,8 @@ def load_source(entry, root):
         return mocap.load_asf_amc(f.with_name(subject + '.asf'), f, entry.get('fps', 120)), 'cmu'
     if fmt == 'bvh':
         return mocap.load_bvh(f), entry.get('profile', '100style')
+    if fmt == 'glb':
+        return mocap.load_gltf(f, entry['animation'], entry.get('fps', 60)), entry.get('profile', 'ual2')
     raise ValueError(f'formato desconocido: {fmt}')
 
 

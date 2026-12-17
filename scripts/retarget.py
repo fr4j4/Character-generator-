@@ -46,6 +46,32 @@ PROFILES = {
                        ('Arm', ('UpperArm', 'LowerArm', 'Hand'), ('Shoulder', 'Elbow', 'Wrist')),
                        ('Leg', ('UpperLeg', 'LowerLeg', 'Foot'), ('Hip', 'Knee', 'Ankle')))},
     },
+    # Quaternius Universal Animation Library 2 (Unreal-style names)
+    'ual2': {
+        'Hips': 'pelvis', 'Spine': 'spine_01', 'Chest': 'spine_02', 'UpperChest': 'spine_03',
+        'Neck': 'neck_01', 'Head': 'Head',
+        **{f'{S}{b}': f'{c}_{s}' for S, s in (('Left', 'l'), ('Right', 'r')) for b, c in (
+            ('Shoulder', 'clavicle'), ('UpperArm', 'upperarm'), ('LowerArm', 'lowerarm'), ('Hand', 'hand'),
+            ('UpperLeg', 'thigh'), ('LowerLeg', 'calf'), ('Foot', 'foot'), ('Toes', 'ball'))},
+        '_legs': {'Left': ('thigh_l', 'calf_l', 'foot_l'), 'Right': ('thigh_r', 'calf_r', 'foot_r')},
+        '_limbs': {f'{S}{k}': (tuple(f'{S}{b}' for b in bones), tuple(f'{x}_{s}' for x in segs))
+                   for S, s in (('Left', 'l'), ('Right', 'r')) for k, bones, segs in (
+                       ('Arm', ('UpperArm', 'LowerArm', 'Hand'), ('upperarm', 'lowerarm', 'hand')),
+                       ('Leg', ('UpperLeg', 'LowerLeg', 'Foot'), ('thigh', 'calf', 'foot')))},
+    },
+    # Quaternius Universal Animation Library 1 (Rigify DEF- names)
+    'ual1': {
+        'Hips': 'DEF-hips', 'Spine': 'DEF-spine.001', 'Chest': 'DEF-spine.002', 'UpperChest': 'DEF-spine.003',
+        'Neck': 'DEF-neck', 'Head': 'DEF-head',
+        **{f'{S}{b}': f'DEF-{c}.{s}' for S, s in (('Left', 'L'), ('Right', 'R')) for b, c in (
+            ('Shoulder', 'shoulder'), ('UpperArm', 'upper_arm'), ('LowerArm', 'forearm'), ('Hand', 'hand'),
+            ('UpperLeg', 'thigh'), ('LowerLeg', 'shin'), ('Foot', 'foot'), ('Toes', 'toe'))},
+        '_legs': {'Left': ('DEF-thigh.L', 'DEF-shin.L', 'DEF-foot.L'), 'Right': ('DEF-thigh.R', 'DEF-shin.R', 'DEF-foot.R')},
+        '_limbs': {f'{S}{k}': (tuple(f'{S}{b}' for b in bones), tuple(f'DEF-{x}.{s}' for x in segs))
+                   for S, s in (('Left', 'L'), ('Right', 'R')) for k, bones, segs in (
+                       ('Arm', ('UpperArm', 'LowerArm', 'Hand'), ('upper_arm', 'forearm', 'hand')),
+                       ('Leg', ('UpperLeg', 'LowerLeg', 'Foot'), ('thigh', 'shin', 'foot')))},
+    },
 }
 
 LEG = {S: (f'{S}UpperLeg', f'{S}LowerLeg', f'{S}Foot', f'{S}Toes') for S in ('Left', 'Right')}

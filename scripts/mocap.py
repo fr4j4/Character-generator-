@@ -63,6 +63,9 @@ def _mirror_name(n, names):
     for a, b in (('Left', 'Right'), ('Right', 'Left'), ('l', 'r'), ('r', 'l')):
         if n.startswith(a) and b + n[len(a):] in names:
             return b + n[len(a):]
+    for a, b in (('_l', '_r'), ('_r', '_l'), ('.L', '.R'), ('.R', '.L')):
+        if n.endswith(a) and n[:-len(a)] + b in names:
+            return n[:-len(a)] + b
     return n
 
 
@@ -265,5 +268,120 @@ def load_bvh(path, axes=None, unit=None):
     posw = {n: np.einsum('ij,fj->fi', axes, pos[n]) * unit for n in names}
     meta = dict(format='bvh', file=str(path), fps=1.0 / dt)
     src = Source(names, parents, rest_dir, {n: axes @ offsets[n] * unit for n in names}, rotw, posw, 1.0 / dt, meta)
+    src.lengths = {}
+    return src
+
+
+def gltf_animations(path):
+    """Names of the animations in a GLB/glTF binary."""
+    import joint_limits as JL
+    g = JL.parse_glb(open(path, 'rb').read())
+    return [a.get('name', f'anim{i}') for i, a in enumerate(g.json.get('animations', []))]
+
+
+def load_gltf(path, animation, fps=60.0):
+    """One animation of a skinned GLB (Quaternius and other keyframed libraries) as a Source.
+
+    Keys are sampled at `fps` (linear for translation/scale, slerp for rotation). World
+    rotations are taken relative to the file's rest pose, so the rest pose is identity in
+    world axes as the other readers give; glTF is already Y up, +Z forward, metres.
+    """
+    import joint_limits as JL
+    from scipy.spatial.transform import Slerp
+    g = JL.parse_glb(open(path, 'rb').read())
+    js = g.json
+    nodes = js['nodes']
+    anims = js.get('animations', [])
+    anim = next((a for a in anims if a.get('name') == animation), None)
+    if anim is None:
+        raise ValueError(f'{path}: no hay animación {animation!r} (hay: {", ".join(a.get("name", "?") for a in anims)})')
+    parent = {c: i for i, n in enumerate(nodes) for c in n.get('children', [])}
+    joints = js['skins'][0]['joints']
+    jset = set(joints)
+    times = [g.read_accessor(anim['samplers'][c['sampler']]['input'])[:, 0] for c in anim['channels']]
+    t_end = max(float(t[-1]) for t in times) if times else 0.0
+    F = max(2, int(round(t_end * fps)) + 1)
+    ts = np.linspace(0.0, t_end, F)
+
+    def rest_trs(i):
+        n = nodes[i]
+        return (np.array(n.get('translation', [0, 0, 0]), float), np.array(n.get('rotation', [0, 0, 0, 1]), float),
+                np.array(n.get('scale', [1, 1, 1]), float))
+
+    T = {i: np.repeat(rest_trs(i)[0][None], F, 0) for i in range(len(nodes))}
+    Rq = {i: np.repeat(rest_trs(i)[1][None], F, 0) for i in range(len(nodes))}
+    S = {i: np.repeat(rest_trs(i)[2][None], F, 0) for i in range(len(nodes))}
+    for c, tk in zip(anim['channels'], times):
+        i = c['target'].get('node')
+        path_ = c['target']['path']
+        if i is None or path_ not in ('translation', 'rotation', 'scale'):
+            continue
+        vals = g.read_accessor(anim['samplers'][c['sampler']]['output'])
+        if anim['samplers'][c['sampler']].get('interpolation') == 'CUBICSPLINE':
+            vals = vals[1::3]
+        tt = np.clip(ts, tk[0], tk[-1])
+        if path_ == 'rotation':
+            if len(tk) == 1:
+                Rq[i] = np.repeat(vals[:1], F, 0)
+            else:
+                Rq[i] = Slerp(tk, R.from_quat(vals))(tt).as_quat()
+        else:
+            out = np.stack([np.interp(tt, tk, vals[:, k]) for k in range(3)], 1)
+            (T if path_ == 'translation' else S)[i] = out
+
+    def world(i, trs):
+        """(F,3,3) linear part and (F,3) translation of node i (scale kept in the linear part)."""
+        cache = {}
+
+        def go(k):
+            if k in cache:
+                return cache[k]
+            t, q, s = trs(k)
+            Mk = q.as_matrix() * s[:, None, :] if q.as_matrix().ndim == 3 else q.as_matrix() * s[None, :]
+            if k in parent:
+                Pm, Pt = go(parent[k])
+                out = (Pm @ Mk, Pt + np.einsum('...ij,...j->...i', Pm, t))
+            else:
+                out = (Mk, t)
+            cache[k] = out
+            return out
+        return go(i)
+
+    anim_trs = lambda k: (T[k], R.from_quat(Rq[k]), S[k])  # noqa: E731
+    rest_one = lambda k: (rest_trs(k)[0], R.from_quat(rest_trs(k)[1]), rest_trs(k)[2])  # noqa: E731
+    names = [nodes[j]['name'] for j in joints]
+    idx = {nodes[j]['name']: j for j in joints}
+    parents = {n: (nodes[parent[j]]['name'] if parent.get(j) in jset else None) for n, j in idx.items()}
+
+    def pure_rot(M):
+        U, _, Vt = np.linalg.svd(M)
+        Rm = U @ Vt
+        if np.ndim(Rm) == 3:
+            Rm[np.linalg.det(Rm) < 0] *= -1
+        elif np.linalg.det(Rm) < 0:
+            Rm = -Rm
+        return Rm
+
+    rot, pos, rest_p, rest_r = {}, {}, {}, {}
+    for n, j in idx.items():
+        Mr, tr = world(j, rest_one)
+        Ma, ta = world(j, anim_trs)
+        rest_r[n] = pure_rot(Mr)
+        rest_p[n] = tr
+        rot[n] = pure_rot(Ma) @ rest_r[n].T
+        pos[n] = ta
+    children = {n: [c for c in names if parents[c] == n] for n in names}
+    rest_dir, rest_offset = {}, {}
+    for n in names:
+        kids = children[n]
+        main = [c for c in kids if not any(w in c.lower() for w in ('thumb', 'index', 'middle', 'ring', 'pinky', 'f_'))] or kids
+        if main:
+            d = np.mean([rest_p[c] - rest_p[n] for c in main], axis=0)
+        else:
+            d = rest_r[n] @ np.array([0, 1.0, 0])  # leaf: glTF bones point along their +Y
+        rest_dir[n] = d / (np.linalg.norm(d) or 1)
+        rest_offset[n] = rest_p[n] - (rest_p[parents[n]] if parents[n] else 0)
+    meta = dict(format='gltf', file=str(path), animation=animation, fps=fps)
+    src = Source(names, parents, rest_dir, rest_offset, rot, pos, fps, meta)
     src.lengths = {}
     return src
