@@ -11,6 +11,7 @@ retargeted onto the GLB skeleton, resampled to the target speed, aligned to +Z, 
 """
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -48,6 +49,7 @@ def bake_clip(tgt, entry, root, fps):
     loop = entry.get('loop', True)
     for _ in range(2):  # measure, then resample at the speed asked
         c = L.resample(base, fps, rate=rate)
+        c['cyclic'] = loop  # steady gait: one contact tolerance for the whole take
         repaired = L.repair_glitches(c)
         L.smooth_q(c, list(c['q']), entry.get('smooth_frames', 1.0))  # capture jitter (~16 ms)
         L.smooth_q(c, [b for b in c['q'] if b.endswith(('Hand', 'LowerArm'))], fps * 0.04)
@@ -67,6 +69,8 @@ def bake_clip(tgt, entry, root, fps):
         warn.append(f'velocidad forzada x{rate:.2f}: elegir otra toma')
     if loop:
         a, b, score = L.pick_cycle(tgt, c, cycles=entry.get('cycles', 1))
+        seam_max = max(2 * math.degrees(math.acos(min(1.0, abs(float(np.sum(c['q'][n][a] * c['q'][n][b]))))))
+                       for n in c['q'] if n != 'Hips')
         lp = L.make_loop(c, a, b)
         clean, diag, lim = L.clean_loop(tgt, lp)
         seam = round(score, 1)
@@ -75,12 +79,13 @@ def bake_clip(tgt, entry, root, fps):
         con = L.detect_contacts(tgt, c)
         diag, after = L.settle(tgt, c, con)
         diag['limits_after_ik'] = after
-        clean, seam = c, None
+        clean, seam, seam_max = c, None, None
     L.hand_pose(tgt, clean, entry.get('hands', 'relaxed'))
     rep = L.validate(tgt, clean)
     speed = clean['advance'] / (len(clean['hips']) / fps) if loop else None
     info = dict(repaired_frames=repaired, rate=round(rate, 3), speed_mps=round(speed, 3) if speed else None,
-                frames=len(clean['hips']), seam_deg=seam, clamped_deg=lim, warnings=warn + rep['fails'],
+                frames=len(clean['hips']), seam_sum_deg=seam,
+                seam_max_deg=round(seam_max, 1) if seam_max is not None else None, clamped_deg=lim, warnings=warn + rep['fails'],
                 skate_mm=rep['skate_mm'], hips_dy_cm=rep['hips_dy_cm'],
                 max_ang_speed=dict(sorted(rep['ang_speed'].items(), key=lambda x: -x[1])[:5]))
     return clean, info

@@ -39,7 +39,7 @@ Las tomas no van en el repositorio. Se bajan de la fuente con el nombre de archi
   "fps": 60, "loop": true, "en_sitio": false, "avance_m": 1.31, "duracion_s": 1.15,
   "huesos": ["Hips", "Spine", "..."],
   "meta": {"fuente": "...", "licencia": "...", "atribucion": "...", "toma": "16_47.amc", "velocidad_mps": 1.3},
-  "frames": [{"hips": [x, y, z], "q": {"LeftUpperLeg": [x, y, z, w]}, "contactos": {"L": 1, "R": 0}}]
+  "frames": [{"hips": [x, y, z], "q": {"LeftUpperLeg": [x, y, z, w]}, "contactos": {"L": 1, "R": 0}, "fase": 0.25}]
 }
 ```
 
@@ -47,6 +47,8 @@ Las tomas no van en el repositorio. Se bajan de la fuente con el nombre de archi
 - `hips` es la traslación del nodo `Hips` en metros (`Root` está en el origen).
 - En un ciclo, el cuadro que sigue al último es el primero con la cadera adelantada en `avance_m`.
 - `contactos` marca el pie plantado (tobillo o bola) en cada cuadro.
+- `fase` va de 0 a 1 por zancada: 0 cuando apoya el pie izquierdo, cerca de 0,5 cuando apoya el derecho. Sirve para encadenar clips en el mismo punto del paso (por ejemplo, pasar de trotar a correr saltando al cuadro de `correr` con la misma fase y mezclar desde ahí). En los clips sueltos se extrapola con la zancada mediana antes del primer apoyo y después del último.
+- En `informe.json`, `seam_sum_deg` es la suma del error de costura de todos los huesos antes de repartirlo y `seam_max_deg` el peor hueso. Una suma alta con un máximo bajo es normal.
 
 ## Fuentes y licencias
 

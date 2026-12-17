@@ -130,6 +130,26 @@ class Bvh(TestCase):
         np.testing.assert_allclose(src.rest_dir['Knee'], [0, -1, 0], atol=1e-9)
 
 
+class Phase(TestCase):
+    def test_loop_and_stop(self):
+        F = 40
+        Lc = np.zeros(F, int); Rc = np.zeros(F, int)
+        Lc[0:8] = 1; Rc[20:28] = 1
+        loop = {'hips': np.zeros((F, 3)), 'loop': True, 'contacts': {'L': Lc, 'R': Rc}}
+        ph = L.gait_phase(loop)
+        self.assertAlmostEqual(ph[0], 0.0)
+        self.assertAlmostEqual(ph[20], 0.5)
+        self.assertAlmostEqual(ph[10], 0.25)
+        # a stop: strikes, then both feet stand and the phase freezes
+        Lc = np.zeros(F, int); Rc = np.zeros(F, int)
+        Lc[5:10] = 1; Rc[15:20] = 1; Lc[25:] = 1; Rc[30:] = 1
+        stop = {'hips': np.zeros((F, 3)), 'contacts': {'L': Lc, 'R': Rc}}
+        ph = L.gait_phase(stop)
+        self.assertAlmostEqual(ph[0], 0.0)
+        self.assertAlmostEqual(ph[25], 0.0)
+        self.assertEqual(len(set(np.round(ph[30:], 6))), 1)
+
+
 class Loops(TestCase):
     def test_seam_closes(self):
         c = _clip()

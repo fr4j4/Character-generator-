@@ -146,7 +146,11 @@ def detect_contacts(tgt, clip, speed_tol=None, height_tol=0.045):
     fps = clip['fps']
     if speed_tol is None:  # faster gaits leave more noise on the planted foot
         hv = np.linalg.norm(np.gradient(clip['hips'][:, [0, 2]], axis=0), axis=1) * fps
-        speed_tol = max(0.35, 0.15 * float(np.median(hv)))
+        if clip.get('loop') or clip.get('cyclic'):
+            speed_tol = max(0.35, 0.15 * float(np.median(hv)))
+        else:  # starts, stops, turns: the tolerance follows the local speed of the gait
+            hv = gaussian_filter1d(hv, 0.25 * fps, mode='nearest')
+            speed_tol = np.maximum(0.35, 0.2 * hv)
     res = {}
     for k, side in SIDES.items():
         pts = foot_points(P, side)
@@ -589,16 +593,70 @@ def validate(tgt, clip, skate_mm=5.0):
 
 # --- export --------------------------------------------------------------------------------
 
+def gait_phase(clip):
+    """Phase 0..1 per frame: 0 at each left-foot strike, 0.5 at each right-foot strike.
+
+    Lets a player cross-fade between clips at the same point of the stride. Loops wrap.
+    One-shots hold the phase of the first strike before it (standing) and extrapolate with
+    the median half-stride after the last one. Returns None when no foot strikes.
+    """
+    if 'contacts' not in clip:
+        return None
+    F = len(clip['hips'])
+    loop = bool(clip.get('loop', False))
+    ev = []
+    for side, val in (('L', 0.0), ('R', 0.5)):
+        c = np.asarray(clip['contacts'][side], int)
+        ev += [(i, val) for i in range(F) if c[i] and (i > 0 or loop) and not c[i - 1]]
+    ev.sort()
+    # drop repeated strikes of the same foot (keep the first)
+    ev = [e for k, e in enumerate(ev) if k == 0 or e[1] != ev[k - 1][1]]
+    if not ev:
+        return None
+    if loop:
+        if ev[-1][1] == ev[0][1] and len(ev) > 1:
+            ev.pop()
+        ext = ev + [(ev[0][0] + F, ev[0][1])]
+    else:
+        ext = ev
+    # unwrap: each event adds half a stride
+    t = [ext[0][1]]
+    for k in range(1, len(ext)):
+        t.append(t[-1] + 0.5)
+    fr = [e[0] for e in ext]
+    ph = np.zeros(F)
+    if loop:
+        for i in range(fr[0], fr[0] + F):
+            ph[i % F] = np.interp(i, fr, t) % 1.0
+        return ph
+    half = float(np.median(np.diff(fr))) if len(fr) > 1 else None
+    both = np.asarray(clip['contacts']['L'], bool) & np.asarray(clip['contacts']['R'], bool)
+    cur = t[-1]
+    for i in range(F):
+        if i <= fr[0]:
+            ph[i] = t[0]
+        elif i <= fr[-1]:
+            ph[i] = np.interp(i, fr, t) % 1.0
+        else:  # after the last strike: keep stepping, freeze once both feet stand
+            if half and not both[i]:
+                cur += 0.5 / half
+            ph[i] = cur % 1.0
+    return ph
+
+
 def to_json(clip, meta, bones=None, digits=5):
     """Format agreed with the short: {fps, loop, avance_m, frames:[{hips, q, contactos}]}."""
     bones = bones or list(clip['q'])
     F = len(clip['hips'])
     frames = []
+    phase = gait_phase(clip)
     for i in range(F):
         fr = {'hips': [round(float(x), digits) for x in clip['hips'][i]],
               'q': {b: [round(float(x), digits) for x in clip['q'][b][i]] for b in bones}}
         if 'contacts' in clip:
             fr['contactos'] = {k: int(clip['contacts'][k][i]) for k in SIDES}
+        if phase is not None:
+            fr['fase'] = round(float(phase[i]), 4)
         frames.append(fr)
     return {'schema': 'character-motion-clip', 'version': 1, 'fps': clip['fps'],
             'loop': bool(clip.get('loop', False)), 'en_sitio': bool(clip.get('in_place', False)),
