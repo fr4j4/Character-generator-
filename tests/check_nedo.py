@@ -49,3 +49,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 '--settle','4','--triangles',high,'--assets',items)
     assert vest['external']['vest']['textured'] and vest['nedo']['slot']=='vest'
     glb(root/'import'/vest['file'])
+
+    coat, = run(root/'coat','--preset','ana','--outfit','winter','--nedo','coat',
+                '--triangles','24000')
+    checks = coat['nedo']
+    assert checks['coat_crossings_after']==0
+    assert len(checks['coat_motion_crossings'])==49
+    assert max(checks['coat_motion_crossings'].values())==0
+    glb(root/'coat'/coat['file'])

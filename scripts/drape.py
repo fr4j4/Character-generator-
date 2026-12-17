@@ -228,7 +228,7 @@ def run(parts, unit, settings, path):
     return report
 
 
-def audit(parts, report, demo):
+def audit(parts, report, demo, unit):
     """Check the actual skinned mesh after reduction, not just simulation cages."""
     scene = bpy.context.scene
     primary,garment = targets(parts,report['slot'])
@@ -248,5 +248,73 @@ def audit(parts, report, demo):
                     hits[name] = hits.get(name,0)+1
     finally:
         scene.frame_set(1)
+    if report['slot']=='coat':
+        # The collar and sleeves meet by design. Count actual crossing face
+        # pairs separately for the free panel throughout the exported clip.
+        lower = [o for o,s,k in parts if s.startswith(('05','07')) and o not in garment]
+        per_frame = {}
+        try:
+            for frame in range(1,50 if demo else 2):
+                scene.frame_set(frame)
+                graph = bpy.context.evaluated_depsgraph_get()
+                layers = [BVHTree.FromObject(o,graph) for o in lower]
+                pairs = 0
+                for obj in primary:
+                    tree = BVHTree.FromObject(obj,graph)
+                    polygons = obj.evaluated_get(graph).data.polygons
+                    for layer in layers:
+                        pairs += sum(polygons[f].center.z < 134*unit for f,_ in tree.overlap(layer))
+                per_frame[str(frame)] = int(pairs)
+        finally:
+            scene.frame_set(1)
+        report['coat_motion_crossings'] = per_frame
     report['posed_contacts'] = contacts
     Path('drape.json').write_text(json.dumps(report))
+
+
+def clear_layers(parts, unit, report):
+    """Restore local clearance lost to simplification in the free coat panel."""
+    if report['slot']!='coat':
+        return
+    from mathutils.kdtree import KDTree
+    main,garment = targets(parts,'coat')
+    inner = surface([o for o,s,k in parts if s.startswith(('05','07')) and o not in garment])
+    if inner is None:
+        return
+    step = .40*unit
+    upper = 134*unit
+    history = []
+    for iteration in range(7):
+        locations = []
+        count = 0
+        for ob in main:
+            mesh = ob.data
+            hits = surface([ob]).overlap(inner)
+            indices = set()
+            for f,_ in hits:
+                if mesh.polygons[f].center.z < upper:
+                    indices.update(mesh.polygons[f].vertices)
+                    count += 1
+            locations.extend(mesh.vertices[j].co.copy() for j in sorted(indices))
+        history.append(count)
+        if not locations or iteration==6:
+            break
+        tree = KDTree(len(locations))
+        for i,p in enumerate(locations):
+            tree.insert(p,i)
+        tree.balance()
+        # Share the correction with nearby piping, buttons and pocket seams.
+        for ob in garment:
+            points = coords(ob.data)
+            ids = np.flatnonzero(points[:,2]<upper)
+            dist = np.array([tree.find(p)[2] for p in points[ids]])
+            weight = np.clip(1-(dist/(6*unit))**2,0,1)**2
+            weight *= np.clip((upper-points[ids,2])/(3*unit),0,1)
+            xy = points[ids,:2]
+            radius = np.maximum(np.linalg.norm(xy,axis=1),1e-6)
+            points[ids,:2] += xy*(step*weight/radius)[:,None]
+            ob.data.vertices.foreach_set('co',points.ravel())
+            ob.data.update()
+    report['coat_crossings_before'] = history[0]
+    report['coat_crossings_after'] = history[-1]
+    report['clearance_passes'] = len(history)-1

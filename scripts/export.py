@@ -115,6 +115,7 @@ if sum(counts)>cap:
 rig.seat_phone(parts,scale,recipe)
 bones=rig.skeleton(digits,recipe)
 arm=rig.rig_scene(root,bones,scale)
+if 'nedo' in recipe:drape.clear_layers(parts,scale[2],drape_report)
 extra_weights=asset_fit.transfer(parts,scale,bones,refs) if reports else {}
 for ob,s,k in parts:
  ob.data.validate(verbose=False)
@@ -123,7 +124,7 @@ for ob,s,k in parts:
  rig.bind(ob,s,arm,bones,scale,extra_weights.get(ob))
 rig.movement(arm,demo,recipe['phone'])
 bpy.context.view_layer.update()
-if 'nedo' in recipe:drape.audit(parts,drape_report,demo)
+if 'nedo' in recipe:drape.audit(parts,drape_report,demo,scale[2])
 if reports:asset_fit.inspect_fit(parts,reports,demo)
 bpy.ops.export_scene.gltf(filepath=os.path.abspath(fn+'.glb'),export_format='GLB',export_yup=True,export_materials='EXPORT',export_skins=True,export_animations=demo,export_def_bones=False,export_animation_mode='ACTIONS')
 studio=bpy.data.collections.new('Estudio');sc.collection.children.link(studio)
