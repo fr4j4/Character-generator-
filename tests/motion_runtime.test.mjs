@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import {
   Q, V, Rig, sampleClip, MotionPlayer, faceMix, FaceAnimator, limitSpeed, checkTrack, segSegDist,
   findContacts, separateTimeline, solveTwoHandGrip, GripSolver, checkPose, weaponFromHand, alignPair,
-  plantFoot,
+  plantFoot, drawWeapon, blendBones, solveArm,
 } from '../tools/motion_runtime.mjs';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
@@ -96,6 +96,21 @@ test('limitSpeed and checkTrack catch spikes', () => {
   const r = checkTrack(rig, track, { fps: 60 });
   assert.ok(r.counts.spike >= 1 && r.counts.speed >= 1);
   assert.equal(checkTrack(rig, [0, 1, 2, 3, 4].map(p)).ok, true);
+  // a held layer in slow motion: steps 0,0,0,6,0,0,0 is a stutter, not a spike
+  const held = [0, 0, 0, 0, 6, 6, 6, 6].map(p);
+  const h = checkTrack(rig, held, { fps: 60, rate: () => 0.25 });
+  assert.equal(h.counts.stutter, 1);
+  assert.equal(h.counts.spike, 0);
+  // speeds count in story time: 1 deg per shown frame at 4x slow motion is 240 deg/s
+  const slow = checkTrack(rig, [0, 1, 2, 3, 4, 5].map((d) => p(d * 4)), { fps: 60, rate: () => 0.25 });
+  assert.equal(slow.counts.speed, 5);
+  // a fast start from rest is neither a spike nor a stutter
+  assert.equal(checkTrack(rig, [0, 0, 0, 0, 4, 8, 12, 16].map(p)).counts.stutter, 0);
+  // hips: a real jump arc passes, a teleport does not
+  const arc = Array.from({ length: 40 }, (_, i) => ({ hips: [0, 1 + 3 * (i / 60) - 4.9 * (i / 60) ** 2, 0], q: {} }));
+  assert.equal(checkTrack(rig, arc).counts.hips, 0);
+  arc[20].hips = [0, arc[20].hips[1] + 0.15, 0];
+  assert.ok(checkTrack(rig, arc).counts.hips >= 1);
 });
 
 test('contacts push overlapping characters apart, smoothly', () => {
@@ -170,4 +185,35 @@ test('planted feet keep the ankle inside its limits (heel rises when it must)', 
     // a flat foot here would break the ankle
     if (minHeel) assert.ok(plantFoot(rig, pose, side, { ...tgt, heel: 0 }).report.excess > 10);
   }
+});
+
+test('drawing a katana from the left hip reaches the handle inside the limits', { skip: !GLB && 'MOTION_GLB sin definir' }, () => {
+  const buf = fs.readFileSync(GLB);
+  const rig = Rig.fromGltfJson(JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString()));
+  const h = rig.height / 1.69;
+  const pose = { hips: rig.restT.Hips.slice(), q: {} };
+  const hip = rig.restP.LeftUpperLeg;
+  const scabbard = { mouth: V.add(hip, [0.06 * h, 0.06 * h, 0.12 * h]), axis: V.unit([0.15, -0.35, -0.92]), edge: V.unit([0, -0.93, 0.35]) };
+  const chudan = { pos: [0, 1.02 * h, 0.3 * h], axis: V.unit([0, 0.6, 0.8]), edge: V.unit([0, -0.8, 0.6]) };
+  const gs = new GripSolver(rig, { caps: { arm: 1400, hand: 2200 } });
+  const N = 36;
+  const B = 15;
+  const poses = [];
+  let elbow;
+  let worst = 0;
+  for (let i = 0; i <= N + B; i++) {
+    const w = drawWeapon(scabbard, chudan, 0.72 * h, Math.min(1, i / N));
+    const one = gs.solve(pose, w, { oneHand: true });
+    worst = Math.max(worst, one.report.Right.posErr);
+    const left = solveArm(rig, one.pose, 'Left', { pos: w.mouth }, elbow ? { elbowHint: elbow, maxSwivelStep: 15 } : {});
+    elbow = left.elbow;
+    let p = left.pose;
+    if (i > N) p = blendBones(p, new GripSolver(rig).solve(one.pose, w).pose, ['LeftShoulder', 'LeftUpperArm', 'LeftLowerArm', 'LeftHand'], (i - N) / B, rig);
+    poses.push(p);
+  }
+  assert.ok(worst < 0.05, `grip ${worst}`);
+  const end = drawWeapon(scabbard, chudan, 0.72 * h, 1);
+  assert.ok(V.len(V.sub(end.pos, chudan.pos)) < 1e-6);
+  const rep = checkTrack(rig, poses, { fps: 60, caps: { hand: 2200, arm: 1400, leg: 900, spine: 500 } });
+  assert.equal(rep.counts.limits + rep.counts.spike, 0, JSON.stringify(rep.worst.slice(0, 3)));
 });

@@ -919,6 +919,78 @@ export function weaponFromHand(rig, pose, side = 'Right', fk) {
  * between two equally valid solutions on consecutive frames. Torso help is off by default
  * here (the captured torso is kept); turn it on with {torso: true}.
  */
+/**
+ * Path of a weapon drawn from its scabbard, for GripSolver (one hand while it slides out).
+ * scabbard: {mouth: [x,y,z] world point of the mouth, axis: unit vector from the mouth toward
+ * the scabbard tip, edge: where the edge faces while sheathed}. guard: the weapon frame to end
+ * in ({pos, axis, edge}). u: 0..1 progress. The grip first slides straight out along the
+ * scabbard (the blade cannot leave it sideways) for `bladeLength` m (until `slide` of the
+ * time), then swings to the guard. gripOut: how far the grip point sits outside the mouth
+ * when sheathed (default 0.12 m); pullBack: share of the blade the free hand pulls the scabbard
+ * back (default 0.55), so the arm does not have to reach the whole blade length.
+ * Returns {pos, axis, edge, mouth (where the scabbard mouth is now, for the free hand), out}.
+ */
+export function drawWeapon(scabbard, guard, bladeLength, u, { slide = 0.55, gripOut = 0.12, pullBack = 0.55, via } = {}) {
+  const ax = V.unit(scabbard.axis);
+  const start = V.sub(scabbard.mouth, V.mul(ax, gripOut));
+  // the free hand pulls the scabbard back while the blade comes out (saya-biki): the grip only
+  // travels (1 - pullBack) of the blade length
+  const travel = bladeLength * (1 - pullBack);
+  const frame = (axis, edge) => {
+    const y = V.unit(axis);
+    const z = V.unit(V.sub(edge, V.mul(y, V.dot(edge, y))));
+    return Q.fromBasis(V.cross(y, z), y, z);
+  };
+  if (u <= slide) {
+    const e = smootherstep(u / slide);
+    return {
+      pos: V.sub(start, V.mul(ax, travel * e)), axis: ax, edge: V.unit(scabbard.edge), out: false,
+      mouth: V.add(scabbard.mouth, V.mul(ax, (bladeLength - travel) * e)),
+    };
+  }
+  const e = smootherstep((u - slide) / (1 - slide));
+  const from = V.sub(start, V.mul(ax, travel));
+  // the tip swings around the body (about the vertical) through the scabbard side, not along
+  // the shortest rotation, which for a ~180 deg turn rolls the blade over the hand
+  const q0 = frame(ax, scabbard.edge);
+  const q1 = frame(guard.axis, guard.edge);
+  const yaw = (v) => Math.atan2(v[0], v[2]);
+  const side = via ? V.unit(via) : V.unit([scabbard.mouth[0] - guard.pos[0], 0, scabbard.mouth[2] - guard.pos[2]]);
+  const y0 = yaw(ax);
+  const y1 = yaw(guard.axis);
+  const ys = yaw(side);
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  let dy = wrap(y1 - y0);
+  // go the way that passes through the side direction
+  const passes = (d) => {
+    const t = wrap(ys - y0);
+    return d >= 0 ? t >= 0 && t <= d : t <= 0 && t >= d;
+  };
+  if (!passes(dy)) dy = dy >= 0 ? dy - 2 * Math.PI : dy + 2 * Math.PI;
+  const turn = Q.axisAngle([0, 1, 0], dy);
+  const rest = Q.mul(q1, Q.conj(Q.mul(turn, q0))); // what remains after the turn
+  const q = Q.mul(Q.mul(Q.slerp(ID, Q.near(rest, ID), e), Q.axisAngle([0, 1, 0], dy * e)), q0);
+  return {
+    pos: V.lerp(from, guard.pos, e), axis: Q.rotate(q, [0, 1, 0]), edge: Q.rotate(q, [0, 0, 1]), out: true,
+    mouth: V.add(scabbard.mouth, V.mul(ax, (bladeLength - travel) * (1 - e))),
+  };
+}
+
+/** Blend some bones of two poses (e.g. the free hand going from the scabbard to the handle). Pass the rig to keep the result inside the limits. */
+export function blendBones(a, b, bones, w, rig) {
+  const out = clonePose(a);
+  const e = smootherstep(Math.min(1, Math.max(0, w)));
+  for (const n of bones) {
+    const qa = a.q[n] || (rig && rig.restQ[n]);
+    const qb = b.q[n] || (rig && rig.restQ[n]);
+    if (!qa || !qb) continue;
+    const q = Q.slerp(qa, Q.near(qb, qa), e);
+    // the in-between of two legal poses can leave a hinge by a degree or two: clamp it back
+    out.q[n] = rig ? rig.clampLocal(n, q).q : q;
+  }
+  return out;
+}
+
 export class GripSolver {
   constructor(rig, opts = {}) {
     this.rig = rig;
@@ -1190,9 +1262,11 @@ export function checkPose(rig, pose, tol = 1) {
  * the +-3 neighbours and > 3 deg), |q|-1 > 1e-3 or NaN, Hips vertical jump > 2 cm/frame.
  * Returns {ok, counts, worst: [...]} with at most `keep` worst items.
  */
-export function checkTrack(rig, poses, { fps = 60, tol = 1, caps = SPEED_CAPS, keep = 20, label = (i) => i } = {}) {
+export function checkTrack(rig, poses, { fps = 60, tol = 1, caps = SPEED_CAPS, keep = 20, label = (i) => i, rate = () => 1 } = {}) {
+  // rate(i): story seconds per shown second at frame i (0.25 in a 4x slow motion). Speeds are
+  // measured in story time, so slow motion does not hide a too-fast move.
   const items = [];
-  const counts = { limits: 0, speed: 0, spike: 0, quat: 0, hips: 0 };
+  const counts = { limits: 0, speed: 0, spike: 0, stutter: 0, quat: 0, hips: 0 };
   const steps = {};
   poses.forEach((p, i) => {
     for (const v of checkPose(rig, p, tol)) {
@@ -1210,17 +1284,29 @@ export function checkTrack(rig, poses, { fps = 60, tol = 1, caps = SPEED_CAPS, k
         const st = Q.angle(poses[i - 1].q[n], q) * DEG;
         (steps[n] = steps[n] || [])[i] = st;
         const g = boneGroup(n);
-        if (g && st * fps > caps[g]) {
+        const speed = (st * fps) / Math.max(1e-3, rate(i));
+        if (g && speed > caps[g]) {
           counts.speed++;
-          items.push({ kind: 'speed', frame: i, at: label(i), bone: n, value: st * fps });
+          items.push({ kind: 'speed', frame: i, at: label(i), bone: n, value: speed });
         }
       }
     }
-    if (i > 0 && p.hips && poses[i - 1].hips && Math.abs(p.hips[1] - poses[i - 1].hips[1]) > 0.02) {
-      counts.hips++;
-      items.push({ kind: 'hips', frame: i, at: label(i), bone: 'Hips', value: Math.abs(p.hips[1] - poses[i - 1].hips[1]) });
+    // hips: a jump in vertical velocity (more than ~4 g in one frame) or a teleport (> 4 m/s)
+    if (i > 1 && p.hips && poses[i - 1].hips && poses[i - 2].hips) {
+      const r = Math.max(1e-3, rate(i));
+      const v1 = ((poses[i - 1].hips[1] - poses[i - 2].hips[1]) * fps) / r;
+      const v2 = ((p.hips[1] - poses[i - 1].hips[1]) * fps) / r;
+      const acc = Math.abs(v2 - v1) * fps;
+      const moved = V.len(V.sub(p.hips, poses[i - 1].hips)) * fps / r;
+      if (acc > 40 * Math.max(1, 1 / r) || moved > 4) {
+        counts.hips++;
+        items.push({ kind: 'hips', frame: i, at: label(i), bone: 'Hips', value: Math.max(acc / 40, moved / 4) });
+      }
     }
   });
+  // spike: the bone goes somewhere for one frame and comes back (jitter, a pop).
+  // stutter: one big step between frames that barely move — a layer that is not interpolated
+  // (keys or a solver stepping at a lower rate); very visible in slow motion.
   for (const n in steps) {
     const s = steps[n];
     for (let i = 1; i < s.length; i++) {
@@ -1229,13 +1315,15 @@ export function checkTrack(rig, poses, { fps = 60, tol = 1, caps = SPEED_CAPS, k
       for (let j = i - 3; j <= i + 3; j++) if (j !== i && s[j] !== undefined) nb.push(s[j]);
       nb.sort((a, b) => a - b);
       const med = nb.length ? nb[Math.floor(nb.length / 2)] : 0;
-      if (s[i] > 4 * med) {
-        counts.spike++;
-        items.push({ kind: 'spike', frame: i, at: label(i), bone: n, value: s[i] });
-      }
+      if (s[i] <= 4 * med) continue;
+      const next = poses[i + 1] && poses[i + 1].q[n];
+      const back = next && s[i + 1] !== undefined && Q.angle(poses[i - 1].q[n], next) * DEG < 0.5 * (s[i] + s[i + 1]);
+      const kind = back ? 'spike' : 'stutter';
+      counts[kind]++;
+      items.push({ kind, frame: i, at: label(i), bone: n, value: s[i] });
     }
   }
-  const scale = { limits: 1, speed: 1 / 100, spike: 1, quat: 1000, hips: 100 };
+  const scale = { limits: 1, speed: 1 / 100, spike: 1, stutter: 0.5, quat: 1000, hips: 10 };
   items.sort((a, b) => b.value * scale[b.kind] - a.value * scale[a.kind]);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   return { ok: total === 0, total, counts, worst: items.slice(0, keep) };
