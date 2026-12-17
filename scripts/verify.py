@@ -44,7 +44,7 @@ def verify(path,cap,demo,items=None,level=None,clips=(),phone_action=None):
   if not ok:raise ValueError(path.name+' '+msg)
  check(not any('uri' in r for field in ['buffers','images'] for r in doc.get(field,[])),'recurso externo')
  parents={j:i for i,node in enumerate(nodes) for j in node.get('children',[])}
- external={};atlas_sources=set()
+ external={};atlas_sources=set();groom_sources=set()
  accessories={};anchors={};stature=0;soles=[]
  total=0;hierarchy={};influenced=set();maxerr=0;vertices=0;morphs={}
  for node in nodes:
@@ -78,6 +78,13 @@ def verify(path,cap,demo,items=None,level=None,clips=(),phone_action=None):
    elif not node['name'].startswith('ACC/'):
     stature=max(stature,float(v[:,1].max())*100)
    if node['name'].startswith(('08 ','EXT/shoes/')):soles.append(v)
+   if node['name'] in ('01 Rostro · Cejas','02 Barba y bigote · Vello de barba','03 Cabello · Hebras'):
+    hair=doc['materials'][p['material']]
+    texture=hair['pbrMetallicRoughness'].get('baseColorTexture')
+    check(texture is not None and hair.get('alphaMode') in ('BLEND','MASK') and hair.get('doubleSided'),'material de vello')
+    groom_sources.add(doc['textures'][texture['index']]['source'])
+    coords=acc(at['TEXCOORD_0'])
+    check(len(coords)==len(v) and np.isfinite(coords).all() and coords.min()>=0 and coords.max()<=1,'UV de vello')
    if node['name'].startswith('ACC/'):
     _,item,bone,area=node['name'].split('/',3)
     used={nodes[joints[k]]['name'] for k in np.unique(j[w>0])}
@@ -95,6 +102,7 @@ def verify(path,cap,demo,items=None,level=None,clips=(),phone_action=None):
      check('bufferView' in img and mat.get('alphaMode') in ('BLEND','MASK'),'textura incompleta')
     else:check(tex is None,'geometría de alta esperada')
    maxerr=max(maxerr,float(err));total+=len(ix)//3;vertices+=len(v)
+ check(len(groom_sources)<=1 and not groom_sources.intersection(atlas_sources),'atlas de vello')
  check(0<total<=cap,'presupuesto excedido '+str(total))
  face_bones=('Jaw','LeftEye','RightEye');rigged=any(b in hierarchy for b in face_bones)
  check(len(hierarchy)==(56 if rigged else 53) and hierarchy.get('Hips')=='Root' and hierarchy.get('Head')=='Neck','jerarquía')
@@ -132,7 +140,7 @@ def verify(path,cap,demo,items=None,level=None,clips=(),phone_action=None):
  if items is not None:
   check(set(items)==set(accessories),'accesorios distintos de la receta')
   if items and level!='high':
-   check(len(atlas_sources)==1 and (external or len(doc.get('images',[]))==1),'debe haber un solo atlas')
+   check(len(atlas_sources)==1 and (external or len(doc.get('images',[]))==1+len(groom_sources)),'debe haber un solo atlas')
    view=doc['bufferViews'][doc['images'][next(iter(atlas_sources))]['bufferView']]
    start=28+n+view.get('byteOffset',0)
    image=raw[start:start+view['byteLength']]

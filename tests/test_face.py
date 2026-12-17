@@ -40,7 +40,7 @@ class Neutral(unittest.TestCase):
         expected = {('mateo', 30000): '55264ecfb5e86627', ('ana', 30000): '42ce14ddd6292e77',
                     ('tomas', 80000): '9a5f0b7208749c12'}
         for (preset, limit), value in expected.items():
-            self.assertEqual(digest(surfaces(preset, limit)), value, preset)
+            self.assertEqual(digest(surfaces(preset, limit, finish='classic')), value, preset)
         self.assertEqual(DEFAULT['face_rig'], 'none')
         self.assertEqual(geometry.FACE, {})
 
@@ -63,7 +63,7 @@ class Neutral(unittest.TestCase):
         neck = lambda items: next(v for s, k, v, _ in items if s.startswith('04'))
         self.assertLess(neck(basic)[:, 2].max(), 159)
         names = {(s, k) for s, k, _, _ in basic}-{(s, k) for s, k, _, _ in none}
-        self.assertEqual(names, {('01 Rostro', k) for k in (*face.MOUTH_INNER, 'Pestañas')})
+        self.assertEqual(names, {('01 Rostro', k) for k in face.MOUTH_INNER})
 
 
 class Basic(unittest.TestCase):

@@ -12,7 +12,7 @@ from numpy import pi, sin, cos, sqrt, exp, abs, clip
 ROOT = Path(__file__).resolve().parents[1]
 D = np.array([-1., 3.7, 167.])
 EYEBALL = ('Esclerótica', 'Avellana', 'Limbo', 'Miel', 'Pupila', 'Reflejo')
-HAIR = ('Cabello', 'Mechones', 'Castaño', 'Puntas', 'Barba', 'Vello fino')
+HAIR = ('Cejas','Vello de barba','Cabello', 'Mechones', 'Castaño', 'Puntas', 'Barba', 'Vello fino')
 MOUTH_INNER = ('Boca', 'Dientes', 'Dientes inferiores', 'Encía', 'Lengua')
 MORPHS = ('eyeBlinkLeft', 'eyeBlinkRight', 'eyeWideLeft', 'eyeWideRight', 'browInnerUp', 'browDownLeft', 'browDownRight',
           'browOuterUpLeft', 'browOuterUpRight', 'mouthSmileLeft', 'mouthSmileRight',

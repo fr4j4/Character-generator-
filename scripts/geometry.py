@@ -1,5 +1,5 @@
 """Parametric geometry. Author in centimetres, +Y forward. Export in metres."""
-import gzip,json,math
+import gzip,json,math,groom
 from shape import morph
 from features import deform, ear_offset
 from options import level, GARMENTS
@@ -94,7 +94,7 @@ def surfaces(config,limit):
  """Yield the exact rest surfaces before topology reduction and texture baking."""
  global rng,R,meshes,mats,recipe,budget
  meshes={};mats={};recipe={**{k:v[0] for k,v in GARMENTS.items()},**config};budget=limit
- digits.clear();dorsal.clear();hand_frame.clear();FACE.clear()
+ groom.UV.clear();digits.clear();dorsal.clear();hand_frame.clear();FACE.clear()
  rng=np.random.default_rng(recipe['seed']);R=rng.uniform
  part('00')
  import runpy
@@ -149,4 +149,5 @@ def build(config,limit,destination):
  if mode!='high' and any(d[0].startswith('ACC/') for d in data):
   from atlas import make_atlas
   data,uv=make_atlas(data,mats,mode,Path(destination).with_name('atlas.png'),config)
+ groom.save(recipe,limit,Path(destination).parent)
  with gzip.open(destination,'wt',compresslevel=1) as file:json.dump([recipe,mats,data,dict(joints=digits,dorsal=dorsal,frame=hand_frame),uv,FACE],file,separators=(',',':'))

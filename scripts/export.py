@@ -3,7 +3,7 @@ from pathlib import Path
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import rig
-import portrait
+import portrait,groom
 import face as fc
 from anatomy import design_height
 from options import compact_pleats
@@ -33,6 +33,7 @@ def make(k,c,r,met,bump):
 cap=int(args[1]);demo=bool(int(args[2]));sc.cycles.samples=int(args[3])
 with gzip.open('data.gz','rt') as file:recipe,mats,objs,hand,uv,face=json.load(file)
 mt={k:make(k,*v) for k,v in mats.items()}
+cards=groom.bind(mt)
 if uv:
  atlas=bpy.data.images.load(os.path.abspath('atlas.png'));atlas.pack()
  material=make('Atlas','ffffff',.66,0,0);mt['Atlas']=material
@@ -69,6 +70,9 @@ for s,k,v,f in objs:
  mesh=bpy.data.meshes.new(s+' · '+k)
  mesh.from_pydata((np.array(v)*scale).tolist(),[],f);mesh.flip_normals();mesh.update()
  mesh.materials.append(mt[k]);ob=bpy.data.objects.new(mesh.name,mesh);coll.objects.link(ob)
+ if k in cards:
+  layer=mesh.uv_layers.new(name='UVMap')
+  for loop in mesh.loops:layer.data[loop.index].uv=cards[k][loop.vertex_index]
  if s in uv:
   layer=mesh.uv_layers.new(name='UVMap')
   for loop in mesh.loops:layer.data[loop.index].uv=uv[s][loop.vertex_index]
@@ -118,7 +122,7 @@ if cap<32000:
   if s=='06 Bomber' and k=='Vista':priorities[i]=2.8
   if s=='07 Falda' and k=='Chino':priorities[i]=2.6
 # Reserve the exact panel cost before allocating the remaining triangles.
-fixed=np.array([compact_pleats(recipe,cap) and s=='07 Falda' and k=='Chino'
+fixed=np.array([k in cards or (recipe.get('finish')=='natural' and k=='Pestañas') or compact_pleats(recipe,cap) and s=='07 Falda' and k=='Chino'
                 for _,s,k in parts])
 for i,(ob,s,k) in enumerate(parts):
  if face and s=='01 Rostro' and k=='Piel' and face.get('lid_edges'):
