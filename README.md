@@ -168,7 +168,14 @@ python scripts/create.py --out salida --preset ana --face-rig basic
 python scripts/face.py smile
 ```
 
-El GLB incluye los huesos y los morfos faciales para animarlos en Godot. La sincronización de voz genera una pista JSON y un video en Blender. La pista de habla no se exporta como clip del GLB. Usar una carpeta nueva para cada video.
+El GLB incluye los huesos y los morfos faciales para animarlos en Godot. La sincronización de voz genera una pista JSON y un video en Blender. Para reproducir esa misma actuación en Godot, añadir el clip opcional `Hablar` a una copia del GLB. Se conservan los clips existentes y el audio se reproduce por separado.
+
+```bash
+python scripts/lipsync.py examples/Habla/palabras.json pista.json --acting examples/Habla/actuacion.json --fps 48
+python scripts/face_clip.py salida/Ana-80000.glb pista.json Ana-habla.glb
+```
+
+Si ya generaste un video con `tools/face_talk.sh`, usa directamente su `pista.json`. Las [instrucciones de reproducción](references/cara.md) explican cómo mantener los tiempos al importar.
 
 ## Doce personajes y seis formas de rostro
 

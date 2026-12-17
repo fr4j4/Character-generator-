@@ -10,7 +10,7 @@ func check():
  if loader.append_from_file(args[0],state)!=OK:
   quit(1)
   return
- var model=loader.generate_scene(state)
+ var model=loader.generate_scene(state,48.0 if "--speech" in args else 30.0)
  root.add_child(model)
  var rigs=model.find_children("*","Skeleton3D",true,false)
  if rigs.size()!=1:
@@ -64,6 +64,21 @@ func check():
    var anim=player.get_animation(clip)
    player.play(clip)
    player.advance(0)
+   if clip=="Hablar":
+    var jaw_keys=0
+    var shape_keys=0
+    for track in anim.get_track_count():
+     var path=anim.track_get_path(track)
+     if anim.track_get_key_count(track)<2:continue
+     if anim.track_get_type(track)==Animation.TYPE_ROTATION_3D and path.get_subname_count() and path.get_subname(0)=="Jaw":
+      jaw_keys+=1
+     elif anim.track_get_type(track)==Animation.TYPE_BLEND_SHAPE:
+      shape_keys+=1
+    if not facial or not jaw_keys or not shape_keys:
+     quit(9)
+     return
+    player.advance(anim.length/2)
+    continue
    if clip.begins_with("pose_"):
     # A single hand pose can be static and never moves the elbow.
     var hand_tracks=0
@@ -85,7 +100,7 @@ func check():
    if start.angle_to(rigs[0].get_bone_pose_rotation(bone))<0.2:
     quit(4)
     return
- if "--demo" in args and clips.is_empty():
+ if ("--demo" in args and "Prueba_movimiento" not in clips) or ("--speech" in args and "Hablar" not in clips):
   quit(5)
   return
  print("OK ",count," meshes, ",triangles," triangles, ",bones," bones, ",skin_shapes," facial shapes, clips ",clips)

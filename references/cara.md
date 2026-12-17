@@ -37,6 +37,12 @@ El video de habla usa 48 fps por defecto. La mirada se adelanta al giro de la ca
 bash tools/face_talk.sh salida/habla examples/Habla/voz_sombria.mp3 examples/Habla/palabras.json mateo worried 64 720 10 examples/Habla/actuacion.json
 ```
 
+## Reproducir el habla en Godot
+
+El comando `python scripts/face_clip.py modelo.glb pista.json modelo-habla.glb` crea otro archivo con un clip `Hablar`. Usar un GLB del generador con `--face-rig basic` y una pista completa de `lipsync.py` o `face_talk.sh`. No sobrescribe archivos existentes. Conserva la malla, los materiales y las animaciones previas. El clip mueve los ojos, el cuello, la cabeza, la mandíbula y los morfos de cada malla facial. Para combinarlo con otra acción que mueva la cabeza, elegir qué pista controla esos huesos al mezclar las animaciones.
+
+Configurar en Godot la frecuencia de importación de la animación según el campo `fps` de la pista (48 por defecto en los videos de habla). Usar `--speech` en el verificador de Godot para exigir el clip y comprobar las pistas de mandíbula y morfos. Iniciar el audio original y `Hablar` al mismo tiempo. El GLB no incluye audio.
+
 ## Personalizar más allá de los presets
 
 Los campos de desplazamiento viven en `scripts/face.py` (`field`, `_blink`, `_smile`...) y se evalúan en coordenadas de origen del rostro; agregar un morfo es añadir su nombre a `MORPHS` y un caso en `field`. Los pesos de mandíbula están en `jaw_weights`. Un cambio de control (`mouth`, `eye_size`...) se refleja solo, porque el desplazamiento pasa por la misma cadena de deformaciones que la malla.
