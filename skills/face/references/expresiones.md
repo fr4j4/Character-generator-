@@ -22,6 +22,7 @@ Partir siempre de un preset de esta tabla y matizarlo. La columna de la derecha 
 | Pensar, no entender | `thinking`, `confused`, `concentration` | `thinking` en una pausa: mira arriba y a un lado |
 | Dolor | `pain` | Pico breve, luego `worried` o `sad` |
 | Parpadeo y guiño | `blink`, `wink_left`, `wink_right` | Los parpadeos del habla salen solos |
+| Pelea, esfuerzo | `focus_guard`, `effort_clenched`, `battle_cry`, `hit_reaction`, `exhale_effort` | `focus_guard` en guardia. `effort_clenched` (dientes apretados, mandíbula cerrada) al cortar o empujar. `battle_cry` para el grito de ataque, breve. `hit_reaction` al recibir un golpe. `exhale_effort` al soltar aire tras el esfuerzo |
 
 Las expresiones con la boca abierta o los labios ocupados (`laugh`, `yawn`, `surprised`, `scream_terror`, `shout_angry`, `kiss`, `pucker`) compiten con el habla: mientras articula, los visemas mandan en la boca, y en cada silencio la boca vuelve a la forma de la expresión. Usarlas en silencios a propósito o agregar `"jaw_open": 0` a la pose.
 
@@ -100,6 +101,8 @@ Huesos: `jaw_open` abre la boca con la mandíbula (los labios se separan en form
 - La mirada cuenta: abajo para pena o vergüenza (`eye_pitch` −4 a −8), arriba y a un lado para recordar o pensar, de lado para desconfiar. Pasados unos 8° conviene que la cabeza acompañe, y eso solo existe en las pistas de habla.
 - Evitar pares que se anulan: `mouthSmile` con `mouthFrown`, `mouthPucker` con `mouthStretch`, `eyeWide` con `eyeBlink` alto.
 - No hay correctivos entre morfos. `mouthSmile` sobre 0,8 con `jaw_open` sobre 15 necesita revisión en primer plano de boca.
+- En una pelea la cara cambia rápido, pero no de golpe: una expresión nueva entra en 0,1 a 0,2 s y la mandíbula no se mueve más de unos 220°/s. `faceMix` y `FaceAnimator` de `tools/motion_runtime.mjs` hacen eso en el motor, y además apagan los morfos que cierran los labios (`mouthPress`, `mouthRollLower`, `mouthPucker`, `mouthFunnel`) cuando la mandíbula pasa de unos 8°.
+- Los morfos del rostro están repartidos en varias mallas y cada una tiene su propia lista y su propio orden. En three.js hay que poner cada valor por nombre en el `morphTargetDictionary` de cada malla (`applyFace`), nunca por índice tomado de otra malla.
 - Para mezclar una emoción con un visema a mano: `{"base": "viseme_a", "mouthSmileLeft": 0.3, "mouthSmileRight": 0.3, "cheekSquintLeft": 0.3, "cheekSquintRight": 0.3}`.
 
 ## Catálogo incluido
@@ -109,6 +112,7 @@ Huesos: `jaw_open` abre la boca con la mandíbula (los labios se separan en form
 - **Rechazo y enojo**: `contempt_right`, `disgust`, `anger_contained`, `shout_angry`, `suspicious`, `eye_roll`.
 - **Miedo, dolor y tristeza**: `fear`, `scream_terror`, `crying`, `pout`, `pain`, `worried`, `tired`, `yawn`.
 - **Pensar**: `doubt`, `thinking`, `confused`, `concentration`.
+- **Pelea**: `focus_guard`, `effort_clenched`, `battle_cry`, `hit_reaction`, `exhale_effort`.
 - **Visemas (español)**: `viseme_a`, `viseme_e`, `viseme_i`, `viseme_o`, `viseme_u`, `viseme_mbp`, `viseme_f`, `viseme_tdnl`, `viseme_s`, `viseme_ch`.
 
 Son asimétricas a propósito `wink_left`, `wink_right`, `smirk_left`, `smirk_right`, `contempt_right`, `doubt`, `confused`, `flirty` y `thinking`. Para el lado contrario de una que solo existe en un lado, copiar sus valores cambiando `Left` por `Right` y el signo de `eye_yaw`. Miran de lado `suspicious`, `shy`, `flirty`, `thinking`, `doubt` y `eye_roll`.

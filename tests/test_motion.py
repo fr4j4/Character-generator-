@@ -7,6 +7,8 @@ from pathlib import Path
 from unittest import TestCase, skipUnless
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -235,3 +237,13 @@ class Bake(TestCase):
         self.assertAlmostEqual(rep['caminar']['speed_mps'], 1.3, delta=.05)
         for cid in ('caminar', 'correr'):
             self.assertLess(max(rep[cid]['skate_mm'].values()), 8)
+
+
+@skipUnless(shutil.which('node'), 'node no está disponible')
+class Runtime(TestCase):
+    """tools/motion_runtime.mjs (its tests live in tests/motion_runtime.test.mjs)."""
+
+    def test_node_suite(self):
+        res = subprocess.run(['node', '--test', str(ROOT / 'tests' / 'motion_runtime.test.mjs')],
+                             capture_output=True, text=True, cwd=ROOT)
+        self.assertEqual(res.returncode, 0, res.stdout[-3000:] + res.stderr[-2000:])
