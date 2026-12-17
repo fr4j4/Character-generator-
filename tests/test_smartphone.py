@@ -58,7 +58,8 @@ class SmartphoneTests(unittest.TestCase):
         self.assertEqual(recipe(phone_action='read')['smartphone'],'standard')
         self.assertEqual(recipe(phone_action='hold',demo=True)['phone_action'],'hold')
         self.assertEqual(recipe(phone=True,bag=True,demo=True)['phone_action'],'read')
-        for bad in [dict(bag=True,phone_action='browse'),dict(phone=False,phone_action='read'),
+        self.assertEqual(recipe(bag=True,phone_action='browse')['phone_action'],'browse')
+        for bad in [dict(phone=False,phone_action='read'),
                     dict(phone_action='other')]:
             with self.assertRaises(ValueError):
                 recipe(**bad)
@@ -67,18 +68,37 @@ class SmartphoneTests(unittest.TestCase):
             cfg = recipe(phone_action='browse')
             path.write_text(json.dumps(cfg))
             self.assertEqual(recipe(base=path),cfg)
-            self.assertEqual(recipe(base=path,bag=True)['phone_action'],'read')
+            self.assertEqual(recipe(base=path,bag=True)['phone_action'],'browse')
             self.assertNotIn('phone_action',recipe(base=path,phone=False))
 
     def test_screen_path(self):
         from mobile_motion import interaction
-        x,z,gap = np.array([interaction(f) for f in range(146)]).T
-        self.assertTrue(np.all(np.diff(z[65:79]) < 0))
-        self.assertAlmostEqual(z[65]-z[78],3.25)
-        self.assertTrue(np.all(np.abs(x[65:99]) < 1))
-        self.assertTrue(np.all(gap[65:79] == 0))
-        self.assertTrue(np.all(gap[96:99] == 0))
-        self.assertTrue(gap[88] > 1 and gap[104] > 1)
+        sweep,press = np.array([interaction(f) for f in range(146)]).T
+        self.assertTrue(np.all(np.diff(sweep[65:79]) > 0))
+        self.assertAlmostEqual(sweep[78]-sweep[65],35)
+        self.assertTrue(np.all(press[65:79] == 1))
+        self.assertTrue(np.all(press[96:99] == 1))
+        self.assertTrue(press[88] == press[104] == 0)
+        self.assertEqual(interaction(1),interaction(145))
+
+    def test_clear_display(self):
+        from anatomy import fit_arm,WRIST
+        from grip import finger_path,palm_axes,thumb_path
+        for preset in ('tomas','ana'):
+            for size in (.92,1.,1.08):
+                for model,(height,*_) in MODELS.items():
+                    cfg=recipe(preset=preset,smartphone=model,hand_size=size)
+                    origin,basis=phone_pose(cfg)
+                    def local(points):
+                        v=fit_arm(WRIST+points@palm_axes().T,cfg)*[-1,1,1]
+                        return (v-origin)@basis
+                    for i,(x,z) in enumerate([(3.11,9.72),(.99,9.92),(-1.17,9.37),(-3.21,8.73)]):
+                        path=local(finger_path(x,z,i,cfg))
+                        self.assertTrue(np.all((path[:,1]>.52)|(path[:,0]>3.64)|(path[:,2]>height)))
+                        if i==3:
+                            self.assertTrue(height+.5<path[-1,2]<height+1.)
+                    tip=local(thumb_path(cfg))[-1]
+                    self.assertTrue(tip[1]<-.6 and -3<tip[0]<1 and 0<tip[2]<3)
 
     def test_two_link_fk(self):
         from mobile_motion import arm_pose, turn, Z

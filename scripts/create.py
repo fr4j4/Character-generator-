@@ -78,9 +78,6 @@ def recipe(args):
   if action or 'phone_action' in c or getattr(args,'demo',False):
    mode=action or c.get('phone_action','read' if c['bag'] else 'browse')
    if mode not in ('read','browse','hold'):raise ValueError('Acción de teléfono no válida')
-   if c['bag'] and mode=='browse':
-    if action:raise ValueError('La bolsa ocupa la mano derecha. Usa --phone-action read')
-    mode='read'
    c['phone_action']=mode
   if getattr(args,'case_color',None):c['case_color']=args.case_color
   if 'case_color' in c:
@@ -104,7 +101,7 @@ def main():
  ap.add_argument('--list-controls',action='store_true',help='Mostrar los controles anatómicos y sus límites')
  ap.add_argument('--list-outfits',action='store_true',help='Mostrar conjuntos y cortes')
  ap.add_argument('--outfit',choices=OUTFITS,help='Aplicar el conjunto antes de las prendas y colores individuales')
- ap.add_argument('--phone-action',choices=('read','browse','hold'),help='Leer, deslizar y tocar o solo sostener el teléfono')
+ ap.add_argument('--phone-action',choices=('read','browse','hold'),help='Leer, deslizar y tocar con el pulgar o solo sostener el teléfono')
  ap.add_argument('--smartphone',choices=MODELS,help='Modelo de teléfono en la mano izquierda')
  ap.add_argument('--case-color',help='Color de la funda RRGGBB')
  ap.add_argument('--nedo',choices=('off',*fabric.SLOTS),help='Simular la caída en reposo antes de crear los niveles de detalle')

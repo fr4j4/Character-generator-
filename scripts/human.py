@@ -463,7 +463,7 @@ for grip in ([False,True] if recipe['phone'] else [False]):
  if not grip:
   finger([[2.21,-.79,3.21],[3.94,-1.44,5.21],[4.79,-2.11,6.57],[5.26,-2.81,8.12],[5.53,-3.56,9.53],[5.45,-4.12,10.74],[5.22,-4.51,11.66]],1.26,[.33,-1,-.19],True)
  else:
-  finger(phone_grip.thumb_path(recipe),1.26,[0,0,1],True)
+  finger(phone_grip.thumb_path(recipe),1.26,[-1,0,-.58],True)
 fuzz=mat('Vello fino','654436',.8)
 for i,(el,wr,axis) in enumerate(zip(elbows[:1],[LW,RW],[[.44,.89,.04],[.47,.04,.86]])):
  v=wr-el;B=frame(v,axis);dist=np.linalg.norm(v)
