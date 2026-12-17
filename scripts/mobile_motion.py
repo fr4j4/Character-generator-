@@ -52,37 +52,36 @@ def arm_pose(bones,side,goal,hand,pole):
     return {a:r1,b:r1.T@r2,c:r2.T@hand}
 
 
-def right_hand(bones):
-    wrist=bones['RightHand'][0]
-    forward=unit(bones['RightMiddleProximal'][0]-wrist)
-    across=bones['RightIndexProximal'][0]-bones['RightLittleProximal'][0]
-    back=unit(np.cross(across,forward))
-    flex=unit(np.cross(forward,back))
-    d=A([.80,.53,-.12])
-    rotation=turn(d,56)@frame_of(d,[0,-.54,.85])@frame_of(forward,back).T
-    finger={}
-    tip=bones['RightIndexProximal'][0]-wrist
-    for name,angles in [('Index',(-16,-22,-8)),('Middle',(-23,-34,-17)),
-                        ('Ring',(-26,-39,-15)),('Little',(-32,-43,-18))]:
-        chain=I
-        for joint,angle in zip(('Proximal','Intermediate','Distal'),angles):
-            key='Right'+name+joint
-            finger[key]=turn(flex,angle)
-            if name=='Index':
-                chain=chain@finger[key]
-                h,t,_=bones[key]
-                tip=tip+chain@(t-h)
-    return rotation,rotation@tip,finger
-
-
 def interaction(frame):
-    # In screen coordinates, scroll upward, hover and tap a reply.
-    s=smooth(frame,65,78)
-    t=smooth(frame,81,93)
-    hover=1-smooth(frame,53,64)+smooth(frame,78,84)-smooth(frame,90,96)+smooth(frame,98,104)
-    # Approach around the curled left fingers before lowering the pad.
-    arc=1-smooth(frame,47,63)+smooth(frame,99,114)
-    return (7*arc-.39+.38*s-.56*t,1.84-3.25*s+3.68*t,1.84*hover+6*arc)
+    """Sweep at the thumb knuckle in the glass plane, then lift and tap."""
+    swipe=smooth(frame,65,78)
+    reset=smooth(frame,81,93)
+    sweep=-12*smooth(frame,47,62)+35*swipe-28*reset+5*smooth(frame,103,117)
+    press=smooth(frame,57,64)-smooth(frame,78,84)+smooth(frame,91,96)-smooth(frame,98,104)
+    return sweep,press
+
+
+def pad_angle(parts,scale,bones,origin,basis,front):
+    """Solve the actual skin contact after LOD reduction. In the thumb pad
+    the entire weight belongs to the two joints downstream of the knuckle.
+    Sweeping around the display normal keeps this clearance unchanged.
+    """
+    from asset_fit import coords
+    skin=next(o for o,s,k in parts if s=='10 Antebrazos L' and k=='Piel')
+    local=(coords(skin.data)/scale-origin)@basis
+    pivot=(bones['LeftThumbProximal'][0]-origin)@basis
+    pad=local[(local[:,1]<0)&(local[:,0]>-3.4)&(local[:,0]<1)&(abs(local[:,2])<5)]
+    if len(pad)==0:
+        raise ValueError('No se pudo localizar la yema del pulgar')
+    lo,hi=0.,25.
+    for _ in range(16):
+        mid=(lo+hi)/2
+        closest=((pad-pivot)@turn(Z,mid).T+pivot)[:,1].max()
+        if closest<front-.055:
+            lo=mid
+        else:
+            hi=mid
+    return lo
 
 
 def pose(bones,origin,basis,f,mode,pad):
@@ -90,22 +89,18 @@ def pose(bones,origin,basis,f,mode,pad):
     focus=smooth(f,1,32)*(1-smooth(f,108,138))
     tap=smooth(f,39,95)*(1-smooth(f,96,108))
     sway=math.sin((f-19)*math.pi/43)
-    center=A([1.8+.56*sway,35.4+.63*math.sin(f*.11),129.5+.73*sway-.22*tap])
+    center=A([5.4+.56*sway,37.2+.63*math.sin(f*.11),133.1+.73*sway-.22*tap])
     target=frame_of([-.98,.19,.14],[.05,.69,-.74])
     target=turn(Z,-2.5*sway)@turn(X,1.7*math.sin(f*.14))@target
     rotation=target@basis.T
     wrist=center+rotation@(bones['LeftHand'][0]-origin)
     left=arm_pose(bones,'Left',wrist,rotation,A([.62,-.1,-1.]))
     result={k:(v,lift) for k,v in left.items()}
-    result.update(Neck=(turn(X,-13.5),focus),Head=(turn(X,-19.5-1.3*sway-tap)@turn(Z,-2.5),focus))
+    result.update(Neck=(turn(X,-13.5),focus),Head=(turn(X,-24.5-1.3*sway-tap)@turn(Z,-7.5),focus))
     if mode=='browse':
-        reach=smooth(f,30,55)*(1-smooth(f,104,129))
-        x,z,hover=interaction(f)
-        aim=center+target@A([x,pad-hover,z])
-        orient,tip,curl=right_hand(bones)
-        right=arm_pose(bones,'Right',aim-tip,orient,A([-.56,-.03,-1.]))
-        result.update({k:(v,reach) for k,v in right.items()})
-        result.update({k:(v,smooth(f,27,53)*(1-smooth(f,106,132))) for k,v in curl.items()})
+        sweep,press=interaction(f)
+        thumb=turn(Y,sweep)@turn(Z,pad*press)
+        result['LeftThumbProximal']=(basis@thumb@basis.T,1.)
     return result
 
 
@@ -126,8 +121,7 @@ def animate(arm,bones,scale,parts,recipe,mode):
     scene.frame_start=1
     scene.frame_end=END
     origin,basis,front=device(parts,scale,recipe)
-    # Offset the distal bone by the thickness of its finger pad in design cm.
-    pad=front-.50*recipe.get("hand_size",1.)
+    pad=pad_angle(parts,scale,bones,origin,basis,front) if mode=='browse' else 0
     if arm.animation_data and arm.animation_data.action:
         arm.animation_data.action.use_fake_user=True
         arm.animation_data.action=None
@@ -167,7 +161,7 @@ def check_export(path,motion):
     action=actions[clip]
     required={'LeftUpperArm','LeftLowerArm','LeftHand','Head','Neck'}
     if clip=='Usar_telefono':
-        required.update(['RightLowerArm','RightHand','RightIndexDistal'])
+        required.add('LeftThumbProximal')
     for channel in action['channels']:
         target=channel['target']
         if target['path']!='rotation':

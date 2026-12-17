@@ -41,8 +41,8 @@ for frame in range(1,146):
         assert not (lt.overlap(tree) or rt.overlap(tree)), (obj.name,frame)
     if frame in (1,145):
         assert all(np.allclose(b.matrix_basis,np.eye(4),atol=1e-5) for b in bones), frame
-    if not browse:
-        assert np.allclose(bones['RightHand'].matrix,bones['RightHand'].bone.matrix_local,atol=1e-5)
+    assert np.allclose(bones['RightHand'].matrix,bones['RightHand'].bone.matrix_local,atol=1e-5)
+    assert bones['LeftHand'].rotation_quaternion.angle < np.radians(25), ('wrist',frame)
     if 60 <= frame <= 100:
         assert bones['Head'].rotation_quaternion.angle > .25
         grip = bones['LeftHand']
@@ -51,18 +51,22 @@ for frame in range(1,146):
         toward = np.asarray(bones['Head'].tail)-center
         normal = world[:3,:3]@(-basis[:,1]*scale)
         assert normal@toward > .86*unit*np.linalg.norm(toward), ('gaze',frame)
-        if not browse or not (65 <= frame <= 78 or 96 <= frame <= 98):
-            continue
-        # Measure the closest actual skin vertex, not the centre of the bone.
-        skin = coords(right.evaluated_get(graph).data)
+        skin = coords(left.evaluated_get(graph).data)
         local = (((skin-center)@world[:3,:3])/scale)@basis
-        panel = local[(abs(local[:,0]) < 3.3) & (abs(local[:,2]) < 6)]
+        # No fingers across the upper half of the conversation.
+        inside = (abs(local[:,0]) < 3.3) & (abs(local[:,2]) < 6)
+        panel = local[inside & (local[:,1]<0)]
+        assert len(panel) and panel[:,2].min()>-1.5, ('display',frame)
         closest = panel[panel[:,1].argmax()]
         gap = (front-closest[1])*unit*1000
-        assert 0 < gap < 2, (frame,gap)
+        if not browse or frame==87:
+            assert gap>2, ('hover',frame,gap)
+        if not browse or not (65 <= frame <= 78 or 96 <= frame <= 98):
+            continue
+        assert 0 < gap < 1.5, (frame,gap)
         gaps.append(gap)
         if frame == 65:
             start = closest[2]
         if frame == 78:
-            assert start-closest[2] > 2.6
+            assert start-closest[2] > 1.5, ('swipe',start,closest)
 print('OK', source.name, '145 frames', 'gap mm', np.round([min(gaps),max(gaps)],2) if gaps else 'read')
