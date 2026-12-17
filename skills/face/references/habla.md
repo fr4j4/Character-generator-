@@ -139,6 +139,12 @@ json.dump(d, open(pista, 'w'))
 
 Mantener la cabeza dentro de unos ±15°: el cuerpo no acompaña el giro. Con el mismo método se puede sostener una mirada o cerrar los ojos en un tramo.
 
+## Reproducir el habla en Godot
+
+El comando `python scripts/face_clip.py modelo.glb pista.json modelo-habla.glb` crea otro archivo con un clip `Hablar`. Usar un GLB del generador con `--face-rig basic` y una pista completa de `lipsync.py` o `face_talk.sh`. No sobrescribe archivos existentes. Conserva la malla, los materiales y las animaciones previas. El clip mueve los ojos, el cuello, la cabeza, la mandíbula y los morfos de cada malla facial. Para combinarlo con otra acción que mueva la cabeza, elegir qué pista controla esos huesos al mezclar las animaciones.
+
+Configurar en Godot la frecuencia de importación de la animación según el campo `fps` de la pista (48 por defecto en los videos de habla). Usar `--speech` en el verificador de Godot para exigir el clip y comprobar las pistas de mandíbula y morfos. Iniciar el audio original y `Hablar` al mismo tiempo. El GLB no incluye audio.
+
 ## Pista sin voz
 
 Con una lista de palabras vacía (`echo '[]' > nada.json`), `--duration` y un guion con entradas `at`, `lipsync.py` da una pista muda con cambios de emoción por segundo y parpadeos automáticos. Sirve para un personaje que escucha o reacciona. Sin palabras no hay gestos de mirada ni de cabeza: dirigir la mirada en las poses del guion.
