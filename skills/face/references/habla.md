@@ -70,28 +70,28 @@ Salen del ritmo del habla y son deterministas: la misma entrada con la misma `--
 
 - **Énfasis**: en palabras de más de dos letras con sílabas largas, tilde o fin de frase, las cejas suben (`browInnerUp`, `browOuterUp`) y la cabeza baja un poco.
 - **Mirada**: fijaciones de 0,6 a 1,8 s con saltos rápidos. En pausas de más de 0,35 s la mirada se aparta hacia un lado y abajo, como quien piensa, y vuelve al retomar.
-- **Cabeza**: acompaña un poco a la mirada y deriva despacio (entre 1 y 2°). Además asiente al cerrar cada frase (`.`, `?`, `!`, `…`). Queda limitada a ±8°.
-- **Parpadeos**: el primero a los 0,9 s, después uno cada 2,6 a 4,2 s, y otro al final de cada frase.
+- **Cabeza**: empieza a girar 55 ms después de la mirada y deriva despacio (entre 1 y 2°). Además asiente al cerrar cada frase (`.`, `?`, `!`, `…`). Queda limitada a ±8°.
+- **Parpadeos**: cierre rápido y reapertura gradual. Se evitan parpadeos automáticos junto a los de fin de frase.
 - **Boca con emoción**: `mouthSmile`, `mouthFrown` y `mouthShrugLower` de la expresión se mantienen en un 70 % mientras articula, así la sonrisa o la pena siguen en la boca.
 
 Ajustes de `lipsync.py`:
 
 | Opción | Efecto | Cuándo cambiarla |
 |---|---|---|
-| `--gestures 1` | Cantidad de gestos. `0` deja solo labios, actuación y parpadeos | Personaje nervioso o entusiasta: 1,2 a 1,3. Solemne, triste o cansado: 0,6 a 0,8 |
+| `--gestures 1` | Cantidad de gestos. `0` deja solo labios y actuación | Personaje nervioso o entusiasta: 1,2 a 1,3. Solemne, triste o cansado: 0,6 a 0,8 |
 | `--seed 7` | Semilla de mirada, cabeza y parpadeos | Si un parpadeo o un desvío de mirada cae en mal momento, probar otra |
 | `--strength 0.9` | Cuánto mandan los visemas en la boca | Susurro o desgano: 0,7. Articulación marcada o grito: 1 |
 | `--duration s` | Largo de la pista. Por defecto, la última palabra más 0,6 s | Pasar la duración del audio para que el video no se corte |
-| `--fps 24` | Cuadros por segundo | `face_talk.sh` arma el video a 24 |
+| `--fps 24` | Cuadros por segundo | `face_talk.sh` usa 48 por defecto |
 
-Con `face_talk.sh` solo se ajusta la cantidad de gestos, con la variable `GESTURES`. Para las demás opciones, usar los pasos por separado.
+Con `face_talk.sh`, ajustar los gestos con `GESTURES` y la velocidad de muestreo con `FPS` (24, 25, 30, 48, 50 o 60). Usar 24 si se combina con un clip de mano a 24 fps. Para las demás opciones, usar los pasos por separado.
 
 ## Comandos
 
 ```bash
 # Video completo con una plantilla: modelo, pista, render y MP4 con audio.
 # Argumentos: salida voz palabras [plantilla] [base] [muestras] [lado_px] [ángulo] [actuación]
-bash "$ROOT/tools/face_talk.sh" "$PWD/previa" voz.mp3 palabras.json mateo worried 4 360 10 actuacion.json
+FPS=24 bash "$ROOT/tools/face_talk.sh" "$PWD/previa" voz.mp3 palabras.json mateo worried 4 360 10 actuacion.json
 GESTURES=0.7 bash "$ROOT/tools/face_talk.sh" "$PWD/final" voz.mp3 palabras.json mateo worried 16 720 10 actuacion.json
 
 # Probar con el ejemplo incluido.

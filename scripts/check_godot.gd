@@ -38,6 +38,12 @@ func check():
    quit(3)
    return
   if obj.name=="01 Rostro · Piel":
+   if "--portrait" in args:
+    var colors=obj.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+    var mat=obj.mesh.surface_get_material(0)
+    if colors==null or colors.size()!=obj.mesh.surface_get_array_len(0) or not mat.vertex_color_use_as_albedo:
+     quit(8)
+     return
    skin_shapes=obj.get_blend_shape_count()
    if facial:
     for morph in ["eyeBlinkLeft","eyeBlinkRight","mouthSmileLeft","mouthSmileRight"]:

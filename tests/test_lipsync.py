@@ -34,6 +34,34 @@ class Lipsync(unittest.TestCase):
         self.assertEqual(lipsync.acting_keys([{'word': 0, 'pose': 'sad'}], words, lipsync.fc.load_presets())[0][0], .5)
 
 
+class Motion(unittest.TestCase):
+    def test_gaze_precedes_neck(self):
+        targets = [(0., 6., 2.)]
+        self.assertEqual(lipsync._follow(targets, .05, .055, .36), (0., 0.))
+        self.assertEqual(lipsync._follow(targets, .1, 0., .095), (6., 2.))
+        self.assertLess(lipsync._follow(targets, .1, .055, .36)[0], .15)
+        self.assertEqual(lipsync._follow(targets, .45, .055, .36), (6., 2.))
+
+    def test_asymmetric_blink_and_still_mode(self):
+        self.assertGreater(lipsync._blink(.06), lipsync._blink(-.06))
+        for fps in (24, 30, 48, 60):
+            frames = lipsync.track([], fps=fps, duration=1.5, base='fear')
+            closed = max(frames, key=lambda f: f['eyeBlinkLeft'])
+            self.assertGreater(closed['eyeBlinkLeft'], .98)
+            self.assertLess(closed['eyeWideLeft'], .02)
+        self.assertEqual(max(f['eyeBlinkLeft'] for f in lipsync.track([], duration=2, amount=0)), 0.)
+
+    def test_speech_at_two_rates(self):
+        words = [{'text': 'Mamá.', 'start': .3, 'end': .9}]
+        a, b = (lipsync.track(words, fps=rate, duration=2) for rate in (24, 48))
+        self.assertEqual(2*len(a), len(b))
+        for x, y in zip(a, b[::2]):
+            self.assertAlmostEqual(x['jaw_open'], y['jaw_open'], delta=.15)
+            self.assertEqual(x['head_yaw'], y['head_yaw'])
+        with self.assertRaises(ValueError):
+            lipsync.track(words, fps=0)
+
+
 if __name__ == '__main__':
     unittest.main()
 

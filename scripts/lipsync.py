@@ -18,6 +18,7 @@ the gaze in short fixations, look away during pauses and let the head drift.
 The track is a list of per-frame values: the keys of face.resolve plus head_pitch, head_yaw and
 head_roll in degrees (tools/face_render.py applies them to Neck and Head)."""
 import argparse, json, math, re, sys, unicodedata
+from bisect import bisect_left
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -146,6 +147,25 @@ def acting_keys(acting, words, presets):
     return sorted(out, key=lambda k: k[0])
 
 
+def _blink(dt):
+    """Fast closure, a brief seal and slower reopening, all in seconds."""
+    if dt < 0:
+        return _ease(1+dt/.078)
+    return 1-_ease((dt-.025)/.145)
+
+
+def _follow(targets, t, delay, duration):
+    """Blend overlapping movements without completing a jump when a new target arrives."""
+    end = bisect_left(targets, (t-delay,))
+    first = bisect_left(targets, (t-delay-duration,), 0, end)
+    yaw, pitch = targets[first-1][1:] if first else (0., 0.)
+    for when, y, p in targets[first:end]:
+        u = _ease((t-when-delay)/duration)
+        yaw += (y-yaw)*u
+        pitch += (p-pitch)*u
+    return yaw, pitch
+
+
 def gestures(words, end, fps, seed, amount):
     """Per-frame speech gestures (additive): brows and nods on stressed words, a gaze that jumps and
     looks away during pauses, slow head drift and blinks at the end of sentences."""
@@ -161,6 +181,7 @@ def gestures(words, end, fps, seed, amount):
             t = f/fps
             e = _ease((t-t0+attack)/attack) if t < t0 else 1-_ease((t-t0)/decay)
             g[f][key] += amp*e
+    sentence_blinks = []
     # Stress: long syllables, written accents and the end of a sentence.
     durs = []
     for w in said:
@@ -179,41 +200,40 @@ def gestures(words, end, fps, seed, amount):
             pulse(t, 'head_pitch', -2.2*a, .15, .5)
         if re.search(r'[.!?…]+$', text):
             pulse(float(w['end'])-.1, 'head_pitch', -2.5*amount, .25, .7)
-            pulse(float(w['end'])+.05, 'blink', 1., .07, .09)
+            sentence_blinks.append(float(w['end'])+.05)
     # Gaze: fixations of .6 to 1.8 s with quick jumps; during long pauses it looks away and down.
     gaps = [(float(a['end']), float(b['start'])) for a, b in zip(said, said[1:]) if float(b['start'])-float(a['end']) > .35]
-    t, yaw, pitch = 0., 0., 0.
+    t = 0.
     targets = []
     while t < end:
         away = next(((a, b) for a, b in gaps if a <= t < b), None)
         if away:
             side = -1 if r() < .5 else 1
-            targets.append((t+.08, side*(5+3*r())*amount, -(2.5+2*r())*amount))
+            targets.append((away[0]+.08, side*(5+3*r())*amount, -(2.5+2*r())*amount))
             t = away[1]-.1
             targets.append((t, (r()-.5)*3*amount, (r()-.5)*2*amount))
         else:
             targets.append((t, (r()-.5)*5*amount, (r()-.5)*3*amount))
         t += .6+1.2*r()
-    for f in range(n):
+    targets.sort()
+    ph = [r() * math.tau for _ in range(3)]
+    for f, pose in enumerate(g):
         tt = f/fps
-        prev = [k for k in targets if k[0] <= tt]
-        if prev:
-            t0, y1, p1 = prev[-1]
-            i = len(prev)-1
-            y0, p0 = (targets[i-1][1], targets[i-1][2]) if i else (0., 0.)
-            u = _ease((tt-t0)/.07)
-            yaw, pitch = y0+(y1-y0)*u, p0+(p1-p0)*u
-        g[f]['eye_yaw'] += yaw
-        g[f]['eye_pitch'] += pitch
-        # The head follows the gaze a little and drifts slowly (a sum of sines with fixed phases).
-        ph = [r() * 6.283 for _ in range(3)] if f == 0 else ph
-        g[f]['head_yaw'] += .35*yaw+amount*1.6*math.sin(.7*tt+ph[0])
-        g[f]['head_pitch'] += .2*pitch+amount*1.1*math.sin(.9*tt+ph[1])
-        g[f]['head_roll'] += amount*1.2*math.sin(.5*tt+ph[2])
+        # Let the eyes lead. A turn of the neck takes much longer than a saccade.
+        yaw, pitch = _follow(targets, tt, 0., .095)
+        hy, hp = _follow(targets, tt, .055, .36)
+        pose['eye_yaw'] = yaw-.25*hy
+        pose['eye_pitch'] = pitch-.16*hp
+        pose['head_yaw'] += .35*hy+amount*1.6*math.sin(.7*tt+ph[0])
+        pose['head_pitch'] += .2*hp+amount*1.1*math.sin(.9*tt+ph[1])
+        pose['head_roll'] += amount*1.2*math.sin(.5*tt+ph[2])
+        pose['blink'] = max((_blink(tt-bt) for bt in sentence_blinks), default=0.)
     return g
 
 
 def track(words, fps=24, base='neutral', strength=.9, presets=None, duration=None, seed=7, acting=None, amount=1.):
+    if fps <= 0:
+        raise ValueError('fps debe ser positivo')
     presets = fc.load_presets() if presets is None else presets
     rest, _ = fc.resolve(base, presets)
     acts = acting_keys(acting or [], words, presets)
@@ -227,7 +247,9 @@ def track(words, fps=24, base='neutral', strength=.9, presets=None, duration=Non
     # Blinks every 2.6-4.2 s (pseudo-random but fixed), plus those at the end of sentences.
     blinks, t, r = [], .9, _rand(seed+1)
     while t < end:
-        blinks.append(t)
+        near = gest[max(0, int((t-.4)*fps)):int((t+.4)*fps)+1]
+        if not any(g['blink'] > .5 for g in near):
+            blinks.append(t)
         t += 2.6+1.6*r()
     out = []
     for f in range(n):
@@ -241,16 +263,17 @@ def track(words, fps=24, base='neutral', strength=.9, presets=None, duration=Non
             cur = {k: cur[k]+(values[k]-cur[k])*u for k in cur}
         acc, wsum = {k: 0. for k in MOUTH}, 0.
         for c, h, name in ks:
-            if abs(t-c) > .35:
+            if abs(t-c) > max(.35, 4*h):
                 continue
             # Bell width tied to the sound's duration; bilabials must close fully.
 
-            sig = max(.035, .9*h)
+            sig = max(.043, .95*h)
             w = math.exp(-.5*((t-c)/sig)**2)*(1.6 if name == 'viseme_mbp' else 1.)
             for k in MOUTH:
                 acc[k] += w*vis[name][k]
             wsum += w
         talk = min(1., wsum)
+        talk = talk*talk*(3-2*talk)
         values = dict(cur)
         for k in MOUTH:
             mixed = acc[k]/wsum if wsum > 1e-6 else 0.
@@ -259,14 +282,23 @@ def track(words, fps=24, base='neutral', strength=.9, presets=None, duration=Non
         g = gest[f]
         for k in ('browInnerUp', 'browOuterUpLeft', 'browOuterUpRight', 'eye_yaw', 'eye_pitch'):
             values[k] += g[k]
-        b = max([max(0., 1-abs(t-bt)/.075) for bt in blinks]+[g['blink']])
+        b = max([_blink(t-bt) for bt in blinks]+[g['blink']]) if amount else 0.
         for side in ('Left', 'Right'):
             values['eyeBlink'+side] = max(values['eyeBlink'+side], b)
+            values['eyeWide'+side] *= 1-b
         lo_hi = fc.RANGES
         frame = {k: round(min(lo_hi[k][1], max(lo_hi[k][0], v)), 4) for k, v in values.items()}
         for k in HEAD:
             frame[k] = round(min(8., max(-8., g[k])), 3)
         out.append(frame)
+    # The jaw has more inertia than the lips. A symmetric time kernel preserves
+    # sync and leaves fast bilabial lip closures and deliberate pauses untouched.
+    width = max(1, math.ceil(.06*fps))
+    kernel = [(j, math.exp(-.5*(j/(.029*fps))**2)) for j in range(-width, width+1)]
+    norm = sum(w for _, w in kernel)
+    jaw = [v['jaw_open'] for v in out]
+    for i, v in enumerate(out):
+        v['jaw_open'] = round(sum(w*jaw[min(n-1, max(0, i+j))] for j, w in kernel)/norm, 4)
     return out
 
 

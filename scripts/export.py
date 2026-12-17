@@ -3,6 +3,7 @@ from pathlib import Path
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import rig
+import portrait
 import face as fc
 from anatomy import design_height
 from options import compact_pleats
@@ -12,7 +13,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene
 sc.render.engine='CYCLES';sc.cycles.samples=int(os.getenv('SAMPLES','5'));sc.cycles.use_denoising=False;sc.cycles.max_bounces=4;sc.cycles.diffuse_bounces=2;sc.cycles.glossy_bounces=2
 sc.render.resolution_percentage=100;sc.render.image_settings.file_format='PNG';sc.view_settings.view_transform='AgX';sc.view_settings.look='AgX - Medium High Contrast';sc.view_settings.exposure=-.16
-world=bpy.data.worlds.new('Luz ambiental');sc.world=world;world.use_nodes=True;world.node_tree.nodes.get('Background').inputs[0].default_value=(.49,.55,.67,1);world.node_tree.nodes.get('Background').inputs[1].default_value=.37
+world=bpy.data.worlds.new('Luz ambiental');sc.world=world;world.use_nodes=True;world.node_tree.nodes.get('Background').inputs[0].default_value=(.40,.52,.65,1);world.node_tree.nodes.get('Background').inputs[1].default_value=.26
 def color(hex):return [((int(hex[i:i+2],16)/255+.055)/1.055)**2.4 for i in [0,2,4]]+[1]
 def make(k,c,r,met,bump):
  m=bpy.data.materials.new(k);m.diffuse_color=color(c);m.use_nodes=True;nodes=m.node_tree.nodes;link=m.node_tree.links.new;bs=nodes.get('Principled BSDF')
@@ -24,8 +25,8 @@ def make(k,c,r,met,bump):
  if k in ("Dientes","Dientes inferiores"):bs.inputs['Emission Color'].default_value=color(c);bs.inputs['Emission Strength'].default_value=.22 if k=='Dientes inferiores' else .08
  if k=="Reflejo":bs.inputs['Emission Color'].default_value=color(c);bs.inputs['Emission Strength'].default_value=1.6
  if bump:
-  tex=nodes.new('ShaderNodeTexNoise');tex.location=(-600,-200);tex.inputs['Scale'].default_value=1450 if bump<.2 else 950;tex.inputs['Detail'].default_value=3
-  uv=nodes.new('ShaderNodeTexCoord');uv.location=(-850,-200);link(uv.outputs['Object'],tex.inputs[0])
+  tex=nodes.new('ShaderNodeTexNoise');tex.location=(-600,-200);tex.inputs['Scale'].default_value=185 if k in ('Piel','Pómulo') else (1450 if bump<.2 else 950);tex.inputs['Detail'].default_value=3
+  uv=nodes.new('ShaderNodeTexCoord');uv.location=(-850,-200);link(uv.outputs['Generated'] if k in ('Piel','Pómulo') else uv.outputs['Object'],tex.inputs[0])
   b=nodes.new('ShaderNodeBump');b.location=(-240,-230);b.inputs['Distance'].default_value=.00028;b.inputs['Strength'].default_value=bump;link(tex.outputs['Fac'],b.inputs['Height']);link(b.outputs[0],bs.inputs['Normal'])
  return m
 
@@ -202,12 +203,14 @@ if mobile:
  Path('mobile.json').write_text(json.dumps(motion))
 if 'nedo' in recipe:drape.audit(parts,drape_report,demo,scale[2])
 if reports:asset_fit.inspect_fit(parts,reports,demo)
+portrait.paint(parts,recipe['seed'])
 bpy.ops.export_scene.gltf(filepath=os.path.abspath(fn+'.glb'),export_format='GLB',export_yup=True,export_materials='EXPORT',export_skins=True,export_morph=True,export_animations=demo or bool(clips),export_def_bones=False,export_animation_mode='ACTIONS')
+portrait.fibers(parts)
 studio=bpy.data.collections.new('Estudio');sc.collection.children.link(studio)
 def aim(ob,t):ob.rotation_euler=(Vector(t)-ob.location).to_track_quat('-Z','Y').to_euler()
 def light(name,loc,energy,sz,col):
  a=bpy.data.lights.new(name,'AREA');a.energy=energy;a.shape='DISK';a.size=sz;a.color=col;o=bpy.data.objects.new(name,a);studio.objects.link(o);o.location=loc;aim(o,(0,0,1.28))
-light('Ventana',(-2.4,-2.35,3.87),213,2.1,(1,.86,.74));light('Rebote',(2.1,-2.1,2.3),66,2,(.77,.87,1));light('Contorno',(1.6,1.25,3.2),310,1.55,(1,.86,.7))
+light('Ventana',(-2.6,-2.1,3.35),252,2.55,(1,.91,.84));light('Rebote',(1.6,-2.35,2.0),46,2.6,(.70,.83,1));light('Contorno',(1.65,1.0,2.75),165,1.4,(1,.85,.72))
 ca=bpy.data.cameras.new('Retrato');cam=bpy.data.objects.new('Cámara',ca);studio.objects.link(cam);sc.camera=cam;ca.type='ORTHO'
 bpy.ops.mesh.primitive_plane_add(size=200);plane=bpy.context.object;plane.name='Fondo';plane.data.materials.append(make('Estudio','b4b6b3',.84,0,0));sc.collection.objects.unlink(plane);studio.objects.link(plane)
 def shot(x,y,z,a,b,size,w,h):
