@@ -32,7 +32,16 @@ def make(k,c,r,met,bump):
 
 cap=int(args[1]);demo=bool(int(args[2]));sc.cycles.samples=int(args[3])
 with gzip.open('data.gz','rt') as file:recipe,mats,objs,hand,uv,face=json.load(file)
+natural=recipe.get('finish')=='natural'
+sc['acabado_natural']=natural
 mt={k:make(k,*v) for k,v in mats.items()}
+if natural:
+ for key in ('Pupila','Menisco'):
+  bs=mt[key].node_tree.nodes.get('Principled BSDF')
+  bs.inputs['Coat Weight'].default_value=.66
+  bs.inputs['Coat Roughness'].default_value=.067
+  bs.inputs['Roughness'].default_value=.16
+  bs.inputs['Coat IOR'].default_value=1.38
 cards=groom.bind(mt)
 if uv:
  atlas=bpy.data.images.load(os.path.abspath('atlas.png'));atlas.pack()
@@ -207,14 +216,21 @@ if mobile:
  Path('mobile.json').write_text(json.dumps(motion))
 if 'nedo' in recipe:drape.audit(parts,drape_report,demo,scale[2])
 if reports:asset_fit.inspect_fit(parts,reports,demo)
-portrait.paint(parts,recipe['seed'])
+portrait.paint(parts,recipe['seed'],natural)
 bpy.ops.export_scene.gltf(filepath=os.path.abspath(fn+'.glb'),export_format='GLB',export_yup=True,export_materials='EXPORT',export_skins=True,export_morph=True,export_animations=demo or bool(clips),export_def_bones=False,export_animation_mode='ACTIONS')
 portrait.fibers(parts)
 studio=bpy.data.collections.new('Estudio');sc.collection.children.link(studio)
 def aim(ob,t):ob.rotation_euler=(Vector(t)-ob.location).to_track_quat('-Z','Y').to_euler()
 def light(name,loc,energy,sz,col):
  a=bpy.data.lights.new(name,'AREA');a.energy=energy;a.shape='DISK';a.size=sz;a.color=col;o=bpy.data.objects.new(name,a);studio.objects.link(o);o.location=loc;aim(o,(0,0,1.28))
-light('Ventana',(-2.6,-2.1,3.35),252,2.55,(1,.91,.84));light('Rebote',(1.6,-2.35,2.0),46,2.6,(.70,.83,1));light('Contorno',(1.65,1.0,2.75),165,1.4,(1,.85,.72))
+if natural:
+ # Broad key camera-left, gentle fill and a warm backlight grazing the hair.
+ light('Ventana',(-2.48,-1.75,3.32),218,2.38,(1,.924,.875))
+ light('Rebote',(1.44,-2.1,1.76),38,2.6,(.72,.84,1))
+ light('Contorno',(1.26,1.46,2.67),174,1.55,(1,.83,.69))
+ light('Reflejo ocular',(.36,-2.38,2.28),10,.48,(.9,.96,1))
+else:
+ light('Ventana',(-2.6,-2.1,3.35),252,2.55,(1,.91,.84));light('Rebote',(1.6,-2.35,2.0),46,2.6,(.70,.83,1));light('Contorno',(1.65,1.0,2.75),165,1.4,(1,.85,.72))
 ca=bpy.data.cameras.new('Retrato');cam=bpy.data.objects.new('Cámara',ca);studio.objects.link(cam);sc.camera=cam;ca.type='ORTHO'
 bpy.ops.mesh.primitive_plane_add(size=200);plane=bpy.context.object;plane.name='Fondo';plane.data.materials.append(make('Estudio','b4b6b3',.84,0,0));sc.collection.objects.unlink(plane);studio.objects.link(plane)
 def shot(x,y,z,a,b,size,w,h):
@@ -222,6 +238,12 @@ def shot(x,y,z,a,b,size,w,h):
 
 def view(angle):
  shot(0,0,height*50,angle,4,height*116,800,1000)
+if natural:
+ # Keep full-body orthographic views for QA and an editable portrait camera in the studio.
+ portrait_cam=cam.copy();portrait_cam.data=ca.copy();studio.objects.link(portrait_cam)
+ portrait_cam.name='Retrato 78 mm'
+ target=Vector((0,-.035,164*scale[2]))
+ portrait.place_camera(portrait_cam,target,18,.435*height/1.8,.062)
 view(-12)
 for a in bpy.context.screen.areas:
  if a.type=='VIEW_3D':
@@ -236,6 +258,11 @@ if len(args)>4 and int(args[4]):
  # Use fixed design landmarks so portraits of different variants can be compared.
  sc.frame_set(1)
  for suffix,angle in [('rostro',0),('tres-cuartos',32)]:
-  shot(0,0,165.5*scale[2]*100,angle,0,37*scale[2]*100,640,720)
+  if natural:
+   plane.visible_camera=False
+   sc.camera=portrait_cam
+   portrait.place_camera(portrait_cam,target,angle if angle else 12,.45*height/1.8,.062)
+   sc.render.resolution_x=640;sc.render.resolution_y=720
+  else:shot(0,0,165.5*scale[2]*100,angle,0,37*scale[2]*100,640,720)
   sc.render.filepath=os.path.abspath(fn+'-'+suffix+'.png')
   bpy.ops.render.render(write_still=True)

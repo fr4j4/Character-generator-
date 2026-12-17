@@ -142,7 +142,9 @@ def top(r,body,btn):
             lap = a*(1-v[...,None])+b*v[...,None]+xyz(0,.62*sin(pi*v),.42*sin(pi*v))
             grid('Algodón',lap,False,False,s<0)
             for edge in [lap[:,0],lap[-1],lap[0]]:
-                tube('Ribete',edge,.165)
+                tube('Ribete',edge,.073 if r.get('finish')=='natural' else .165)
+            if r.get('finish')=='natural':
+                tube('Ribete',lap[-2]+xyz(0,.04*cos(pi*u[0]),.032),.022,n=5)
         return
     if not tucked(r):
         grid('Ribete',fabric(t,96+v*4.4,.21),True,False,True)
