@@ -1,0 +1,64 @@
+# Locomoción con captura de movimiento (`character-motion-clip`, versión 1)
+
+`tools/motion_bake.py` toma capturas reales (CMU en ASF/AMC, o BVH como 100STYLE), las lleva al esqueleto de un GLB del generador y entrega clips limpios: ciclos sin costura a la velocidad pedida, arranques, frenadas y giros. No usa Blender.
+
+```bash
+python tools/motion_bake.py --glb salida/Dario-30000.glb \
+    --spec examples/Movimiento/locomocion.json --mocap ~/mocap/cmu --out salida/movimiento
+```
+
+Las tomas no van en el repositorio. Se bajan de la fuente con el nombre de archivo que usa el spec (CMU: `http://mocap.cs.cmu.edu/subjects/<sujeto>/<archivo>`, junto con `<sujeto>.asf`).
+
+## Qué hace, en orden
+
+1. **Lectura** (`scripts/mocap.py`). Ejes del GLB: Y arriba, frente +Z, izquierda +X, metros. Cada segmento queda con su rotación de mundo (identidad en la pose de reposo de la captura) y la posición de su articulación.
+2. **Retarget** (`scripts/retarget.py`). Columna, cabeza, clavículas y pies: rotación de mundo transferida con alineación de reposo (`W = G · A · W_reposo`; en pies y dedos `A` ignora la inclinación, porque en ambos reposos el pie está plano). Brazos y piernas: dirección de cada hueso desde las articulaciones de la captura, y codo y rodilla como **bisagra** sobre el eje `flex` de sus límites (no hay hiperextensión ni abducción de codo). El giro de la muñeca pasa al antebrazo. La cadera se escala por el largo de pierna.
+3. **Tiempo y rumbo**. Remuestreo a 60 fps. Para llegar a la velocidad pedida se cambia la cadencia (`rate`). Si hace falta más de ×0,8–1,25, el informe pide otra toma. Luego se gira todo para avanzar hacia +Z.
+4. **Fallas de captura**. Un salto más rápido que el tope del hueso que vuelve en menos de 0,2 s (pie dado vuelta, marcador cambiado) se rehace con slerp. Después se suaviza ~16 ms.
+5. **Contactos**. El tobillo y la bola del pie están plantados cuando van lentos y cerca de su altura mínima. El suelo se ajusta para que el pie plantado quede en y = 0, como en el reposo.
+6. **Bucle**. Corte entre dos apoyos del mismo pie con la pose más parecida. El error de la costura se reparte en todo el ciclo. `avance_m` es lo que avanza la cadera por ciclo.
+7. **Pies fijos**. Con apoyo de tobillo, el tobillo va a un ancla fija (tomada al 80 % del apoyo, donde la pierna está más estirada). Con apoyo solo de la bola, el pie pivota sobre la bola y el tobillo toma el punto del círculo más cercano al de la captura. Si la pierna no alcanza, la cadera baja lo justo. El IK de dos huesos respeta la bisagra de la rodilla. Los dedos del pie se aplanan contra el suelo mientras la bola apoya.
+8. **Límites**. Se alternan límites articulares (los `joint_limit` del GLB) e IK, y se termina con IK para que el pie no se mueva. El exceso que queda es menor a 1°.
+9. **Manos**. Curvatura fija de los dedos por los ejes de sus límites: `relaxed` o `loose_fist`.
+10. **Validación** con las métricas del corto: salto por cuadro y picos aislados, velocidad angular por grupo (1500 °/s manos y antebrazos, 900 °/s brazos y piernas, 500 °/s columna y cabeza), patinaje de más de 5 mm con el pie plantado, exceso de límites de más de 1°, cuaterniones unitarios y salto vertical de cadera.
+
+## Salida
+
+| Archivo | Contenido |
+|---|---|
+| `<id>.json` | Clip con avance (la cadera se traslada) |
+| `<id>_sitio.json` | Solo ciclos: el mismo clip en el sitio (sin avance) |
+| `<personaje>-movimiento.glb` | Copia del GLB con cada clip como animación glTF (rotaciones y traslación de `Hips`), para verlo en cualquier visor |
+| `informe.json` | Por clip: velocidad, `rate`, cuadros reparados, error de costura, grados recortados, patinaje y avisos |
+
+### Formato del clip
+
+```json
+{
+  "schema": "character-motion-clip", "version": 1,
+  "fps": 60, "loop": true, "en_sitio": false, "avance_m": 1.31, "duracion_s": 1.15,
+  "huesos": ["Hips", "Spine", "..."],
+  "meta": {"fuente": "...", "licencia": "...", "atribucion": "...", "toma": "16_47.amc", "velocidad_mps": 1.3},
+  "frames": [{"hips": [x, y, z], "q": {"LeftUpperLeg": [x, y, z, w]}, "contactos": {"L": 1, "R": 0}}]
+}
+```
+
+- `q` es la rotación **local** del nodo del GLB, la misma que `bone.quaternion` en three.js, como `[x, y, z, w]`. Los huesos que no aparecen quedan en reposo.
+- `hips` es la traslación del nodo `Hips` en metros (`Root` está en el origen).
+- En un ciclo, el cuadro que sigue al último es el primero con la cadera adelantada en `avance_m`.
+- `contactos` marca el pie plantado (tobillo o bola) en cada cuadro.
+
+## Fuentes y licencias
+
+Cada clip lleva su fuente, licencia y atribución en `meta`.
+
+| Fuente | Licencia | Uso |
+|---|---|---|
+| CMU Graphics Lab Motion Capture Database | Uso libre: se puede copiar, modificar y redistribuir, también dentro de productos comerciales. No se puede revender la base tal cual | Por defecto (sujetos 16, 35 y 104) |
+| 100STYLE (Ian Mason) | CC BY 4.0, con atribución "The 100STYLE Dataset - Ian Mason" | Estilos, tomas largas, transiciones (perfil `100style`) |
+| Mixamo, AMASS, LaFAN1, Bandai Namco | No redistribuibles o no comerciales | No usar |
+
+## Añadir clips o fuentes
+
+- Un clip más es una entrada en el spec: `source`, `file`, `speed` (solo ciclos), `loop`, `trim_s`, `heading` (`all`, `start` o `end`: de dónde se toma la dirección de avance), `hands` y `cycles`.
+- Una fuente BVH nueva necesita un perfil en `retarget.PROFILES` (hueso del generador → articulación de la captura, más `_legs` y `_limbs`).
