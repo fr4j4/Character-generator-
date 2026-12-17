@@ -28,10 +28,42 @@ class Source:
     def frames(self):
         return len(next(iter(self.rot.values())))
 
-    def slice(self, a, b):
-        return Source(self.names, self.parents, self.rest_dir, self.rest_offset,
-                      {k: v[a:b] for k, v in self.rot.items()},
-                      {k: v[a:b] for k, v in self.pos.items()}, self.fps, self.meta)
+    def _copy(self, rot, pos, end=None, rest_dir=None, rest_offset=None, lengths=None):
+        out = Source(self.names, self.parents, rest_dir or self.rest_dir, rest_offset or self.rest_offset,
+                     rot, pos, self.fps, self.meta)
+        if hasattr(self, 'end'):
+            out.end = end if end is not None else self.end
+        if hasattr(self, 'lengths'):
+            out.lengths = lengths if lengths is not None else self.lengths
+        return out
+
+    def slice(self, a, b, step=1):
+        cut = lambda d: {k: v[a:b:step] for k, v in d.items()}  # noqa: E731
+        return self._copy(cut(self.rot), cut(self.pos), cut(self.end) if hasattr(self, 'end') else None)
+
+    def reversed(self):
+        """Same take played backwards (a getting-up read backwards is a fall)."""
+        return self.slice(None, None, -1)
+
+    def mirrored(self):
+        """Left/right mirror across the X = 0 plane (a right-handed throw becomes left-handed)."""
+        M = np.diag([-1.0, 1.0, 1.0])
+        sw = {n: _mirror_name(n, self.names) for n in self.names}
+        rot = {n: M @ self.rot[sw[n]] @ M for n in self.names}
+        pos = {n: self.pos[sw[n]] @ M for n in self.names}
+        end = {n: self.end[sw[n]] @ M for n in self.names} if hasattr(self, 'end') else None
+        rd = {n: M @ self.rest_dir[sw[n]] for n in self.names}
+        ro = {n: M @ np.asarray(self.rest_offset[sw[n]], float).reshape(3) if np.size(self.rest_offset[sw[n]]) == 3
+              else self.rest_offset[sw[n]] for n in self.names}
+        ln = {n: self.lengths[sw[n]] for n in self.lengths} if hasattr(self, 'lengths') else None
+        return self._copy(rot, pos, end, rd, ro, ln)
+
+
+def _mirror_name(n, names):
+    for a, b in (('Left', 'Right'), ('Right', 'Left'), ('l', 'r'), ('r', 'l')):
+        if n.startswith(a) and b + n[len(a):] in names:
+            return b + n[len(a):]
+    return n
 
 
 def _euler(order, angles_deg):

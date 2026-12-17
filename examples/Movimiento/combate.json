@@ -1,0 +1,259 @@
+{
+ "sources": {
+  "cmu": {
+   "name": "CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu)",
+   "license": "Uso libre: se puede copiar, modificar y redistribuir sin permiso; incluible en productos comerciales; no se puede revender la base tal cual",
+   "attribution": "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
+  },
+  "100style": {
+   "name": "100STYLE Dataset (Ian Mason, 2022)",
+   "license": "CC BY 4.0",
+   "attribution": "The 100STYLE Dataset - Ian Mason"
+  }
+ },
+ "notes": "Clips para escenas de combate. Las tomas de CMU no traen arma: piernas, cadera y torso vienen de la captura; los brazos que sostienen el arma se ajustan encima con la pose de la escena.",
+ "clips": {
+  "correr_arma_baja": {
+   "source": "cmu",
+   "file": "35_22.amc",
+   "speed": 3.8,
+   "hands": "loose_fist",
+   "quiet_arm": {
+    "side": "R",
+    "keep": 0.35
+   },
+   "description": "Carrera con un arma baja en la mano derecha: el brazo derecho bracea un 35 %"
+  },
+  "arrancar_correr_arma_baja": {
+   "source": "cmu",
+   "file": "104_53.amc",
+   "loop": false,
+   "trim_s": [
+    0.3,
+    2.25
+   ],
+   "heading": "end",
+   "hands": "loose_fist",
+   "quiet_arm": {
+    "side": "R",
+    "keep": 0.35
+   },
+   "description": "De parado a carrera con arma baja en la derecha"
+  },
+  "frenar_correr_arma_baja": {
+   "source": "cmu",
+   "file": "104_56.amc",
+   "loop": false,
+   "trim_s": [
+    0.5,
+    3.0
+   ],
+   "heading": "start",
+   "hands": "loose_fist",
+   "quiet_arm": {
+    "side": "R",
+    "keep": 0.35
+   },
+   "description": "De carrera a parado con arma baja en la derecha"
+  },
+  "frenado_brusco_arma_baja": {
+   "source": "cmu",
+   "file": "16_08.amc",
+   "loop": false,
+   "trim_s": [
+    0.2,
+    2.0
+   ],
+   "heading": "start",
+   "hands": "loose_fist",
+   "quiet_arm": {
+    "side": "R",
+    "keep": 0.35
+   },
+   "description": "Frenada brusca desde carrera, arma baja en la derecha"
+  },
+  "guardia_espera": {
+   "source": "cmu",
+   "file": "77_03.amc",
+   "loop": false,
+   "trim_s": [
+    3.0,
+    8.0
+   ],
+   "heading": "facing",
+   "description": "Postura lista, rodillas flexionadas, pequeños cambios de peso"
+  },
+  "espera_relajada": {
+   "source": "cmu",
+   "file": "139_02.amc",
+   "loop": false,
+   "trim_s": [
+    0.0,
+    7.5
+   ],
+   "heading": "facing",
+   "description": "De pie relajado, cambia el peso de pierna"
+  },
+  "retroceder": {
+   "source": "cmu",
+   "file": "76_11.amc",
+   "loop": false,
+   "trim_s": [
+    0.5,
+    3.4
+   ],
+   "heading": "facing",
+   "description": "Pasos largos y rápidos hacia atrás, mirando al frente"
+  },
+  "caer_rodillas_desplomarse": {
+   "source": "cmu",
+   "file": "77_16.amc",
+   "loop": false,
+   "trim_s": [
+    0.8,
+    4.3
+   ],
+   "reverse": true,
+   "rate": 1.3,
+   "heading": "facing",
+   "description": "De pie, cae de rodillas, torso adelante y se desploma boca abajo (levantarse leído al revés, 1,3x)"
+  },
+  "caer_de_espaldas": {
+   "source": "cmu",
+   "file": "77_18.amc",
+   "loop": false,
+   "trim_s": [
+    1.5,
+    5.0
+   ],
+   "reverse": true,
+   "rate": 1.6,
+   "heading": "facing",
+   "description": "Cae de espaldas hasta quedar tendido (levantarse leído al revés, 1,6x)"
+  },
+  "bajar_a_rodilla": {
+   "source": "cmu",
+   "file": "77_16.amc",
+   "loop": false,
+   "trim_s": [
+    2.8,
+    3.8
+   ],
+   "reverse": true,
+   "heading": "facing",
+   "description": "De pie a una rodilla en el suelo (levantarse leído al revés)"
+  },
+  "levantarse_de_rodilla": {
+   "source": "cmu",
+   "file": "77_16.amc",
+   "loop": false,
+   "trim_s": [
+    2.8,
+    3.8
+   ],
+   "heading": "facing",
+   "description": "De rodilla en el suelo a de pie"
+  },
+  "agacharse_esquivar": {
+   "source": "cmu",
+   "file": "77_09.amc",
+   "loop": false,
+   "trim_s": [
+    1.2,
+    4.2
+   ],
+   "heading": "facing",
+   "description": "Se agacha para esquivar algo que viene volando y se levanta"
+  },
+  "patada_frontal": {
+   "source": "cmu",
+   "file": "135_04.amc",
+   "loop": false,
+   "trim_s": [
+    2.4,
+    4.0
+   ],
+   "heading": "facing",
+   "description": "Patada frontal con la derecha (karate)"
+  },
+  "patada_circular": {
+   "source": "cmu",
+   "file": "135_07.amc",
+   "loop": false,
+   "trim_s": [
+    0.3,
+    2.0
+   ],
+   "heading": "facing",
+   "description": "Patada circular con la derecha (mawashi geri)"
+  },
+  "salto_patada": {
+   "source": "cmu",
+   "file": "90_05.amc",
+   "loop": false,
+   "trim_s": [
+    0.8,
+    3.6
+   ],
+   "heading": "facing",
+   "description": "Carrera corta, salto con giro y patada en el aire"
+  },
+  "lanzar_izquierda": {
+   "source": "cmu",
+   "file": "141_11.amc",
+   "loop": false,
+   "trim_s": [
+    1.2,
+    3.4
+   ],
+   "mirror": true,
+   "heading": "facing",
+   "description": "Lanza un objeto con la mano izquierda (toma espejada)"
+  },
+  "estocada_avance": {
+   "source": "cmu",
+   "file": "144_11.amc",
+   "loop": false,
+   "trim_s": [
+    3.2,
+    5.6
+   ],
+   "heading": "facing",
+   "description": "Estocada: paso largo adelante bajando la cadera y vuelta (actriz)"
+  },
+  "paso_lateral_lento": {
+   "source": "cmu",
+   "file": "143_40.amc",
+   "loop": false,
+   "trim_s": [
+    0.8,
+    2.4
+   ],
+   "rate": 0.7,
+   "heading": "facing",
+   "description": "Paso lateral cruzando, más lento que la toma (0,7x)"
+  },
+  "lanzarse_de_bruces": {
+   "source": "cmu",
+   "file": "90_16.amc",
+   "loop": false,
+   "trim_s": [
+    2.0,
+    5.0
+   ],
+   "heading": "facing",
+   "description": "Se lanza de bruces al suelo (zambullida) desde de pie"
+  },
+  "esgrima_ataques": {
+   "source": "cmu",
+   "file": "02_09.amc",
+   "loop": false,
+   "trim_s": [
+    2.0,
+    7.5
+   ],
+   "heading": "facing",
+   "description": "Esgrima de pie: ataques con estocada (toma «swordplay»); brazos a rehacer con el arma"
+  }
+ }
+}

@@ -130,6 +130,27 @@ class Bvh(TestCase):
         np.testing.assert_allclose(src.rest_dir['Knee'], [0, -1, 0], atol=1e-9)
 
 
+class MirrorReverse(TestCase):
+    def test_mirror_twice_and_reverse(self):
+        names = ['root', 'lfemur', 'rfemur']
+        par = {'root': None, 'lfemur': 'root', 'rfemur': 'root'}
+        F = 5
+        rot = {n: R.from_rotvec(np.random.default_rng(i).normal(size=(F, 3))).as_matrix() for i, n in enumerate(names)}
+        pos = {n: np.random.default_rng(9 + i).normal(size=(F, 3)) for i, n in enumerate(names)}
+        rd = {'root': np.array([0., 1, 0]), 'lfemur': np.array([0.1, -1, 0]), 'rfemur': np.array([-0.1, -1, 0])}
+        ro = {n: np.zeros(3) for n in names}
+        s = mocap.Source(names, par, rd, ro, rot, pos, 120.0, {})
+        m = s.mirrored()
+        self.assertAlmostEqual(m.pos['lfemur'][0, 0], -s.pos['rfemur'][0, 0])
+        self.assertTrue(np.allclose(np.linalg.det(m.rot['lfemur']), 1.0))
+        mm = m.mirrored()
+        for n in names:
+            self.assertTrue(np.allclose(mm.rot[n], s.rot[n]))
+            self.assertTrue(np.allclose(mm.pos[n], s.pos[n]))
+        r = s.reversed()
+        self.assertTrue(np.allclose(r.pos['root'][0], s.pos['root'][-1]))
+
+
 class Phase(TestCase):
     def test_loop_and_stop(self):
         F = 40

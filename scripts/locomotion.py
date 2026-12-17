@@ -123,6 +123,23 @@ def align_heading(clip, a=0, b=None):
     return clip
 
 
+def damp_bones(clip, bones, keep):
+    """Pull bones toward their average pose, keeping `keep` (0..1) of the swing.
+
+    For an arm that carries something (a low-held weapon swings less than a free arm).
+    """
+    for b in bones:
+        if b not in clip['q']:
+            continue
+        q = continuous(clip['q'][b])
+        m = q.mean(0)
+        m /= np.linalg.norm(m)
+        M = R.from_quat(m)
+        d = (M.inv() * R.from_quat(q)).as_rotvec() * keep
+        clip['q'][b] = continuous((M * R.from_rotvec(d)).as_quat())
+    return clip
+
+
 def facing_yaw(clip):
     """Yaw of the hips forward axis (+Z of the Hips frame) per frame, radians."""
     f = R.from_quat(clip['q']['Hips']).apply([0, 0, 1])

@@ -44,8 +44,12 @@ def bake_clip(tgt, entry, root, fps):
     if 'trim_s' in entry:
         a, b = (int(round(x * src.fps)) for x in entry['trim_s'])
         src = src.slice(a, b)
+    if entry.get('reverse'):
+        src = src.reversed()
+    if entry.get('mirror'):
+        src = src.mirrored()
     base = RT.retarget(src, tgt, profile)
-    rate = 1.0
+    rate = entry.get('rate', 1.0)  # one-shots: >1 plays faster
     loop = entry.get('loop', True)
     for _ in range(2):  # measure, then resample at the speed asked
         c = L.resample(base, fps, rate=rate)
@@ -53,9 +57,17 @@ def bake_clip(tgt, entry, root, fps):
         repaired = L.repair_glitches(c)
         L.smooth_q(c, list(c['q']), entry.get('smooth_frames', 1.0))  # capture jitter (~16 ms)
         L.smooth_q(c, [b for b in c['q'] if b.endswith(('Hand', 'LowerArm'))], fps * 0.04)
+        if 'quiet_arm' in entry:  # arm that carries something swings less
+            qa = entry['quiet_arm']
+            side = {'L': 'Left', 'R': 'Right'}[qa.get('side', 'R')]
+            L.damp_bones(c, [side + b for b in ('Shoulder', 'UpperArm', 'LowerArm', 'Hand')], qa.get('keep', 0.35))
         hs = int(round(fps * entry.get('heading_s', 0.3)))
-        mode = entry.get('heading', 'all')  # direction of travel taken from: all | start | end
-        L.align_heading(c, *({'all': (0, None), 'start': (0, hs), 'end': (-hs - 1, -1)}[mode]))
+        mode = entry.get('heading', 'all')  # direction of travel from all | start | end; facing = chest at start
+        if mode == 'facing':  # moves that do not travel forward: backing off, falls, kicks in place
+            L.rotate_yaw(c, -float(np.mean(L.facing_yaw(c)[:max(1, hs)])))
+            c['hips'][:, [0, 2]] -= c['hips'][0, [0, 2]]
+        else:
+            L.align_heading(c, *({'all': (0, None), 'start': (0, hs), 'end': (-hs - 1, -1)}[mode]))
         L.ground(tgt, c, L.detect_contacts(tgt, c))
         if not entry.get('speed') or not loop:
             break
@@ -65,7 +77,7 @@ def bake_clip(tgt, entry, root, fps):
             break
         rate = new
     warn = []
-    if not 0.8 <= rate <= 1.25:
+    if entry.get('speed') and not 0.8 <= rate <= 1.25:
         warn.append(f'velocidad forzada x{rate:.2f}: elegir otra toma')
     if loop:
         a, b, score = L.pick_cycle(tgt, c, cycles=entry.get('cycles', 1))

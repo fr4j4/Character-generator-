@@ -62,5 +62,7 @@ Cada clip lleva su fuente, licencia y atribución en `meta`.
 
 ## Añadir clips o fuentes
 
-- Un clip más es una entrada en el spec: `source`, `file`, `speed` (solo ciclos), `loop`, `trim_s`, `heading` (`all`, `start` o `end`: de dónde se toma la dirección de avance), `hands` y `cycles`.
+- Un clip más es una entrada en el spec: `source`, `file`, `speed` (solo ciclos), `loop`, `trim_s`, `heading` (`all`, `start` o `end`: de dónde se toma la dirección de avance; `facing`: el pecho mira a +Z al inicio, para lo que no avanza hacia delante, como retroceder, caer o patear), `hands` y `cycles`.
+- Para tomas sueltas también sirven `rate` (más de 1 la acelera), `reverse` (la toma al revés: levantarse del suelo leído hacia atrás es una caída), `mirror` (izquierda por derecha: un lanzamiento diestro pasa a zurdo) y `quiet_arm` (`{"side": "R", "keep": 0.35}`: el brazo que lleva algo bracea solo esa fracción).
+- `examples/Movimiento/combate.json` trae clips de combate sacados de CMU: carrera con arma baja, guardia, retroceder, caer de rodillas, caer de espaldas, rodilla al suelo, esquivar agachándose, patadas, salto con patada, lanzar con la izquierda, estocada y paso lateral. CMU no tiene combate con arma: piernas, cadera y torso salen de la captura y los brazos que sostienen el arma se ponen encima en la escena.
 - Una fuente BVH nueva necesita un perfil en `retarget.PROFILES` (hueso del generador → articulación de la captura, más `_legs` y `_limbs`).
