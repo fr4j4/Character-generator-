@@ -11,7 +11,7 @@ from options import ITEMS,LEVELS,level,selected,GARMENTS,OUTFITS
 ROOT=Path(__file__).resolve().parent
 FACE_RIGS=('none','basic')
 DEFAULT=dict(name='Mateo',sex='male',detail='auto',seed=42,cut='swept',
-             face_shape='oval',
+             face_shape='oval',finish='natural',
              beard=True,watch=True,cap=False,backpack=False,purse=False,bag=False,phone=False,jewelry=False,skin='c48260',hair='251a19',eyes='6b492e',
              shirt='245051',tee='eddfc6',pants='966042',face_rig='none',triangles=[80000])
 DEFAULT.update({k:v[0] for k,v in GARMENTS.items()})
@@ -93,6 +93,7 @@ def recipe(args):
  validate(c)
  if type(c['seed'])!=int or not 0<=c['seed']<=2**32-1:raise ValueError('Semilla fuera de rango')
  if c['face_shape'] not in PROFILES:raise ValueError('Usar una forma de rostro válida: '+', '.join(PROFILES))
+ if c['finish'] not in ('classic','natural'):raise ValueError('Acabado inválido')
  if c['face_rig'] not in FACE_RIGS:raise ValueError('face_rig debe ser uno de '+', '.join(FACE_RIGS))
  if c['sex'] not in ('female','male') or c['detail'] not in LEVELS:raise ValueError('Revisar sex o detail')
  if type(c['seed'])!=int or c['cut'] not in ['swept','short','bald','ponytail'] or any(type(c[k])!=bool for k in ('beard',*ITEMS)):raise ValueError('Revisar seed, cut, beard y accesorios')
@@ -125,6 +126,7 @@ def main():
    spec=CONTROLS[key]
    ap.add_argument('--'+key.replace('_','-'),type=type(value),help=f'{spec.label} ({spec.low}–{spec.high})')
   elif key=='sex':ap.add_argument('--sex',choices=['male','female'])
+  elif key=='finish':ap.add_argument('--finish',choices=['natural','classic'])
   elif key=='detail':ap.add_argument('--detail',choices=LEVELS)
   elif key=='triangles':ap.add_argument('--triangles',type=int,nargs='+')
   else:ap.add_argument('--'+key,type=type(value))

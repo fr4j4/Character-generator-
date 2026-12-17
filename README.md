@@ -153,6 +153,14 @@ python scripts/create.py --out salida-manos --preset ana --poses examples/Manos/
 
 Un preset es un punto de partida: cualquier instancia puede cambiar un dedo o un ángulo, y los presets propios se suman con `--pose-presets`. Ocho controles de identidad ajustan la mano en la receta, del ancho de la palma a la proporción entre índice y anular, y `joint_laxity` escala los rangos de esa persona. El informe agrega los ejes anatómicos de cada hueso, el ángulo del reposo y cuánto se tocan los dedos en cada pose. Ver [la skill de manos](skills/hands/SKILL.md), [la guía de poses de mano](skills/hands/references/poses.md) y el [archivo de ejemplo](examples/Manos/poses.json).
 
+## Acabado del pelo y la barba
+
+El acabado predeterminado `--finish natural` combina una base de volumen con tiras curvas que muestran hebras, cejas y barba con transparencia. Las pestañas superiores e inferiores tienen geometría propia. Las cejas siguen las expresiones y la barba acompaña la mandíbula. El color se toma de `--hair` y la distribución se repite con la misma semilla.
+
+Se reserva parte del presupuesto de triángulos para las tiras y las pestañas. El GLB y el archivo de Blender incluyen un mapa RGBA compartido, independiente de los accesorios. Mide 512 px por lado por debajo de 24.000 triángulos, 1.024 px desde 24.000 y 2.048 px desde 80.000. Conservar la transparencia y ambas caras al sustituir el material en el motor. El resultado puede variar según el orden en que el motor dibuje las transparencias.
+
+Usar `--finish classic` para conservar la geometría anterior y evitar el mapa adicional. Al abrir una receta antigua sin `finish`, se aplica el acabado natural.
+
 ## Piel, ojos y cabello
 
 Los personajes nuevos llevan variaciones de color en mejillas, párpados, iris, labios y pelo. Siguen al personaje al animarlo. El GLB las guarda por vértice en `COLOR_0`, sin sumar triángulos ni texturas. Si reemplazas el material en Godot, activa «Vertex Color → Use As Albedo». En Blender, el material del pelo también simula fibras con relieve. Los archivos que ya exportaste conservan su aspecto hasta que los regeneres con su receta.

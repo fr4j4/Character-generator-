@@ -7,6 +7,13 @@ import clothes
 import grip as phone_grip
 import face as fc
 feminine=recipe['sex']=='female'
+natural=recipe.get('finish')=='natural'
+fine=budget>=80000
+medium_hair=budget>=24000
+if natural:
+ brow_hair=mat('Cejas',recipe['hair'])
+ whiskers=mat('Vello de barba',recipe['hair'])
+ strands=mat('Hebras',recipe['hair'])
 basic=recipe.get('face_rig','none')=='basic'
 
 skin=mat('Piel','c48260',.53,0,.09); blush=mat('Pómulo','ba7255',.56,0,.08); crease=mat('Pliegues','985138')
@@ -107,14 +114,14 @@ for s in [-1,1]:
   else:
    grid(skin,xyz(xx,yy,zz),True,False,s==-1)
   for a,b,k,w in [(0,pi,lash,[.01,.05,.045,.018]),(pi,2*pi,blush,[.012,.025,.014])]:
-   x,z=eye(L(a,b,38));tube(k,xyz(x,fc.gY(s,x,z)+fc.LID_EDGE-.01,z),w,n=8)
+   x,z=eye(L(a,b,38));tube(k,xyz(x,fc.gY(s,x,z)+fc.LID_EDGE-.01,z),A(w)*(.36 if natural else 1.),n=8)
   # No drawn crease line: the groove in the ring (fc._lid_y) shades the real lid crease.
  else:
   x,z=eye(t);y=eY(x,z);f=L(0,1,15)[:,None];xx=x+s*.89*f*cos(t);zz=z+f*(.88*sin(t))
   yy=(1-smooth(f))*(y+.028)+smooth(f)*(front(xx,zz)-.055)+.13*sin(pi*f)+.067*g((f-.15)/.15)
   grid(skin,xyz(xx,yy,zz),True,False,s==-1)
   for a,b,k,w in [(0,pi,hair,[.012,.068,.057,.023]),(pi,2*pi,blush,[.019,.038,.021])]:
-   x,z=eye(L(a,b,38));tube(k,xyz(x,eY(x,z)+.067,z),w,n=8)
+   x,z=eye(L(a,b,38));tube(k,xyz(x,eY(x,z)+.067,z),A(w)*(.4 if natural else 1.),n=8)
   t=L(.12,3.08,40);x,z=eye(t);x+=s*.46*cos(t);z+=(.48+1.65*(recipe["lid_crease"]-1))*sin(t);tube(crease,xyz(x,.43*eY(*eye(t))+.57*front(x,z)+.125,z),[.01,.036,.027,.007])
  # brows
  t=L(0,1,44)
@@ -126,9 +133,18 @@ for s in [-1,1]:
   tail=(3.1*(recipe['brow_tail']-1)-.33)*t**4
   return s*lateral,elevation+arch*sin(pi*peak*.94)+tail+.09*s
  brow_scale=1+3.2*(recipe['brow_thickness']-1)
- x,z=brow(t);tube(hair,on(x,z,.074),A([.035,.13,.12,.085,.02])*brow_scale,A([.08,.235,.18,.11,.01] if feminine else [.12,.346,.27,.19,.01])*brow_scale,n=14,ref=[0,1,0])
- for i in range(min(94,budget//5500)):
-  a=R(0,.98);u=L(a,min(a+.126,1.02),6);x,z=brow(u);z+=brow_scale*R(-.32,.14)*(1-a)+L(-.03,.24*(1-a),6);tube(rng.choice([lock,hair,glint]),on(x,z,.19-.09*a),[.017,.024,.002],n=4,cap=False)
+ if natural:
+  # A shallow curved strip over the brow bone, with a different grain on each side.
+  t=L(0,1,24 if fine else 15 if medium_hair else 9)[None,:]
+  x,z=brow(t)
+  v=L(-1,1,6 if fine else 4 if medium_hair else 3)[:,None]
+  half=val([.31,.47,.40,.29,.07],t)*brow_scale*(.9 if feminine else 1.12)
+  z=z-v*half+s*.044*sin(4.2*t)
+  groom.card(brow_hair,on(x,z,.053+.065*(1-v*v)), 'brow' if s==1 else 'brow2',s<0)
+ else:
+  x,z=brow(t);tube(hair,on(x,z,.074),A([.035,.13,.12,.085,.02])*brow_scale,A([.08,.235,.18,.11,.01] if feminine else [.12,.346,.27,.19,.01])*brow_scale,n=14,ref=[0,1,0])
+  for i in range(min(94,budget//5500)):
+   a=R(0,.98);u=L(a,min(a+.126,1.02),6);x,z=brow(u);z+=brow_scale*R(-.32,.14)*(1-a)+L(-.03,.24*(1-a),6);tube(rng.choice([lock,hair,glint]),on(x,z,.19-.09*a),[.017,.024,.002],n=4,cap=False)
 # lips
 t=L(-1,1,93)[None,:];f=L(0,1,14)[:,None];x=2.57*t
 z=fc.seam(t)
@@ -166,20 +182,35 @@ if basic:
  geo.FACE['landmarks']={'Jaw':(A([0,.65,-1.9])+geo.D,A([0,front(0,-10.4),-10.4])+geo.D)}
  for s,n in [(1,'Left'),(-1,'Right')]:geo.FACE['landmarks'][n+'Eye']=(fc.globe(s)[0]+geo.D,fc.globe(s)[0]+A([0,1.6,0])+geo.D)
 for s in [-1,1]:
- for i in range(min(53,budget//7000)):
-  t=R(.18,2.91);x,z=eye(t);u=L(0,1,5);length=R(.18,.38)*(1-t/5)*(1+3.8*(recipe["lash_length"]-1))
-  if not basic:tube(hair,xyz(x+s*length*.55*u,eY(x,z)+.055+u*length,z+.025+.42*length*u*u),[.018,.012,.003],n=4,cap=False)
- if basic:
-  # Real lash lengths (upper .55-.85 cm, longest in the lateral third; lower .3-.45 cm), rooted on the
-  # anterior lid edge. Own random stream: the rest of the character keeps its random draws.
-  lr=np.random.default_rng(recipe['seed']*7+(s>0));scale=1+3.8*(recipe["lash_length"]-1)
-  for i in range(min(96,budget//2500)):
-   t=lr.uniform(.12,3.02);x,z=eye(t);u=L(0,1,6);lat=smooth((s*(x-s*3.12)+.4)/1.3)
-   length=lr.uniform(.5,.62)*(.85+.4*lat)*scale;sp=lr.uniform(-.06,.06)
-   tube(lash,xyz(x+s*length*(.25+.3*lat)*u+sp*u,fc.gY(s,x,z)+fc.LID_EDGE-.02+u*length*.8,z+.01+.55*length*u*u),[.014,.01,.003],n=4,cap=False)
-  for i in range(min(40,budget//6000)):
-   t=lr.uniform(3.4,6.0);x,z=eye(t);u=L(0,1,5);length=lr.uniform(.28,.42)*scale
-   tube(lash,xyz(x+s*length*.2*u,fc.gY(s,x,z)+fc.LID_EDGE-.03+u*length*.75,z-.01-.4*length*u*u),[.01,.007,.002],n=4,cap=False)
+ if natural:
+  lr=np.random.default_rng(recipe['seed']*7+(s>0))
+  for upper,n in [(True,56 if fine else 29 if medium_hair else 13),(False,26 if fine else 13 if medium_hair else 6)]:
+   for i in range(n):
+    angle=.14+2.80*(i+lr.uniform(.16,.84))/n
+    t=angle if upper else 2*pi-angle
+    x,z=eye(t);u=L(0,1,4 if medium_hair else 3)[:,None]
+    lat=(1+cos(angle))/2
+    length=lr.uniform(.44,.66)*(.68+.58*lat)*(1+3.8*(recipe['lash_length']-1))*(1 if upper else .54)
+    width=lr.uniform(.012,.021)*(1 if upper else .72)*(1-u**1.4)+.001
+    y=fc.gY(s,x,z)+fc.LID_EDGE-.02 if basic else eY(x,z)+.075
+    q=xyz(x+s*length*(.43*lat+lr.uniform(-.1,.1))*u+width*A([[-1,1]]),
+          y+.78*length*u,z+(1 if upper else -1)*length*(.14*u+.48*u*u))
+    grid(lash,q,False,False,False,resample=False)
+ else:
+  for i in range(min(53,budget//7000)):
+   t=R(.18,2.91);x,z=eye(t);u=L(0,1,5);length=R(.18,.38)*(1-t/5)*(1+3.8*(recipe["lash_length"]-1))
+   if not basic:tube(hair,xyz(x+s*length*.55*u,eY(x,z)+.055+u*length,z+.025+.42*length*u*u),[.018,.012,.003],n=4,cap=False)
+  if basic:
+   # Real lash lengths (upper .55-.85 cm, longest in the lateral third; lower .3-.45 cm), rooted on the
+   # anterior lid edge. Own random stream: the rest of the character keeps its random draws.
+   lr=np.random.default_rng(recipe['seed']*7+(s>0));scale=1+3.8*(recipe["lash_length"]-1)
+   for i in range(min(96,budget//2500)):
+    t=lr.uniform(.12,3.02);x,z=eye(t);u=L(0,1,6);lat=smooth((s*(x-s*3.12)+.4)/1.3)
+    length=lr.uniform(.5,.62)*(.85+.4*lat)*scale;sp=lr.uniform(-.06,.06)
+    tube(lash,xyz(x+s*length*(.25+.3*lat)*u+sp*u,fc.gY(s,x,z)+fc.LID_EDGE-.02+u*length*.8,z+.01+.55*length*u*u),[.014,.01,.003],n=4,cap=False)
+   for i in range(min(40,budget//6000)):
+    t=lr.uniform(3.4,6.0);x,z=eye(t);u=L(0,1,5);length=lr.uniform(.28,.42)*scale
+    tube(lash,xyz(x+s*length*.2*u,fc.gY(s,x,z)+fc.LID_EDGE-.03+u*length*.75,z-.01-.4*length*u*u),[.01,.007,.002],n=4,cap=False)
 from scipy.ndimage import gaussian_filter1d
 part('02 Barba y bigote',geo.D,geo.M)
 bt=PC([0,.15,.28,.37,.49,.64,.9,1.13,1.29,1.44,1.51,1.68],[-8,-8.18,-8.77,-8.4,-6.84,-6.03,-5.28,-4.28,-2.48,.32,-.07,-6.37])
@@ -188,20 +219,34 @@ def jaw(t,v):
  p=skull(t,z)
  p+=xyz(sin(t)*.33,cos(t)*.44,-.6*smooth((-z-8.55)/3))*(smooth((1-v)*5)*smooth((1.61-abs(t))*6))[...,None]
  return p
-t=L(-1.61,1.61,146)[None,:];v=L(0,1,55)[:,None]
-grid(beard,jaw(t,v),False,False,True)
-for i in range(min(3300,max(0,(budget-135000)//340))):
- t=R(-1.56,1.56);v=R(.05,1.027);a=L(0,1,5)
- p=jaw(t+(np.sign(t)*R(-.025,.072))*a,v-R(.064,.20)*a)
- p+=xyz(.07*sin(t),.064*cos(t),-.074)*(sin(pi*a)*1.45+.15)[:,None]
- tube(rng.choice([hair,lock,beard,glint,tip],p=[.31,.22,.19,.23,.05]),p,[.011,.035,.022,.003],n=4,cap=False)
-for s in [-1,1]:
- t=L(0,1,35)
- def moust(t):return s*(.065+3.13*t),-5.33-1.26*t**1.54+.12*sin(pi*t*1.5)
- x,z=moust(t);tube(beard,on(x,z,.139),[.04,.31,.33,.19,.03],[.08,.55,.49,.39,.02],n=16,ref=[0,1,0])
- for i in range(min(260,max(0,(budget-135000)//3600))):
-  a=R(0,.92);u=L(0,1,8);x,z=moust(a+R(.083,.235)*u);z+=R(-.07,.57)-u*.62
-  tube(rng.choice([hair,lock,glint,beard]),on(x,z,.132+.30*sin(pi*u)+.07*(1-u)),[.014,.035,.024,.004],n=4,cap=False)
+if natural and recipe['beard']:
+ t=L(-1.609,1.609,66 if fine else 40 if medium_hair else 20)[None,:]
+ v=L(1,.001,18 if fine else 12 if medium_hair else 7)[:,None]
+ p=jaw(t,v)
+ # Break the straight upper edge and lift the short bristles off the cheek.
+ p+=xyz(.045*sin(t),.085*cos(t),(.31+.085*sin(30*t))*v**5)
+ groom.card(whiskers,p,'beard')
+ for side in (-1,1):
+  t=L(0,1,20 if fine else 13 if medium_hair else 8)[None,:]
+  v=L(0,1,8 if fine else 5 if medium_hair else 4)[:,None]
+  x=side*(.02+3.24*t)
+  z=-5.29-1.24*t**1.54+.12*sin(pi*t*1.5)+(.5-v)*val([1.22,1.49,1.18,.59],t)
+  groom.card(whiskers,on(x,z,.092+.29*sin(pi*v)*sin(pi*(.17+.81*t))),'moustache',side<0)
+elif not natural:
+ t=L(-1.61,1.61,146)[None,:];v=L(0,1,55)[:,None]
+ grid(beard,jaw(t,v),False,False,True)
+ for i in range(min(3300,max(0,(budget-135000)//340))):
+  t=R(-1.56,1.56);v=R(.05,1.027);a=L(0,1,5)
+  p=jaw(t+(np.sign(t)*R(-.025,.072))*a,v-R(.064,.20)*a)
+  p+=xyz(.07*sin(t),.064*cos(t),-.074)*(sin(pi*a)*1.45+.15)[:,None]
+  tube(rng.choice([hair,lock,beard,glint,tip],p=[.31,.22,.19,.23,.05]),p,[.011,.035,.022,.003],n=4,cap=False)
+ for s in [-1,1]:
+  t=L(0,1,35)
+  def moust(t):return s*(.065+3.13*t),-5.33-1.26*t**1.54+.12*sin(pi*t*1.5)
+  x,z=moust(t);tube(beard,on(x,z,.139),[.04,.31,.33,.19,.03],[.08,.55,.49,.39,.02],n=16,ref=[0,1,0])
+  for i in range(min(260,max(0,(budget-135000)//3600))):
+   a=R(0,.92);u=L(0,1,8);x,z=moust(a+R(.083,.235)*u);z+=R(-.07,.57)-u*.62
+   tube(rng.choice([hair,lock,glint,beard]),on(x,z,.132+.30*sin(pi*u)+.07*(1-u)),[.014,.035,.024,.004],n=4,cap=False)
 part('03 Cabello',geo.D,geo.M)
 hairline=PC([0,.31,.68,.81,.99,1.16,1.26,1.37,1.5,1.74,1.9,2.07,2.49,pi],[6.07,6.4,5.97,5.52,3.4,3.0,2.58,-1.48,-1.35,1.26,1.12,-3.57,-5.63,-6.04])
 def cap(t,u):
@@ -214,10 +259,27 @@ def cap(t,u):
  return p
 t=polar(192)[None,:];u=L(0,1,74)[:,None]
 grid(hair,cap(t,u),True,False,True)
+if natural and recipe['cut']!='bald' and not recipe['cap']:
+ # The first row starts just below the sculpted hairline. The last joins the crown.
+ count=48 if fine else 24 if medium_hair else 12
+ for i in range(count):
+  a=(i+.5)*2*pi/count-pi
+  u=L(0,1,9 if fine else 6 if medium_hair else 4)[:,None]
+  t=a+L(-1,1,4 if medium_hair else 3)[None,:]*pi*1.65/count+np.sign(a)*.19*u
+  shell=cap(t,-.018+.6*u)
+  shell[...,2]-=(.52+.14*sin(a*22))*(1-u)**8
+  shell+=xyz(sin(t),cos(t),.36*u)*(.12+.31*sin(pi*u))[:,:,None]
+  groom.card(strands,shell,'edge',True,i%2==1)
 def strand(p,nrm,width,depth,k,amount):
  nrm=unit(nrm);tang=unit(np.gradient(p,axis=0));side=unit(np.cross(tang,nrm));nrm=unit(np.cross(side,tang))
  u=L(0,1,len(p));shape=(.015+sin(pi*u)**.65)*(1-.27*u)
  tube(k,p,width*shape,depth*shape,n=12,ref=side,cap=False)
+ if natural and medium_hair and recipe['cut']!='bald' and not recipe['cap']:
+  take=np.linspace(0,len(p)-1,10 if fine else 6).round().astype(int)
+  f=L(-1.3,1.3,4)[None,:,None]
+  rise=np.sqrt(clip(1-(f/1.44)**2,0,1))
+  surface=p[:,None,:]+(side[:,None,:]*width*f+nrm[:,None,:]*(depth+.085)*rise)*shape[:,None,None]
+  groom.card(strands,surface[take],'lock',mirror=p[0,0]<0)
  for j in range(amount if budget>750000 else min(amount,budget//175000)):
   f=R(-.98,.98);off=f+.08*sin(6*u+3*f);rise=sqrt(clip(1-off**2,0,1))
   P=p+(side*(width*off)[:,None]+nrm*(depth*rise+R(-.016,.048))[:,None])*shape[:,None]
@@ -245,6 +307,26 @@ if recipe['cut']=='ponytail':
   guide[:,0]*=side
   if side<0:guide[:3,0]+=1.14
   line(hair,guide,[.64,1.61,1.34,.85,.49,.28,.017],[.65,1.26,.97,.67,.39,.22,.015],n=16,h=33,ref=[1,0,0])
+  if natural and not recipe['cap']:
+   u=L(0,1,19 if fine else 11 if medium_hair else 6)[:,None]
+   for i in range(3 if medium_hair else 1):
+    p=path(guide,len(u))[:,None,:]
+    f=L(-1,1,6 if medium_hair else 3)[None,:]
+    spread=val([1.22,1.76,1.32,1.04,.64,.42,.045],u)
+    lift=val([.7,1.29,1.,.71,.43,.27,.015],u)
+    p=p+xyz(side*(f+.32*(i-1))*spread,lift*(1-.46*f*f)+.12*i,.13*sin(8*u+f)-.33*u*i)
+    groom.card(strands,p,'lock' if i==0 else 'wisp',side<0,i==2)
+   if medium_hair:
+    # Light individual flyaways, anchored on either side of the temple lock.
+    wisps=np.random.default_rng(recipe['seed']+810+(side>0))
+    for j in range(16 if fine else 6):
+     u=L(0,1,11 if fine else 7)[:,None]
+     drift=wisps.uniform(-1.1,1.1)*sin(pi*u)+wisps.uniform(-.44,.44)*u
+     width=wisps.uniform(.009,.019)*(1-.88*u)
+     p=path(guide,len(u))[:,None,:]+xyz(side*drift+width*A([[-1,1]]),
+       val([.69,1.32,1.1,.88,.58,.28,0],u)+wisps.uniform(.08,.33)*sin(pi*u),
+       -wisps.uniform(-.15,.86)*u+.15*sin(9*u+j))
+     grid(lock if j%3 else glint,p,False,False,side<0,resample=False)
   for j in range(5):
    p=path(guide,35);u=L(0,1,35)
    p+=xyz(side*(j-2)*.46*(1-u),val([.7,1.16,.91,.57,.31,.15,0],u),.15*sin(7*u+j))
