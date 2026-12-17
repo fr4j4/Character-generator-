@@ -1,6 +1,7 @@
 // Mezcla por capas de ejemplo: desenvainar corriendo, frenar y cortar.
 //
-//   node examples/Movimiento/mezclas/desenvainar_corriendo.mjs --glb personaje.glb --clips <carpeta horneada> --out salida.json [--rival rival.json]
+//   node examples/Movimiento/mezclas/desenvainar_corriendo.mjs --glb personaje.glb --clips <carpeta horneada> --out salida.json
+//       [--rival rival.json [--rival-glb otro.glb --rival-clips <carpeta horneada para ese personaje>]]
 //
 // Piernas, cadera y torso salen de dos clips capturados (correr_arma_baja y frenado_brusco_arma_baja
 // de combate.json). Encima:
@@ -197,8 +198,15 @@ fs.writeFileSync(args.out, JSON.stringify(out));
 
 // --- the rival: waits in guard in front of where she stops, falls when the cut lands -------------
 if (args.rival) {
-  const guard = load('guardia_espera');
-  const fall = load('caer_rodillas_desplomarse');
+  // the rival can be another character: its own rig and its own baked clips
+  const rigM = rig;
+  const rig2 = args['rival-glb'] ? (() => {
+    const b2 = fs.readFileSync(args['rival-glb']);
+    return Rig.fromGltfJson(JSON.parse(b2.subarray(20, 20 + b2.readUInt32LE(12)).toString()));
+  })() : rigM;
+  const load2 = (id) => JSON.parse(fs.readFileSync(path.join(args['rival-clips'] || args.clips, `${id}.json`), 'utf8'));
+  const guard = load2('guardia_espera');
+  const fall = load2('caer_rodillas_desplomarse');
   // facing her (yaw 180 deg) where she ends up: hips 1.6 m apart, the tip of the blade reaches him
   const at = frames[frames.length - 1].hips;
   const yaw = Q.axisAngle([0, 1, 0], Math.PI);
@@ -216,12 +224,12 @@ if (args.rival) {
     }
     const p = rp.update(i === 0 ? 0 : 1 / fps);
     const local = V.sub(p.hips, [guard.frames[0].hips[0], 0, guard.frames[0].hips[2]]);
-    const q = { ...p.q, Hips: Q.norm(Q.mul(yaw, p.q.Hips || rig.restQ.Hips)) };
+    const q = { ...p.q, Hips: Q.norm(Q.mul(yaw, p.q.Hips || rig2.restQ.Hips)) };
     rival.push({ hips: V.add(place, Q.rotate(yaw, local)), q, contactos: p.contactos });
   }
   // the captured fall has a pop in the left wrist (hand hitting the floor) and in the toes
-  rival.splice(0, rival.length, ...smoothTrack(rig, rival, [...bonesOf(rig, 'armL', 'armR'), 'LeftToes', 'RightToes'].filter((n) => rig.has(n)), { fps }));
-  const rrep = checkTrack(rig, rival, { fps });
+  rival.splice(0, rival.length, ...smoothTrack(rig2, rival, [...bonesOf(rig2, 'armL', 'armR'), 'LeftToes', 'RightToes'].filter((n) => rig2.has(n)), { fps }));
+  const rrep = checkTrack(rig2, rival, { fps });
   console.log(JSON.stringify({ rival: rrep.counts, worst: rrep.worst.slice(0, 3).map((w) => `${w.kind} ${w.bone} @${(w.frame / fps).toFixed(2)}s ${w.value.toFixed(1)}`) }));
   fs.writeFileSync(args.rival, JSON.stringify({
     schema: 'character-motion-clip', version: 1, fps, loop: false, en_sitio: false, duracion_s: (rival.length - 1) / fps, avance_m: 0,
