@@ -1,0 +1,111 @@
+{
+ "presets": {
+  "half_grip": {
+   "grip": 0.5,
+   "thumb": {
+    "curl": 0.3,
+    "opposition": 0.5
+   }
+  }
+ },
+ "clips": {
+  "gallery": {
+   "fps": 1,
+   "keys": [
+    {
+     "frame": 1,
+     "both": "relaxed"
+    },
+    {
+     "frame": 2,
+     "both": "open"
+    },
+    {
+     "frame": 3,
+     "both": "flat"
+    },
+    {
+     "frame": 4,
+     "both": "fist"
+    },
+    {
+     "frame": 5,
+     "both": "point"
+    },
+    {
+     "frame": 6,
+     "both": "pinch"
+    },
+    {
+     "frame": 7,
+     "both": "ok"
+    },
+    {
+     "frame": 8,
+     "both": "thumbs_up"
+    },
+    {
+     "frame": 9,
+     "both": "peace"
+    },
+    {
+     "frame": 10,
+     "both": "claw"
+    }
+   ]
+  },
+  "grab": {
+   "fps": 24,
+   "keys": [
+    {
+     "frame": 1,
+     "right": "open"
+    },
+    {
+     "frame": 12,
+     "right": "half_grip"
+    },
+    {
+     "frame": 24,
+     "right": "fist",
+     "left": {
+      "preset": "relaxed",
+      "wrist": {
+       "flex": 15
+      }
+     }
+    }
+   ]
+  },
+  "count": {
+   "fps": 24,
+   "keys": [
+    {
+     "frame": 1,
+     "right": "fist"
+    },
+    {
+     "frame": 12,
+     "right": "point"
+    },
+    {
+     "frame": 24,
+     "right": "peace"
+    },
+    {
+     "frame": 36,
+     "right": {
+      "preset": "peace",
+      "ring": {
+       "curl": 0.05
+      }
+     }
+    },
+    {
+     "frame": 48,
+     "right": "open"
+    }
+   ]
+  }
+ }
+}

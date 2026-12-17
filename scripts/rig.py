@@ -109,10 +109,12 @@ def weights(section,points,bones):
     if prefix!='10':raise ValueError(section)
     a=ramp((along(lower)+4)/8);b=ramp((along(hand)+2.8)/5.6)
     w={upper:1-a,lower:a-b,hand:b.copy()}
-    # Use nearest phalanx chain per vertex and only blend within that chain.
+    # Each vertex follows the phalanx chains it is closest to. Skin in the webs
+    # between two fingers shares both chains, so it stretches as one smooth fold
+    # instead of tearing into separate flaps when the fingers spread.
     ids=np.flatnonzero(along(hand)>1.0)
-    pts=points[ids];nearest=np.full(len(ids),np.inf);owner=np.zeros(len(ids),int)
-    chains=[]
+    pts=points[ids]
+    chains=[];distance=np.full((len(ids),5),np.inf)
     for j,f in enumerate(['Index','Middle','Ring','Little','Thumb']):
         chain=[n for n in bones if n.startswith(side+f)]
         chains.append(chain)
@@ -120,17 +122,33 @@ def weights(section,points,bones):
             h,t,_=bones[n];d=t-h
             rel=pts-h
             err=rel-np.clip((rel@d)/(d@d),0,1)[:,None]*d
-            distance=np.einsum('ij,ij->i',err,err)
-            better=distance<nearest;nearest[better]=distance[better];owner[better]=j
+            distance[:,j]=np.minimum(distance[:,j],np.sqrt(np.einsum('ij,ij->i',err,err)))
+    share=np.exp(-((distance-distance.min(1,keepdims=True))/.35)**2)
+    share[distance-distance.min(1,keepdims=True)>1.05]=0
+    share/=share.sum(1,keepdims=True)
+    # Dorsal normal of the palm. Over the knuckles the skin stretches across a
+    # longer span than in the palmar crease, so it never tears at the bend.
+    wr=bones[hand][0]
+    dorsal=np.cross(bones[side+'IndexProximal'][0]-wr,bones[side+'LittleProximal'][0]-wr)
+    dorsal/=np.linalg.norm(dorsal)
+    if (bones[side+'ThumbDistal'][1]-wr)@dorsal>0:dorsal=-dorsal
     for j,chain in enumerate(chains):
-        ii=ids[owner==j];prev=np.ones(len(ii))
+        part=share[:,j];keep=part>0
+        ii=ids[keep];part=part[keep];prev=np.ones(len(ii))
         for m,n in enumerate(chain):
             h,t,_=bones[n];d=t-h
-            transition=ramp((((points[ii]-h)@(d/np.linalg.norm(d)))+(1.3 if not m else .73))/(2.6 if not m else 1.46))
+            # Narrow blends keep each phalanx rigid and fold the skin at the joint.
+            along_bone=(points[ii]-h)@(d/np.linalg.norm(d))
+            if m==0:
+                top=ramp(((points[ii]-h)@dorsal+.2)/.8)
+                transition=ramp((along_bone+.5+.6*top)/(1.2+2.4*top))
+            else:
+                transition=ramp((along_bone+.32)/.64)
             active=np.minimum(prev,transition)
             if m==0:active*=b[ii]
-            w[hand if not m else chain[m-1]][ii]-=active
-            w[n]=np.zeros(len(x));w[n][ii]=active;prev=active
+            w[hand if not m else chain[m-1]][ii]-=active*part
+            if n not in w:w[n]=np.zeros(len(x))
+            w[n][ii]+=active*part;prev=active
     return w
 
 def bind(obj,section,armature,bones,scale,groups=None):
@@ -217,3 +235,142 @@ def seat_phone(parts, scale, recipe):
         for vertex in obj.data.vertices:
             vertex.co+=shift
         obj.data.update()
+
+
+def hand_frames(hand, recipe, bones, scale):
+    """Anatomical axes and rest angles of both hands, in armature space (metres, Z up).
+
+    The geometry stores the right hand: joints, the dorsal direction at each bone
+    midpoint and the palm frame. Fit them like the skeleton, mirror for the left
+    side and convert to armature axes. Directions use the sign of the scale only.
+    """
+    import hand as H
+    sign = np.sign(scale)
+    def fit_dir(point, direction, recipe):
+        point = A(point, float)
+        return fit_arm(point+.5*A(direction), recipe)-fit_arm(point, recipe)
+    palmar, frame, scaled = {}, {}, {}
+    for side, s in [('Left', 1), ('Right', -1)]:
+        mirror = A([-s, 1, 1])
+        for j, name in enumerate(['Index', 'Middle', 'Ring', 'Little', 'Thumb']):
+            if side=='Left' and recipe['phone']:
+                j += 5
+            raw = A(hand['joints'][j])
+            digit = 'thumb' if name == 'Thumb' else name.lower()
+            for i, bone in enumerate(H.BONES[digit]):
+                mid = (raw[i]+raw[i+1])/2
+                palmar[side+bone] = -fit_dir(mid, hand['dorsal'][j][i], recipe)*mirror*sign
+        f = hand['frame']
+        frame[side] = dict(palmar=fit_dir(PALM, f['palmar'], recipe)*mirror*sign,
+                           radial=fit_dir(PALM, f['radial'], recipe)*mirror*sign)
+    for name, (h, t, parent) in bones.items():
+        scaled[name] = (h*scale, t*scale, parent)
+    return H.axes(scaled, palmar, frame)
+
+
+def pose_hands(arm, angles, frames):
+    """Set the hand bones from resolved angles. angles: {'left': {...} or None, 'right': ...}."""
+    import hand as H
+    for side in ('Left', 'Right'):
+        values = angles.get(side.lower())
+        names = [side+'Hand']+[side+b for d in H.BONES.values() for b in d]
+        for name in names:
+            p = arm.pose.bones[name]
+            p.rotation_mode = 'QUATERNION'
+            p.rotation_quaternion = (1, 0, 0, 0)
+        if values is None:
+            continue
+        for name, steps in H.rotations(values, side, frames).items():
+            p = arm.pose.bones[name]
+            q = p.bone.matrix_local.to_quaternion()
+            r = Quaternion()
+            for axis, angle in steps:
+                r = r@Quaternion(Vector(axis), angle)
+            p.rotation_quaternion = q.inverted()@r@q
+
+
+def bake_clips(arm, clips, frames):
+    """One action per clip, named pose_<name>, kept on NLA tracks for the glTF exporter."""
+    import hand as H
+    names = [s+'Hand' for s in ('Left', 'Right')]+[s+b for s in ('Left', 'Right') for d in H.BONES.values() for b in d]
+    arm.animation_data_create()
+    previous = arm.animation_data.action
+    for clip, data in clips.items():
+        action = bpy.data.actions.new('pose_'+clip)
+        arm.animation_data.action = action
+        for key in data['keys']:
+            pose_hands(arm, key, frames)
+            for name in names:
+                arm.pose.bones[name].keyframe_insert(data_path='rotation_quaternion', frame=key['frame'], group=name)
+        track = arm.animation_data.nla_tracks.new()
+        track.name = action.name
+        track.strips.new(action.name, data['keys'][0]['frame'], action)
+        track.mute = True
+    arm.animation_data.action = previous
+    pose_hands(arm, {}, frames)
+
+
+def hand_contacts(arm, skin, side='Left'):
+    """Deepest overlap, in mm, between digits and between fingertips and the palm.
+
+    Each phalanx is a capsule around its bone with the median radius of its own
+    skin. A skin vertex of another digit (or of the palm) inside a capsule counts
+    by its depth. The proximal half of each first phalanx is left out, since the
+    webs join neighbouring fingers there. Compare against the rest pose.
+    """
+    import hand as H
+    graph = bpy.context.evaluated_depsgraph_get()
+    ev = skin.evaluated_get(graph)
+    mesh = ev.to_mesh()
+    n = len(mesh.vertices)
+    co = np.empty(3*n, np.float32); mesh.vertices.foreach_get('co', co); co = co.reshape(-1, 3).astype(float)
+    ev.to_mesh_clear()
+    names = {g.index: g.name for g in skin.vertex_groups}
+    owner = ['']*n; best = np.zeros(n)
+    for v in skin.data.vertices:
+        for g in v.groups:
+            if g.weight > best[v.index]:
+                best[v.index] = g.weight; owner[v.index] = names[g.group]
+    owner = np.array(owner, object)
+    world = skin.matrix_world.inverted()@arm.matrix_world
+    def segment(name):
+        p = arm.pose.bones[name]
+        return np.array(world@p.head), np.array(world@p.tail)
+    def distance(points, a, b, start=0.):
+        d = b-a
+        t = np.clip(((points-a)@d)/(d@d), start, 1)
+        return np.linalg.norm(points-(a+t[:, None]*d), axis=1), ((points-a)@d)/(d@d)
+    capsules = {}
+    for digit, bones in H.BONES.items():
+        for j, bone in enumerate(bones):
+            a, b = segment(side+bone)
+            own = co[owner == side+bone]
+            r = float(np.median(distance(own, a, b)[0])) if len(own) else 0.
+            capsules[(digit, j)] = (a, b, r)
+    def vertices(digit, distal_only=False):
+        if digit == 'palm':
+            return co[owner == side+'Hand']
+        bones = H.BONES[digit]
+        keep = np.isin(owner, [side+b for b in bones[1:]])
+        a, b, _ = capsules[(digit, 0)]
+        first = owner == side+bones[0]
+        keep |= first & (distance(co, a, b)[1] > .5) if not distal_only else False
+        return co[keep]
+    def depth(digit, others, distal_only=False):
+        deepest = 0.
+        for j in range(3):
+            if distal_only and j == 0:
+                continue
+            a, b, r = capsules[(digit, j)]
+            dist, t = distance(others, a, b, .5 if j == 0 else 0.)
+            if len(dist):
+                deepest = max(deepest, r-float(dist.min()))
+        return deepest
+    pairs = list(zip(H.DIGITS[1:], H.DIGITS[2:]))+[('thumb', d) for d in H.FINGERS]
+    out = {}
+    for a, b in pairs:
+        out[f'{a}-{b}'] = round(max(depth(a, vertices(b)), depth(b, vertices(a)), 0.)*1000, 2)
+    palm = vertices('palm')
+    for d in H.DIGITS:
+        out[f'{d}-palm'] = round(max(depth(d, palm, True), 0.)*1000, 2)
+    return out

@@ -61,12 +61,12 @@ def loft(k,P,n=64,h=48,q=1,deform=None,cap=True):
  if deform:p=deform(p,t,z)
  grid(k,p,True,cap,True)
 
-digits=[]
+digits=[];dorsal=[];hand_frame={}
 def surfaces(config,limit):
  """Yield the exact rest surfaces before topology reduction and texture baking."""
  global rng,R,meshes,mats,recipe,budget
  meshes={};mats={};recipe={**{k:v[0] for k,v in GARMENTS.items()},**config};budget=limit
- digits.clear()
+ digits.clear();dorsal.clear();hand_frame.clear()
  rng=np.random.default_rng(recipe['seed']);R=rng.uniform
  part('00')
  import runpy
@@ -121,4 +121,4 @@ def build(config,limit,destination):
  if mode!='high' and any(d[0].startswith('ACC/') for d in data):
   from atlas import make_atlas
   data,uv=make_atlas(data,mats,mode,Path(destination).with_name('atlas.png'),config)
- with gzip.open(destination,'wt',compresslevel=1) as file:json.dump([recipe,mats,data,digits,uv],file,separators=(',',':'))
+ with gzip.open(destination,'wt',compresslevel=1) as file:json.dump([recipe,mats,data,dict(joints=digits,dorsal=dorsal,frame=hand_frame),uv],file,separators=(',',':'))
