@@ -153,3 +153,19 @@ class PhoneWithGestures(TestCase):
                             '-t', '3', '--python-exit-code', '1',
                             '-P', str(ROOT/'tests/check_phone_action.py')], check=True,
                            stdout=subprocess.DEVNULL)
+
+
+@skipUnless(shutil.which('bash'), 'Requiere bash')
+class OutputSafety(TestCase):
+    def test_preserve_existing_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for name in ['modelo', 'frames', 'catalog']:
+                (folder/name).mkdir()
+                (folder/name/'keep').write_text('ok')
+            for script,args in [('hand_scenes',['catalog']),('hand_scenes',['otro']),('hand_video',[])]:
+                result = subprocess.run(['bash', str(ROOT/'tools'/(script+'.sh')), *args, tmp],
+                                        capture_output=True, timeout=5)
+                self.assertNotEqual(result.returncode, 0)
+                for name in ['modelo', 'frames', 'catalog']:
+                    self.assertEqual((folder/name/'keep').read_text(),'ok')
