@@ -142,14 +142,8 @@ def make_atlas(data,mats,mode,destination,recipe):
             if slot>=columns**2:raise ValueError('Atlas lleno')
             x0=slot%columns*tile+5;y0=slot//columns*tile+5
             if area=='mobile':
-                # Bake the camera side in local coordinates, then return the
-                # cutout to the grip plane instead of projecting onto world XZ.
-                from grip import phone_pose
-                centre,basis=phone_pose(recipe)
-                local=[(k,(np.asarray(v)-centre)@basis,f) for k,v,f in parts]
-                image,lo,hi,cloud=project(local,mats,back,2*tile)
-                verts,faces,uv=sheet(area,lo,hi,cloud,back,medium,recipe)
-                verts=(np.asarray(verts)@basis.T+centre).tolist()
+                from smartphone import atlas_patch
+                image,verts,faces,uv=atlas_patch(parts,mats,recipe,2*tile)
             elif area=='dial':
                 image,verts,faces,uv=watch_patch(parts,mats,recipe,medium,2*tile)
             else:

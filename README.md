@@ -4,6 +4,16 @@ Generador de hombres y mujeres animables para Blender y Godot. Parte de una rece
 
 ![Mateo en reposo, en movimiento y de espaldas](examples/Mateo/vistas.jpg)
 
+## Smartphones
+
+Usa `--smartphone compact`, `standard` o `pro` para seleccionar un equipo de una, dos o tres cámaras. Cada modelo activa el agarre izquierdo. Con `--phone` se elige el estándar. Elige una funda con `--case-color 547369`. Usa `--no-phone` para volver a la mano libre al cambiar una receta.
+
+```sh
+python -B scripts/create.py --preset ana --smartphone pro --case-color 90442d --triangles 105000 45000 15000 --out telefonos
+```
+
+La pantalla representa una conversación ficticia. En detalle alto el cuerpo, los lentes y la interfaz tienen geometría propia. Los niveles medio y bajo usan dos caras distintas de una misma textura y un borde con espesor, con 12 triángulos en total por equipo.
+
 ## Caída opcional con NeDO
 
 Para calcular la forma de la tela antes de simplificar y asignar pesos, configura `NEDO_ROOT` según la [guía de NeDO](references/nedo.md). Prueba una falda en dos niveles de detalle.
