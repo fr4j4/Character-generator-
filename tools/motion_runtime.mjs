@@ -555,12 +555,14 @@ export function solveArm(rig, pose, side, target, opts = {}) {
   const clav = opts.clavicle ?? 0.5;
   if (clav > 0 && b.shoulder && rig.has(b.shoulder)) {
     const d = V.len(V.sub(wrist, P[b.upper]));
-    if (d > 0.92 * (l1 + l2)) {
+    // eased in from 85% of the arm's reach to 110%: a hard threshold makes the shoulder pop
+    // when a fast swing crosses it
+    if (d > 0.85 * (l1 + l2)) {
       const sp = P[b.shoulder];
       const from = V.sub(P[b.upper], sp);
       const to = V.sub(wrist, sp);
       const full = Q.between(from, to);
-      const part = Q.slerp(ID, full, clav * Math.min(1, (d - 0.92 * (l1 + l2)) / (0.15 * (l1 + l2))));
+      const part = Q.slerp(ID, full, clav * smootherstep(Math.min(1, (d - 0.85 * (l1 + l2)) / (0.25 * (l1 + l2)))));
       const pw = rig.parent[b.shoulder] ? W[rig.parent[b.shoulder]] : ID;
       const wNew = Q.norm(Q.mul(part, W[b.shoulder]));
       out.q[b.shoulder] = rig.clampLocal(b.shoulder, rig.localFor(pw, wNew)).q;
@@ -810,6 +812,49 @@ export function plantFoot(rig, pose, side, target, opts = {}) {
   };
 }
 
+/**
+ * plantFoot with memory between frames, for a foot planted over many frames (a stance, a
+ * landing, a lunge). Without it each frame searches the knee swivel and the heel lift from
+ * scratch and the leg shivers. FootPlanter keeps the last knee as the hint, moves the heel at
+ * most maxHeelSpeed deg/s and runs the leg bones through a SpeedLimiter.
+ *   const lf = new FootPlanter(rig, 'Left', { fps: 60 });
+ *   pose = lf.plant(pose, { ball }).pose;   // every frame; lf.reset() when the foot lifts
+ */
+export class FootPlanter {
+  constructor(rig, side, { fps = 60, maxHeelSpeed = 360, caps = SPEED_CAPS, accel = ACCEL_CAPS, ...opts } = {}) {
+    this.rig = rig;
+    this.side = side;
+    this.fps = fps;
+    this.maxHeelSpeed = maxHeelSpeed;
+    this.opts = opts;
+    const b = LEG(side);
+    this.limiter = new SpeedLimiter(rig, [b.upper, b.lower, b.hand, b.toes].filter((n) => rig.has(n)), { fps, caps, accel });
+    this.reset();
+  }
+
+  reset() {
+    this.knee = undefined;
+    this.heel = undefined;
+    this.limiter.reset();
+  }
+
+  plant(pose, target, opts = {}) {
+    const rate = opts.rate ?? 1;
+    const o = { ...this.opts, ...opts };
+    if (this.knee) Object.assign(o, { kneeHint: this.knee, stick: o.stick ?? 0.2, maxSwivelStep: (SPEED_CAPS.leg * 0.9 * rate) / this.fps });
+    let r = plantFoot(this.rig, pose, this.side, target, o);
+    if (this.heel !== undefined && target.heel === undefined) {
+      const step = (this.maxHeelSpeed * rate) / this.fps;
+      const heel = Math.min(this.heel + step, Math.max(this.heel - step, r.heel));
+      if (Math.abs(heel - r.heel) > 0.05) r = plantFoot(this.rig, pose, this.side, { ...target, heel }, o);
+    }
+    r.pose = this.limiter.apply(r.pose, rate);
+    this.knee = r.knee;
+    this.heel = r.heel;
+    return r;
+  }
+}
+
 // sign that maps a hand twist (about its own twist axis) onto the forearm twist axis
 function signTwist(rig, lower, hand) {
   const a = rig.limits[lower];
@@ -999,7 +1044,24 @@ export class GripSolver {
   }
 
   solve(pose, weapon, opts = {}) {
-    const r = solveTwoHandGrip(this.rig, pose, weapon, { ...this.opts, ...opts, elbows: this.elbows || undefined, twists: this.twists || undefined });
+    const o = { ...this.opts, ...opts };
+    const r = solveTwoHandGrip(this.rig, pose, weapon, { ...o, elbows: this.elbows || undefined, twists: this.twists || undefined });
+    // memory between frames: the solved arm bones never turn faster than the validator allows
+    // (an IK that jumps to the other elbow branch becomes a fast but continuous move)
+    if (o.fps) {
+      const lead = o.lead || 'Right';
+      const sides = o.oneHand ? [lead] : ['Left', 'Right'];
+      const key = sides.join();
+      if (!this.limiter || this.limiter.key !== key) {
+        const caps = { ...SPEED_CAPS, ...(o.caps || {}) };
+        for (const g in caps) caps[g] *= 0.95;
+        const lim = new SpeedLimiter(this.rig, bonesOf(this.rig, ...sides.map((s) => (s === 'Left' ? 'armL' : 'armR'))), { fps: o.fps, caps, accel: { ...ACCEL_CAPS, ...(o.accel || {}) } });
+        if (this.limiter) for (const n of lim.bones) if (this.limiter.prev[n]) { lim.prev[n] = this.limiter.prev[n]; lim.step[n] = this.limiter.step[n]; }
+        lim.key = key;
+        this.limiter = lim;
+      }
+      r.pose = this.limiter.apply(r.pose, o.rate ?? 1);
+    }
     this.elbows = r.elbows;
     this.twists = r.twists;
     return r;
@@ -1008,7 +1070,250 @@ export class GripSolver {
   reset() {
     this.elbows = null;
     this.twists = null;
+    this.limiter = null;
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// layers: legs from one clip, arms from another, fingers and face on top
+
+const DIGITS = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'];
+
+/** Bone names of a group: legs (with Hips), spine, head, armL, armR, arms, fingersL, fingersR, fingers, all. */
+export function groupBones(rig, group) {
+  const side = (s) => (n) => n.startsWith(s);
+  const finger = (n) => DIGITS.some((d) => n.includes(d));
+  const is = {
+    legs: (n) => n === 'Hips' || /(UpperLeg|LowerLeg|Foot|Toes)$/.test(n),
+    spine: (n) => ['Spine', 'Chest', 'UpperChest'].includes(n),
+    head: (n) => ['Neck', 'Head'].includes(n),
+    armL: (n) => side('Left')(n) && /(Shoulder|UpperArm|LowerArm|Hand)$/.test(n),
+    armR: (n) => side('Right')(n) && /(Shoulder|UpperArm|LowerArm|Hand)$/.test(n),
+    fingersL: (n) => side('Left')(n) && finger(n),
+    fingersR: (n) => side('Right')(n) && finger(n),
+  };
+  is.arms = (n) => is.armL(n) || is.armR(n);
+  is.fingers = (n) => is.fingersL(n) || is.fingersR(n);
+  is.all = () => true;
+  if (!is[group]) throw new Error(`grupo desconocido: ${group}`);
+  return rig.names.filter(is[group]);
+}
+
+/** Bones of several groups, e.g. bonesOf(rig, 'armL', 'armR', 'spine'). */
+export function bonesOf(rig, ...groups) {
+  return [...new Set(groups.flatMap((g) => groupBones(rig, g)))];
+}
+
+/**
+ * Stack layers on a base pose. Each layer: {pose, bones, mode: 'replace'|'add', weight 0..1,
+ * ref (for 'add': the pose the motion is measured from, usually the layer clip's first frame)}.
+ * replace: the layer's local rotation (slerped by weight). add: only what the layer moves away
+ * from its ref is applied on top of the base (a cut's shoulder turn on top of a run's sway).
+ * Hips translation is never touched by a layer (it belongs to the base). The result is clamped
+ * to the joint limits (layer option clamp: false to skip).
+ */
+export function stackLayers(rig, base, layers) {
+  const out = clonePose(base);
+  for (const L of layers) {
+    const w = L.weight ?? 1;
+    if (w <= 0) continue;
+    for (const n of L.bones) {
+      const b = out.q[n] || rig.restQ[n];
+      const l = L.pose.q[n] || rig.restQ[n];
+      let q;
+      if ((L.mode || 'replace') === 'add') {
+        const r = (L.ref && L.ref.q[n]) || rig.restQ[n];
+        const d = Q.near(Q.mul(Q.conj(r), l), ID);
+        q = Q.mul(b, Q.slerp(ID, d, w));
+      } else {
+        q = Q.slerp(b, Q.near(l, b), w);
+      }
+      q = Q.norm(q);
+      // a sum of two valid poses can leave the joint range: clamp unless the layer says clamp: false
+      out.q[n] = L.clamp !== false && rig.limits[n] ? rig.clampLocal(n, q).q : q;
+    }
+  }
+  return out;
+}
+
+/** Weight envelope: 0 before `a`, eases to 1 over `fadeIn`, 1 until `b`, eases to 0 over `fadeOut`. */
+export function envelope(t, a, b, fadeIn = 0.25, fadeOut = 0.25) {
+  if (t <= a - 1e-9 || t >= b + fadeOut) return 0;
+  const up = fadeIn > 0 ? smootherstep((t - a) / fadeIn) : 1;
+  const down = t > b ? 1 - smootherstep((t - b) / Math.max(1e-6, fadeOut)) : 1;
+  return Math.min(up, down);
+}
+
+/**
+ * Time of a layer clip at base time t, so that its events land on the base's events.
+ * pairs: [[tBase, tLayer], ...] sorted by tBase (e.g. "the hand takes the handle" in the
+ * layer at the base's left foot strike). Linear between pairs, rate 1 outside them.
+ */
+export function warpTime(t, pairs) {
+  if (!pairs.length) return t;
+  if (t <= pairs[0][0]) return pairs[0][1] + (t - pairs[0][0]);
+  for (let i = 1; i < pairs.length; i++) {
+    const [a0, b0] = pairs[i - 1];
+    const [a1, b1] = pairs[i];
+    if (t <= a1) return b0 + ((t - a0) / (a1 - a0)) * (b1 - b0);
+  }
+  const [a, b] = pairs[pairs.length - 1];
+  return b + (t - a);
+}
+
+/** Times where a foot lands (contact goes 0 -> 1) in a baked clip: {L: [s...], R: [s...]}. */
+export function footStrikes(clip) {
+  const out = { L: [], R: [] };
+  const fr = clip.frames;
+  for (let i = 1; i < fr.length; i++) {
+    for (const k of ['L', 'R']) {
+      const c = fr[i].contactos;
+      const p = fr[i - 1].contactos;
+      if (c && p && c[k] && !p[k]) out[k].push(i / clip.fps);
+    }
+  }
+  return out;
+}
+
+/**
+ * A weapon (or any frame {pos, axis, edge, ...points}) expressed in the space of a bone, and
+ * back. Keep a weapon path in chest space so it rides with the body: running bob and sway
+ * move the blade with the torso instead of leaving it behind.
+ */
+export function toBoneSpace(rig, pose, bone, frame, fk) {
+  const { W, P } = fk || rig.fk(pose);
+  const inv = Q.conj(W[bone]);
+  const out = {};
+  for (const [k, v] of Object.entries(frame)) {
+    if (!Array.isArray(v) || v.length !== 3) out[k] = v;
+    else if (k === 'axis' || k === 'edge') out[k] = Q.rotate(inv, v);
+    else out[k] = Q.rotate(inv, V.sub(v, P[bone]));
+  }
+  return out;
+}
+
+export function fromBoneSpace(rig, pose, bone, local, fk) {
+  const { W, P } = fk || rig.fk(pose);
+  const out = {};
+  for (const [k, v] of Object.entries(local)) {
+    if (!Array.isArray(v) || v.length !== 3) out[k] = v;
+    else if (k === 'axis' || k === 'edge') out[k] = Q.rotate(W[bone], v);
+    else out[k] = V.add(P[bone], Q.rotate(W[bone], v));
+  }
+  return out;
+}
+
+const EASE = {
+  inout: smootherstep,
+  in: (u) => u * u, // speeds up into the next key (the first half of a swing)
+  out: (u) => 1 - (1 - u) * (1 - u), // leaves the key fast and stops (the second half)
+  linear: (u) => u,
+};
+
+/**
+ * Interpolate weapon frames {pos, axis, edge} (eased position, slerped orientation).
+ * ease: inout (stops at both keys, default) | in | out | linear. A swing through a middle key
+ * uses 'in' then 'out' so it does not stop halfway.
+ */
+export function lerpWeapon(a, b, u, ease = 'inout') {
+  const e = (EASE[ease] || EASE.inout)(Math.min(1, Math.max(0, u)));
+  const frame = (w) => {
+    const y = V.unit(w.axis);
+    const z = V.unit(V.sub(w.edge, V.mul(y, V.dot(w.edge, y))));
+    return Q.fromBasis(V.cross(y, z), y, z);
+  };
+  const qa = frame(a);
+  const q = Q.slerp(qa, Q.near(frame(b), qa), e);
+  return { pos: V.lerp(a.pos, b.pos, e), axis: Q.rotate(q, [0, 1, 0]), edge: Q.rotate(q, [0, 0, 1]) };
+}
+
+/** Weapon at time t along keys [{t, pos, axis, edge, ease}] (each key's ease shapes the way into it). */
+export function weaponPath(keys, t) {
+  if (t <= keys[0].t) return keys[0];
+  for (let i = 1; i < keys.length; i++) {
+    if (t <= keys[i].t) return lerpWeapon(keys[i - 1], keys[i], (t - keys[i - 1].t) / (keys[i].t - keys[i - 1].t), keys[i].ease);
+  }
+  return keys[keys.length - 1];
+}
+
+/**
+ * Finger curl for one hand as local rotations, through the joint-limit axes:
+ * curls {Index, Middle, Ring, Little, Thumb} as a share (0..1) of each joint's flex range.
+ * FINGER_POSES.grip closes the hand around a handle of ~3 cm.
+ */
+export const FINGER_POSES = {
+  relaxed: { Index: 0.25, Middle: 0.3, Ring: 0.35, Little: 0.4, Thumb: 0.3 },
+  grip: { Index: 0.62, Middle: 0.68, Ring: 0.72, Little: 0.76, Thumb: 0.55 },
+  open: { Index: 0.05, Middle: 0.05, Ring: 0.05, Little: 0.05, Thumb: 0.1 },
+};
+
+export function fingerCurl(rig, side, curls) {
+  const q = {};
+  for (const [digit, k] of Object.entries(curls)) {
+    const segs = digit === 'Thumb' ? ['Metacarpal', 'Proximal', 'Distal'] : ['Proximal', 'Intermediate', 'Distal'];
+    segs.forEach((seg, i) => {
+      const b = `${side}${digit}${seg}`;
+      const e = rig.limits[b];
+      if (!e || !rig.has(b) || e.free) return;
+      const rest = e.rest || { flex: 0, abd: 0 };
+      const flex = digit === 'Thumb' && i === 0 ? Math.max(rest.flex, (15 * k) / 0.45) : Math.max(rest.flex, k * e.range.flex[1]);
+      q[b] = rig.fromDelta(b, compose(e, flex, rest.abd || 0, 0));
+    });
+  }
+  return { q };
+}
+
+/**
+ * Body sanity of one pose: forearms that cross (the left elbow ends up on the right of the right
+ * elbow while both hands are close, as when hands swap places on a handle), and arms inside
+ * the own torso. Returns [{kind, bone, value}].
+ */
+export function checkBody(rig, pose, { fk, crossTol = 0.0, insideTol = 0.03 } = {}) {
+  const f = fk || rig.fk(pose);
+  const out = [];
+  const caps = capsules(rig, pose, { fk: f });
+  const by = Object.fromEntries(caps.map((c) => [c.name, c]));
+  if (by.LeftLowerArm && by.RightLowerArm && rig.has('UpperChest')) {
+    const inv = Q.conj(f.W.UpperChest);
+    const loc = (p) => Q.rotate(inv, V.sub(p, f.P.UpperChest));
+    // character's left is +X in the chest frame of the generator
+    const le = loc(f.P.LeftLowerArm);
+    const re = loc(f.P.RightLowerArm);
+    const lh = loc(f.P.LeftHand);
+    const rh = loc(f.P.RightHand);
+    // forearms seen from the front (chest X-Y plane) that cross each other while close in depth
+    const cross2 = (a, b, c, d) => {
+      const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+      return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+    };
+    const near3 = segSegDist(f.P.LeftLowerArm, f.P.LeftHand, f.P.RightLowerArm, f.P.RightHand) < 0.1 * (rig.height / 1.75);
+    const swap = re[0] - le[0];
+    // or each hand on the other side of the other one with the forearms overlapping in the
+    // front view (two bars one over the other also read as an X)
+    const flat = (p) => [p[0], p[1], 0];
+    const k = rig.height / 1.75;
+    const handSwap = rh[0] - lh[0];
+    const overlap = segSegDist(flat(le), flat(lh), flat(re), flat(rh)) < 0.05 * k;
+    if ((cross2(le, lh, re, rh) && near3) || (swap > crossTol && V.len(V.sub(lh, rh)) < 0.25) || (handSwap > 0.08 * k && overlap && near3)) {
+      out.push({ kind: 'arms_crossed', bone: 'LowerArm', value: Math.max(swap, 0.01) });
+    }
+  }
+  for (const side of ['Left', 'Right']) {
+    for (const part of ['UpperArm', 'LowerArm', 'Hand']) {
+      const c = by[`${side}${part}`];
+      if (!c) continue;
+      // a hand resting on the belly or the hips is a contact, not a penetration: the capsules
+      // are rough, so only deeper overlaps count, and the hips are left out (arms brush them)
+      for (const t of ['belly', 'chest']) {
+        const T = by[t];
+        if (!T) continue;
+        if (part === 'UpperArm') continue; // the shoulder joint sits on the chest
+        const pen = c.r + T.r - segSegDist(c.a, c.b, T.a, T.b);
+        if (pen > insideTol) out.push({ kind: 'arm_in_body', bone: `${side}${part}`, value: pen });
+      }
+    }
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1219,6 +1524,9 @@ export function separateTimeline(frames, { fps = 60, gap = 0.01, mass = {}, exem
 
 /** Speed caps in degrees per second (the short's validator thresholds). */
 export const SPEED_CAPS = { hand: 1500, arm: 900, leg: 900, spine: 500 };
+/** Hips flags: vertical acceleration (m/s², ~8 g: a captured run's foot strikes stay under it) and teleport speed (m/s, over a sprint). */
+export const HIPS_ACC = 80;
+export const HIPS_TELEPORT = 12;
 
 export function boneGroup(n) {
   if (/Hand$|LowerArm$/.test(n)) return 'hand';
@@ -1226,6 +1534,78 @@ export function boneGroup(n) {
   if (/UpperLeg$|LowerLeg$|Foot$|Toes$/.test(n)) return 'leg';
   if (/^(Spine|Chest|UpperChest|Neck|Head)$/.test(n)) return 'spine';
   return null; // fingers, eyes, jaw, hips: not capped here
+}
+
+/** Angular acceleration caps (deg/s²) for SpeedLimiter: how fast a bone may speed up. */
+export const ACCEL_CAPS = { hand: 40000, arm: 25000, leg: 25000, spine: 12000 };
+
+/**
+ * Memory between frames for layered or solved bones: each bone turns no faster than its speed
+ * cap and speeds up no faster than its acceleration cap (a step that is much bigger than the
+ * previous one is what the validator calls a stutter). It never overshoots the target; slowing
+ * down is free. apply(pose, rate) filters one frame (rate < 1 = slow motion, in story time).
+ */
+export class SpeedLimiter {
+  constructor(rig, bones, { fps = 60, caps = SPEED_CAPS, accel = ACCEL_CAPS } = {}) {
+    this.rig = rig;
+    this.bones = bones.filter((n) => boneGroup(n));
+    this.fps = fps;
+    this.caps = caps;
+    this.accel = accel;
+    this.reset();
+  }
+
+  reset() {
+    this.prev = {};
+    this.step = {};
+  }
+
+  apply(pose, rate = 1) {
+    const out = clonePose(pose);
+    const dt = Math.max(1e-3, rate) / this.fps;
+    for (const n of this.bones) {
+      const target = pose.q[n] || this.rig.restQ[n];
+      const prev = this.prev[n];
+      let q = target;
+      if (prev) {
+        const g = boneGroup(n);
+        const ang = Q.angle(prev, target) * DEG;
+        const max = Math.min(0.995 * this.caps[g] * dt, (this.step[n] || 0) + this.accel[g] * dt * dt);
+        if (ang > max) {
+          q = Q.norm(Q.slerp(prev, Q.near(target, prev), max / ang));
+          // halfway between two valid poses can be outside the range (swing and twist mix)
+          if (this.rig.limits[n]) q = this.rig.clampLocal(n, q).q;
+        }
+        this.step[n] = Q.angle(prev, q) * DEG;
+      }
+      out.q[n] = q;
+      this.prev[n] = q;
+    }
+    return out;
+  }
+}
+
+/**
+ * Offline version of SpeedLimiter for a whole track (a composition rendered to a clip):
+ * one pass forward in time (it lags behind a fast move) and one backward (it leads it),
+ * averaged. The result has no time shift, eases in and out of every fast move instead of
+ * starting or stopping dead, and keeps the speed caps. Only `bones` change.
+ */
+export function smoothTrack(rig, poses, bones, { fps = 60, caps = SPEED_CAPS, accel = ACCEL_CAPS, rate = () => 1 } = {}) {
+  const fwd = new SpeedLimiter(rig, bones, { fps, caps, accel });
+  const a = poses.map((p, i) => fwd.apply(p, rate(i)));
+  const back = new SpeedLimiter(rig, bones, { fps, caps, accel });
+  const b = new Array(poses.length);
+  for (let i = poses.length - 1; i >= 0; i--) b[i] = back.apply(poses[i], rate(Math.min(poses.length - 1, i + 1)));
+  return poses.map((p, i) => {
+    const q = { ...p.q };
+    for (const n of fwd.bones) {
+      let m = Q.norm(Q.slerp(a[i].q[n], Q.near(b[i].q[n], a[i].q[n]), 0.5));
+      if (rig.limits[n]) m = rig.clampLocal(n, m).q;
+      q[n] = m;
+    }
+    return { ...p, q };
+  });
 }
 
 /**
@@ -1291,16 +1671,16 @@ export function checkTrack(rig, poses, { fps = 60, tol = 1, caps = SPEED_CAPS, k
         }
       }
     }
-    // hips: a jump in vertical velocity (more than ~4 g in one frame) or a teleport (> 4 m/s)
+    // hips: a jump in vertical velocity (more than HIPS_ACC in one frame) or a teleport (> HIPS_TELEPORT)
     if (i > 1 && p.hips && poses[i - 1].hips && poses[i - 2].hips) {
       const r = Math.max(1e-3, rate(i));
       const v1 = ((poses[i - 1].hips[1] - poses[i - 2].hips[1]) * fps) / r;
       const v2 = ((p.hips[1] - poses[i - 1].hips[1]) * fps) / r;
       const acc = Math.abs(v2 - v1) * fps;
       const moved = V.len(V.sub(p.hips, poses[i - 1].hips)) * fps / r;
-      if (acc > 40 * Math.max(1, 1 / r) || moved > 4) {
+      if (acc > HIPS_ACC * Math.max(1, 1 / r) || moved > HIPS_TELEPORT) {
         counts.hips++;
-        items.push({ kind: 'hips', frame: i, at: label(i), bone: 'Hips', value: Math.max(acc / 40, moved / 4) });
+        items.push({ kind: 'hips', frame: i, at: label(i), bone: 'Hips', value: Math.max(acc / HIPS_ACC, moved / HIPS_TELEPORT) });
       }
     }
   });

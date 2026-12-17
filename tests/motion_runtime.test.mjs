@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import {
   Q, V, Rig, sampleClip, MotionPlayer, faceMix, FaceAnimator, limitSpeed, checkTrack, segSegDist,
   findContacts, separateTimeline, solveTwoHandGrip, GripSolver, checkPose, weaponFromHand, alignPair,
-  plantFoot, drawWeapon, blendBones, solveArm,
+  plantFoot, drawWeapon, blendBones, solveArm, stackLayers, bonesOf, envelope, warpTime, SpeedLimiter,
+  smoothTrack, checkBody, FootPlanter, weaponPath,
 } from '../tools/motion_runtime.mjs';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
@@ -136,6 +137,62 @@ test('contacts push overlapping characters apart, smoothly', () => {
   assert.equal(findContacts(frames[30], { exempt: [{ a: 'A', b: 'B' }] }).length, 0);
 });
 
+test('layers: groups, replace and add, envelopes and time warp', () => {
+  const rig = toyRig();
+  assert.deepEqual(bonesOf(rig, 'armL'), ['LeftShoulder', 'LeftUpperArm', 'LeftLowerArm', 'LeftHand']);
+  assert.ok(bonesOf(rig, 'legs').includes('Hips') && !bonesOf(rig, 'legs').includes('LeftHand'));
+  const yaw = (d) => Q.axisAngle([0, 1, 0], (d * Math.PI) / 180);
+  const base = { hips: [0, 1, 0], q: { Spine: yaw(10), LeftUpperArm: yaw(5) } };
+  const layer = { q: { Spine: yaw(30), LeftUpperArm: yaw(40) } };
+  // replace: the layer's rotation, only on its bones
+  const r = stackLayers(rig, base, [{ pose: layer, bones: ['LeftUpperArm'] }]);
+  near(Q.angle(r.q.LeftUpperArm, yaw(40)), 0);
+  near(Q.angle(r.q.Spine, yaw(10)), 0);
+  // add: what the layer moves from its ref goes on top of the base (10 + (30 - 20))
+  const a = stackLayers(rig, base, [{ pose: layer, ref: { q: { Spine: yaw(20) } }, bones: ['Spine'], mode: 'add', weight: 1 }]);
+  near(Q.angle(a.q.Spine, yaw(20)), 0, 1e-6);
+  // half weight goes halfway
+  const h = stackLayers(rig, base, [{ pose: layer, bones: ['Spine'], weight: 0.5 }]);
+  near(Q.angle(h.q.Spine, yaw(20)), 0, 1e-6);
+  assert.deepEqual(r.hips, base.hips);
+  // envelope: 0 outside, 1 inside, eased edges
+  assert.equal(envelope(0.9, 1, 2), 0);
+  assert.equal(envelope(1.5, 1, 2), 1);
+  assert.ok(envelope(1.1, 1, 2, 0.2) > 0 && envelope(1.1, 1, 2, 0.2) < 1);
+  assert.equal(envelope(2.3, 1, 2, 0.2, 0.2), 0);
+  // warpTime: the layer event lands on the base event
+  near(warpTime(1.0, [[1.0, 0.4], [2.0, 1.4]]), 0.4);
+  near(warpTime(1.5, [[1.0, 0.4], [2.0, 1.4]]), 0.9);
+});
+
+test('weapon keys: a swing through a middle key does not stop there', () => {
+  const k = (t, x, ease) => ({ t, pos: [x, 0, 0], axis: [0, 1, 0], edge: [0, 0, 1], ease });
+  const keys = [k(0, 0), k(1, 1, 'in'), k(2, 2, 'out')];
+  const v = (t) => (weaponPath(keys, t + 1e-3).pos[0] - weaponPath(keys, t - 1e-3).pos[0]) / 2e-3;
+  near(v(1), 2, 0.01); // full speed through the middle key
+  near(v(0.001), 0, 0.01);
+  near(v(1.999), 0, 0.01);
+});
+
+test('SpeedLimiter and smoothTrack turn a step into an eased move', () => {
+  const rig = toyRig();
+  const yaw = (d) => Q.axisAngle([0, 1, 0], (d * Math.PI) / 180);
+  // a layer that jumps 60 deg in one frame
+  const raw = [];
+  for (let i = 0; i < 60; i++) raw.push({ hips: [0, 1, 0], q: { LeftUpperArm: yaw(i < 20 ? 0 : 60) } });
+  const before = checkTrack(rig, raw, { fps: 60 });
+  assert.ok(before.counts.speed > 0);
+  const lim = new SpeedLimiter(rig, ['LeftUpperArm'], { fps: 60 });
+  const on = raw.map((p) => lim.apply(p));
+  assert.equal(checkTrack(rig, on, { fps: 60 }).counts.speed, 0);
+  near(Q.angle(on[59].q.LeftUpperArm, yaw(60)), 0, 1e-6); // gets there, no overshoot
+  const off = smoothTrack(rig, raw, ['LeftUpperArm'], { fps: 60 });
+  const rep = checkTrack(rig, off, { fps: 60 });
+  assert.equal(rep.counts.speed + rep.counts.stutter + rep.counts.spike, 0, JSON.stringify(rep.worst.slice(0, 3)));
+  near(Q.angle(off[59].q.LeftUpperArm, yaw(60)), 0, 1e-6);
+  near(Q.angle(off[0].q.LeftUpperArm, yaw(0)), 0, 1e-6);
+});
+
 const GLB = process.env.MOTION_GLB;
 test('two-hand katana grips stay inside the limits', { skip: !GLB && 'MOTION_GLB sin definir' }, () => {
   const buf = fs.readFileSync(GLB);
@@ -215,5 +272,51 @@ test('drawing a katana from the left hip reaches the handle inside the limits', 
   const end = drawWeapon(scabbard, chudan, 0.72 * h, 1);
   assert.ok(V.len(V.sub(end.pos, chudan.pos)) < 1e-6);
   const rep = checkTrack(rig, poses, { fps: 60, caps: { hand: 2200, arm: 1400, leg: 900, spine: 500 } });
+  assert.equal(rep.counts.limits + rep.counts.spike, 0, JSON.stringify(rep.worst.slice(0, 3)));
+});
+
+test('checkBody: crossed forearms are caught, a guard is not', { skip: !GLB && 'MOTION_GLB sin definir' }, () => {
+  const buf = fs.readFileSync(GLB);
+  const rig = Rig.fromGltfJson(JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString()));
+  const h = rig.height / 1.69;
+  const rest = { hips: rig.restT.Hips.slice(), q: {} };
+  assert.equal(checkBody(rig, rest).length, 0);
+  const chudan = { pos: [0, 1.02 * h, 0.3 * h], axis: V.unit([0, 0.6, 0.8]), edge: V.unit([0, -0.8, 0.6]) };
+  assert.equal(checkBody(rig, solveTwoHandGrip(rig, rest, chudan).pose).length, 0);
+  // each hand on the other side, forearms over each other (character's left is +X)
+  let p = solveArm(rig, rest, 'Right', { pos: [0.16 * h, 1.2 * h, 0.3 * h] }).pose;
+  p = solveArm(rig, p, 'Left', { pos: [-0.16 * h, 1.24 * h, 0.32 * h] }).pose;
+  assert.ok(checkBody(rig, p).some((x) => x.kind === 'arms_crossed'));
+});
+
+test('FootPlanter keeps a planted leg still between frames', { skip: !GLB && 'MOTION_GLB sin definir' }, () => {
+  const buf = fs.readFileSync(GLB);
+  const rig = Rig.fromGltfJson(JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString()));
+  const ball = V.add(rig.restP.RightToes, [0, 0, -0.3]);
+  // the rear leg of a lunge while the hips sink, with a little capture noise
+  const hipsAt = (i) => V.add(rig.restT.Hips, [0.004 * Math.sin(i * 2.3), -0.25 * Math.min(1, i / 40), 0.25 * Math.min(1, i / 40)]);
+  const free = [];
+  const kept = [];
+  const fp = new FootPlanter(rig, 'Right', { fps: 60 });
+  for (let i = 0; i < 60; i++) {
+    const pose = { hips: hipsAt(i), q: {} };
+    free.push(plantFoot(rig, pose, 'Right', { ball }).pose);
+    const r = fp.plant(pose, { ball });
+    assert.ok(r.report.posErr < 0.01, `frame ${i}: ${JSON.stringify(r.report)}`);
+    kept.push(r.pose);
+  }
+  const shiver = (poses) => {
+    let s = 0;
+    for (let i = 2; i < poses.length; i++) {
+      for (const n of ['RightUpperLeg', 'RightLowerLeg', 'RightFoot']) {
+        const a = Q.angle(poses[i - 1].q[n], poses[i].q[n]);
+        const b = Q.angle(poses[i - 2].q[n], poses[i - 1].q[n]);
+        s += Math.abs(a - b);
+      }
+    }
+    return s;
+  };
+  assert.ok(shiver(kept) <= shiver(free) + 1e-9, `${shiver(kept)} > ${shiver(free)}`);
+  const rep = checkTrack(rig, kept, { fps: 60 });
   assert.equal(rep.counts.limits + rep.counts.spike, 0, JSON.stringify(rep.worst.slice(0, 3)));
 });
