@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import {
   Q, V, Rig, sampleClip, MotionPlayer, faceMix, FaceAnimator, limitSpeed, checkTrack, segSegDist,
   findContacts, separateTimeline, solveTwoHandGrip, GripSolver, checkPose, weaponFromHand, alignPair,
+  plantFoot,
 } from '../tools/motion_runtime.mjs';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
@@ -146,4 +147,27 @@ test('two-hand katana grips stay inside the limits', { skip: !GLB && 'MOTION_GLB
   }
   const rep = checkTrack(rig, poses, { fps: 60 });
   assert.equal(rep.counts.limits + rep.counts.speed, 0, JSON.stringify(rep.worst.slice(0, 3)));
+});
+
+test('planted feet keep the ankle inside its limits (heel rises when it must)', { skip: !GLB && 'MOTION_GLB sin definir' }, () => {
+  const buf = fs.readFileSync(GLB);
+  const rig = Rig.fromGltfJson(JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString()));
+  const P = rig.restP;
+  const rest = { hips: rig.restT.Hips.slice(), q: {} };
+  const low = (dy, dz) => ({ hips: V.add(rig.restT.Hips, [0, dy, dz]), q: {} });
+  const cases = [
+    ['standing', rest, 'Left', { ball: P.LeftToes }, 0],
+    ['foot turned out', rest, 'Right', { ball: P.RightToes, yaw: -35 }, 0],
+    ['deep crouch', low(-0.3, 0), 'Left', { ball: P.LeftToes }, 10],
+    ['rear leg of a lunge', low(-0.25, 0.25), 'Right', { ball: V.add(P.RightToes, [0, 0, -0.3]) }, 20],
+  ];
+  for (const [name, pose, side, tgt, minHeel] of cases) {
+    const r = plantFoot(rig, pose, side, tgt);
+    assert.ok(r.report.posErr < 0.003 && r.report.excess < 1, `${name}: ${JSON.stringify(r.report)}`);
+    assert.ok(r.heel >= minHeel, `${name}: heel ${r.heel}`);
+    const bad = checkPose(rig, r.pose);
+    assert.equal(bad.length, 0, `${name}: ${JSON.stringify(bad)}`);
+    // a flat foot here would break the ankle
+    if (minHeel) assert.ok(plantFoot(rig, pose, side, { ...tgt, heel: 0 }).report.excess > 10);
+  }
 });

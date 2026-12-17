@@ -541,7 +541,7 @@ function excessOf(rig, n, local) {
  * of the reach given to the shoulder when the target is far), steps (swivel samples).
  */
 export function solveArm(rig, pose, side, target, opts = {}) {
-  const b = ARM(side);
+  const b = opts.bones || ARM(side);
   const out = clonePose(pose);
   let { W, P } = rig.fk(out);
   const desiredRot = target.rot ? Q.norm(target.rot) : null;
@@ -553,7 +553,7 @@ export function solveArm(rig, pose, side, target, opts = {}) {
 
   // shoulder (clavicle) helps when the target is far
   const clav = opts.clavicle ?? 0.5;
-  if (clav > 0 && rig.has(b.shoulder)) {
+  if (clav > 0 && b.shoulder && rig.has(b.shoulder)) {
     const d = V.len(V.sub(wrist, P[b.upper]));
     if (d > 0.92 * (l1 + l2)) {
       const sp = P[b.shoulder];
@@ -712,6 +712,101 @@ export function solveArm(rig, pose, side, target, opts = {}) {
       excess: best.excess,
       swivel: best.phi * DEG,
     },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// legs: planted feet that respect the ankle
+
+const LEG = (side) => ({ upper: `${side}UpperLeg`, lower: `${side}LowerLeg`, hand: `${side}Foot`, toes: `${side}Toes` });
+
+/**
+ * Plant a foot on the ground with the hip, knee and ankle inside their limits.
+ *
+ * target: {ball: [x,y,z] world point under the ball of the foot (where the toes bend),
+ * yaw?: degrees the toes turn about +Y from where they point at rest (default: keep the
+ * current heading of the foot), normal?: ground normal (default [0,1,0]), heel?: fixed heel
+ * lift in degrees}. The knee swivel is searched so the shin faces the foot (a foot turned
+ * 30 deg out takes the knee with it instead of twisting the ankle), and when the ankle would
+ * have to bend up more than it can (deep lunge, crouch, leg far behind) the heel rises about
+ * the ball, as people do; the toes stay flat on the ground.
+ * opts: kneeHint/pole/stick/steps as solveArm, maxHeel (deg, default 70).
+ * Returns {pose, heel (deg), report: {posErr, rotErr, excess}}.
+ */
+export function plantFoot(rig, pose, side, target, opts = {}) {
+  const b = LEG(side);
+  const restFoot = rig.restW[b.hand];
+  const hasToes = rig.has(b.toes);
+  // ball offset in foot space and the lateral axis the heel lifts about
+  const ballLocal = hasToes ? Q.rotate(Q.conj(restFoot), V.sub(rig.restP[b.toes], rig.restP[b.hand])) : [0, 0.12, 0];
+  let flat = restFoot;
+  if (target.yaw !== undefined) {
+    flat = Q.mul(Q.axisAngle([0, 1, 0], target.yaw * RAD), restFoot);
+  } else {
+    const cur = rig.fk(pose).W[b.hand];
+    const fwd = (q) => {
+      const f = Q.rotate(q, ballLocal);
+      return Math.atan2(f[0], f[2]);
+    };
+    flat = Q.mul(Q.axisAngle([0, 1, 0], fwd(cur) - fwd(restFoot)), restFoot);
+  }
+  if (target.normal) flat = Q.mul(Q.between([0, 1, 0], V.unit(target.normal)), flat);
+  const toeDir = V.unit(Q.rotate(flat, ballLocal));
+  const up = target.normal ? V.unit(target.normal) : [0, 1, 0];
+  const lateral = V.unit(V.cross(up, toeDir));
+
+  const solveAt = (heel) => {
+    const rot = Q.mul(Q.axisAngle(lateral, heel * RAD), flat);
+    const ankle = V.sub(target.ball, Q.rotate(rot, ballLocal));
+    const r = solveArm(rig, pose, side, { pos: ankle, rot }, {
+      ...opts,
+      bones: b,
+      clavicle: 0,
+      avoid: false,
+      elbowHint: opts.kneeHint,
+      steps: opts.steps ?? 10,
+    });
+    const rep = r.report;
+    const cost = 3 * rep.excess + 0.6 * rep.rotErr + 300 * rep.posErr + 0.03 * heel;
+    return { r, heel, cost };
+  };
+  let best;
+  if (target.heel !== undefined) best = solveAt(target.heel);
+  else {
+    const maxHeel = opts.maxHeel ?? 70;
+    best = solveAt(0);
+    // flat foot already fine: done (the common case, standing and walking)
+    if (best.r.report.excess > 0.5 || best.r.report.posErr > 0.003) {
+      // the heel needs to rise about as much as the flat foot misses its rotation
+      const guess = Math.min(maxHeel, Math.max(5, best.r.report.rotErr));
+      for (const h of [guess, guess + 10, guess - 10, maxHeel]) {
+        if (h <= 0 || h > maxHeel) continue;
+        const c = solveAt(h);
+        if (c.cost < best.cost) best = c;
+      }
+    }
+    for (let span = best.heel > 0 ? 5 : 0; span > 0.6; span /= 2) {
+      for (const sg of [1, -1]) {
+        const h = Math.min(maxHeel, Math.max(0, best.heel + sg * span));
+        const c = solveAt(h);
+        if (c.cost < best.cost) best = c;
+      }
+    }
+  }
+  const out = best.r.pose;
+  // toes stay flat on the ground when the heel is up
+  if (hasToes) {
+    const fin = rig.fk(out);
+    const flatToes = Q.mul(flat, Q.mul(Q.conj(restFoot), rig.restW[b.toes]));
+    out.q[b.toes] = rig.clampLocal(b.toes, rig.localFor(fin.W[b.hand], flatToes)).q;
+  }
+  const fin = rig.fk(out);
+  const ball = hasToes ? fin.P[b.toes] : V.add(fin.P[b.hand], Q.rotate(fin.W[b.hand], ballLocal));
+  return {
+    pose: out,
+    heel: best.heel,
+    knee: best.r.elbow,
+    report: { posErr: V.len(V.sub(ball, target.ball)), rotErr: best.r.report.rotErr, excess: best.r.report.excess },
   };
 }
 
