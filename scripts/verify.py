@@ -29,7 +29,7 @@ def measure_rest(joints, stature, phone=False):
  return {k:round(float(v),2) for k,v in dict(upper_arm=upper,forearm=lower,thigh=thigh,
          shin=shin,hip_height=joints['Hips'][1],wrist_height=joints['LeftHand'][1]).items()}
 
-def verify(path,cap,demo,items=None,level=None):
+def verify(path,cap,demo,items=None,level=None,clips=(),phone_action=None):
  raw=path.read_bytes()
  magic,ver,size,n,kind=struct.unpack_from('<4s4I',raw)
  if (magic,ver,size,kind)!=(b'glTF',2,len(raw),0x4E4F534A):raise ValueError('Cabecera GLB')
@@ -102,14 +102,24 @@ def verify(path,cap,demo,items=None,level=None):
   check(len(foot) and abs(foot[:,1].min())<.003,'pie fuera del suelo')
  anatomy=measure_rest(anchors,stature,'phone' in accessories)
  moving=set()
+ names={a.get('name') for a in doc.get('animations',[])}
+ expected={'pose_'+c for c in clips}|({'Prueba_movimiento'} if demo else set())
+ mobile={'read':'Leer_telefono','browse':'Usar_telefono'}.get(phone_action)
+ if mobile:expected.add(mobile)
+ check(names==expected,'clips distintos de lo pedido '+str(sorted(names)))
  for animation in doc.get('animations',[]):
+  # The phone action has its own channel and duration checks in mobile_motion.
+  if mobile and animation.get('name')==mobile:continue
+  if animation.get('name')!='Prueba_movimiento':
+   targets={nodes[ch['target']['node']]['name'] for ch in animation['channels']}
+   check({'LeftIndexProximal','RightIndexProximal','LeftHand','RightThumbDistal'}<=targets,'clip de mano incompleto '+animation['name'])
+   continue
   for ch in animation['channels']:
    values=acc(animation['samplers'][ch['sampler']]['output'])
    if np.ptp(values,axis=0).max()>.01:moving.add(nodes[ch['target']['node']]['name'])
  if demo:
   indices={'LeftIndexProximal','RightIndexProximal'} if 'phone' in accessories else {'LeftIndexProximal'}
   check({'Head','LeftLowerArm','RightLowerLeg'}<=moving and indices & moving,'clip sin movimiento')
- else:check(not doc.get('animations'),'animación inesperada')
  if items is not None:
   check(set(items)==set(accessories),'accesorios distintos de la receta')
   if items and level!='high':

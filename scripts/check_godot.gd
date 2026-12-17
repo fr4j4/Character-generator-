@@ -30,10 +30,27 @@ func check():
  for player in players:
   for clip in player.get_animation_list():
    clips.append(clip)
+   var anim=player.get_animation(clip)
+   player.play(clip)
+   player.advance(0)
+   if clip.begins_with("pose_"):
+    # A single hand pose can be static and never moves the elbow.
+    var hand_tracks=0
+    for track in anim.get_track_count():
+     if anim.track_get_type(track)!=Animation.TYPE_ROTATION_3D:continue
+     var path=anim.track_get_path(track)
+     if path.get_subname_count()==0:continue
+     var name=String(path.get_subname(0))
+     if name.ends_with("Proximal") and rigs[0].find_bone(name)>=0 and anim.track_get_key_count(track)>0:
+      hand_tracks+=1
+    if hand_tracks==0:
+     quit(4)
+     return
+    player.advance(anim.length/2)
+    continue
    var bone=rigs[0].find_bone("LeftLowerArm")
    var start=rigs[0].get_bone_pose_rotation(bone)
-   player.play(clip)
-   player.advance(player.get_animation(clip).length/2)
+   player.advance(anim.length/2)
    if start.angle_to(rigs[0].get_bone_pose_rotation(bone))<0.2:
     quit(4)
     return

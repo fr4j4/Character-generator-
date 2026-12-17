@@ -25,7 +25,7 @@ def make(k,c,r,met,bump):
  return m
 
 cap=int(args[1]);demo=bool(int(args[2]));sc.cycles.samples=int(args[3])
-with gzip.open('data.gz','rt') as file:recipe,mats,objs,digits,uv=json.load(file)
+with gzip.open('data.gz','rt') as file:recipe,mats,objs,hand,uv=json.load(file)
 mt={k:make(k,*v) for k,v in mats.items()}
 if uv:
  atlas=bpy.data.images.load(os.path.abspath('atlas.png'));atlas.pack()
@@ -113,7 +113,7 @@ if sum(counts)>cap:
   for (ob,s,k),keep in zip(parts,fixed):
    if not keep and tri(ob)>100 and s not in uv:reduce_mesh(ob,cap/number*.95)
 rig.seat_phone(parts,scale,recipe)
-bones=rig.skeleton(digits,recipe)
+bones=rig.skeleton(hand['joints'],recipe)
 arm=rig.rig_scene(root,bones,scale)
 if 'nedo' in recipe:drape.clear_layers(parts,scale[2],drape_report)
 extra_weights=asset_fit.transfer(parts,scale,bones,refs) if reports else {}
@@ -123,6 +123,21 @@ for ob,s,k in parts:
  ob.data.polygons.foreach_set('use_smooth',[True]*len(ob.data.polygons))
  rig.bind(ob,s,arm,bones,scale,extra_weights.get(ob))
 rig.movement(arm,demo,recipe['phone'])
+frames=rig.hand_frames(hand,recipe,bones,scale)
+clips=json.loads(Path('poses.json').read_text()) if Path('poses.json').exists() else {}
+report=dict(axes={k:dict(flex_axis=[round(float(x),5) for x in v['flex_axis']],abd_axis=[round(float(x),5) for x in v['abd_axis']],
+                         rest_flex=round(v['rest_flex'],2),rest_abd=round(v['rest_abd'],2)) for k,v in frames.items()},contacts={})
+# Overlap added by each pose over the rest pose, per hand, in mm.
+skins={side:next(o for o,s,k in parts if s=='10 Antebrazos '+side[0].upper() and k=='Piel') for side in ('left','right')}
+if clips:
+ rig.pose_hands(arm,{},frames);bpy.context.view_layer.update()
+ rest={side:rig.hand_contacts(arm,skins[side],side.capitalize()) for side in skins}
+for clip,data in clips.items():
+ for key in data['keys']:
+  rig.pose_hands(arm,key,frames);bpy.context.view_layer.update()
+  report['contacts'][f"{clip}@{key['frame']}"]={side:{k:round(max(0,v-rest[side][k]),2) for k,v in rig.hand_contacts(arm,skins[side],side.capitalize()).items()} for side in skins if key.get(side)}
+rig.bake_clips(arm,clips,frames)
+Path('hands.json').write_text(json.dumps(report))
 bpy.context.view_layer.update()
 mobile=recipe.get('phone_action') in ('read','browse')
 if mobile:
@@ -131,7 +146,7 @@ if mobile:
  Path('mobile.json').write_text(json.dumps(motion))
 if 'nedo' in recipe:drape.audit(parts,drape_report,demo,scale[2])
 if reports:asset_fit.inspect_fit(parts,reports,demo)
-bpy.ops.export_scene.gltf(filepath=os.path.abspath(fn+'.glb'),export_format='GLB',export_yup=True,export_materials='EXPORT',export_skins=True,export_animations=demo,export_def_bones=False,export_animation_mode='ACTIONS')
+bpy.ops.export_scene.gltf(filepath=os.path.abspath(fn+'.glb'),export_format='GLB',export_yup=True,export_materials='EXPORT',export_skins=True,export_animations=demo or bool(clips),export_def_bones=False,export_animation_mode='ACTIONS')
 studio=bpy.data.collections.new('Estudio');sc.collection.children.link(studio)
 def aim(ob,t):ob.rotation_euler=(Vector(t)-ob.location).to_track_quat('-Z','Y').to_euler()
 def light(name,loc,energy,sz,col):

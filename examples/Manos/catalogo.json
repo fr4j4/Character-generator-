@@ -1,0 +1,21 @@
+{
+ "fps": 24,
+ "hold": 40,
+ "transition": 30,
+ "poses": [
+  {"pose": "relaxed", "title": "Reposo", "text": "Dedos semiflexionados, como cuelga una mano sin esfuerzo"},
+  {"pose": {"preset": "open", "wrist": {"flex": -15}}, "title": "Mano abierta", "text": "Dedos extendidos y algo separados"},
+  {"pose": "flat", "title": "Mano plana", "text": "Dedos rectos y juntos, la palma lisa"},
+  {"pose": {"preset": "open", "spread": 1.0, "wrist": {"flex": -20, "dev": -8}}, "title": "Dedos separados", "text": "Máxima apertura entre los dedos"},
+  {"pose": "point", "title": "Señalar", "text": "Índice extendido, el resto cerrado con el pulgar encima"},
+  {"pose": "peace", "title": "Paz", "text": "Índice y medio extendidos en V"},
+  {"pose": "ok", "title": "OK", "text": "Pulgar e índice forman un anillo, los demás abiertos"},
+  {"pose": {"preset": "pinch", "wrist": {"flex": 12}}, "title": "Pinza fina", "text": "Las yemas del pulgar y el índice se encuentran"},
+  {"pose": "thumbs_up", "title": "Pulgar arriba", "text": "Puño cerrado con el pulgar extendido"},
+  {"pose": {"preset": "fist", "wrist": {"flex": 8}}, "title": "Puño", "text": "Dedos cerrados contra la palma, el pulgar cruza por delante"},
+  {"pose": {"grip": 0.5, "thumb": {"curl": 0.3, "opposition": 0.5}}, "title": "Agarre medio", "text": "Como al tomar un vaso"},
+  {"pose": {"preset": "claw", "wrist": {"flex": -20}}, "title": "Garra", "text": "Nudillos rectos, falanges medias y distales dobladas"},
+  {"pose": {"preset": "fist", "index": {"curl": 0.02, "spread": 0.1}, "little": {"curl": 0.02, "spread": 0.6}}, "title": "Cuernos", "text": "Índice y meñique extendidos"},
+  {"pose": "relaxed", "title": "Reposo", "text": "Vuelta a la mano relajada"}
+ ]
+}
