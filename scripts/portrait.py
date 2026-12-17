@@ -56,8 +56,11 @@ def pigment(material, co, base, eye, mouth, seed):
     return np.clip(rgb, 0, 1)
 
 
-def paint(parts, seed):
+def paint(parts, seed, natural=False):
     """Use COLOR_0 as the base color in both glTF and Cycles. Leave other body parts alone."""
+    if natural:
+        import dermis
+        images = dermis.load()
     face = {k: ob for ob, s, k in parts if s == '01 Rostro'}
     iris = points(face['Avellana'].data)
     right = iris[iris[:, 0] > 0]
@@ -74,6 +77,11 @@ def paint(parts, seed):
         bs = tree.nodes.get('Principled BSDF')
         base = bs.inputs['Base Color']
         rgb = pigment(key, points(mesh), base.default_value, eye, mouth, seed)
+        if natural and key in EYES:
+            z = (points(mesh)[:, 2]-eye[2])/eye[0]
+            # Upper eyelid occlusion and a lighter crescent at the foot of the iris.
+            shade = np.clip((z+.027)/.185, 0, 1)
+            rgb *= (1-.52*shade)[:,None]
         attr = mesh.color_attributes.new(name='Tono', type='FLOAT_COLOR', domain='POINT')
         rgba = np.ones((len(rgb), 4), np.float32)
         rgba[:, :3] = rgb
@@ -94,6 +102,12 @@ def paint(parts, seed):
             bs.inputs['Roughness'].default_value = .39
         elif key in EYES:
             bs.inputs['Roughness'].default_value = .21
+        if natural and key in LIPS | {'Piel'}:
+            dermis.apply(mesh, tree, bs, points(mesh), eye, images, key in LIPS)
+        if natural and key in EYES:
+            bs.inputs['Coat Weight'].default_value = .44
+            bs.inputs['Coat Roughness'].default_value = .078
+            bs.inputs['Coat IOR'].default_value = 1.38
 
 
 def fibers(parts):
@@ -126,3 +140,22 @@ def fibers(parts):
         if bump:
             bump.inputs['Strength'].default_value = .35
             tree.links.new(noise.outputs['Fac'], bump.inputs['Height'])
+
+
+def place_camera(camera, target, angle, span, front):
+    """Frame the face at eye depth, leaving enough depth of field for both eyes."""
+    import math
+    from mathutils import Vector
+    lens = camera.data
+    lens.type = 'PERSP'
+    lens.lens = 78
+    lens.sensor_width = 36
+    lens.dof.use_dof = True
+    lens.dof.aperture_fstop = 7.1
+    lens.dof.aperture_blades = 9
+    distance = span*lens.lens/lens.sensor_width
+    a = math.radians(angle)
+    axis = Vector((math.sin(a), -math.cos(a), .055)).normalized()
+    camera.location = target+axis*(distance+front*math.cos(a))
+    camera.rotation_euler = (-axis).to_track_quat('-Z', 'Y').to_euler()
+    lens.dof.focus_distance = distance

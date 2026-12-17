@@ -11,6 +11,10 @@ Si el usuario aporta ropa, pelo o accesorios externos, sigue [importación de re
 
 Si se pide NeDO, caída física de la ropa o asentar una prenda, sigue [la guía de simulación](references/nedo.md). Selecciona una prenda con `--nedo` y usa `--demo`. Comprueba los contactos y compara con la misma receta y `--nedo off`. En los demás casos conserva el flujo habitual.
 
+## Acabado y retratos
+
+Para retratos elegir `--finish natural --face-rig basic --portrait --samples 32` y, salvo otro presupuesto, `--triangles 150000`. Se generan hebras y cejas con transparencias, pestañas, ojos húmedos y mapas de piel. Revisar el nacimiento del pelo, la barba, los párpados y la unión del cuello en las dos vistas. Usar `--finish classic` si se pide el aspecto anterior o se deben evitar los mapas adicionales. Indicar el acabado al reutilizar una receta antigua. Para juegos comprobar el GLB con sus colores de vértice, mapas de normales, rugosidad y transparencias. La iluminación y la cámara de retrato de 78 mm son del estudio de Blender.
+
 ## Camino rápido
 
 1. Identificar la carpeta que contiene este SKILL.md. Asignar su ruta absoluta a `SKILL`. Comprobar `python3 -c "import numpy,scipy,PIL"` y `blender -v`. Usar Python 3.10+ y Blender 4.3 de preferencia. Instalar NumPy, SciPy y Pillow 9.1+ en Python externo si faltan. Buscar los ejecutables locales si faltan en PATH.

@@ -161,9 +161,21 @@ Se reserva parte del presupuesto de triángulos para las tiras y las pestañas. 
 
 Usar `--finish classic` para conservar la geometría anterior y evitar el mapa adicional. Al abrir una receta antigua sin `finish`, se aplica el acabado natural.
 
+## Retrato y materiales de piel
+
+```bash
+python scripts/create.py --out retrato --preset ana --finish natural --face-rig basic --triangles 150000 --portrait --samples 32
+```
+
+El acabado natural añade dos mapas compartidos por el rostro y los labios. El mapa de normales reproduce poros, líneas suaves en frente y contorno de ojos y estrías labiales. El segundo regula la rugosidad de la zona T, mejillas y labios. Blender usa además el canal rojo para variar la dispersión de la luz bajo la piel en orejas, nariz y labios. Las dimensiones por lado son 384, 768 y 1.536 px para los mismos intervalos de triángulos que el pelo. Las líneas de expresión están en el material y se deforman con la superficie.
+
+El ojo tiene mayor curvatura sobre el iris, una capa especular y una línea de humedad en el párpado inferior. El sombreado del iris aproxima la sombra del párpado superior. La semilla controla una asimetría leve en los labios. También cambian el relieve del cuello, el ribete de la polera y el borde de los cuellos de camisa y sobrecamisa.
+
+Los retratos de Blender usan una cámara de 78 mm a f/7,1, enfocada a la altura de los ojos, con luz lateral y de contra. El estudio conserva las vistas ortográficas de cuerpo completo y las inspecciones de ojos y boca. El GLB contiene la geometría, los colores y los mapas. La cámara de retrato, la iluminación, las fibras procedurales y la dispersión bajo la piel dependen de Blender. En Godot conviene revisar los materiales bajo la luz de la escena de destino.
+
 ## Piel, ojos y cabello
 
-Los personajes nuevos llevan variaciones de color en mejillas, párpados, iris, labios y pelo. Siguen al personaje al animarlo. El GLB las guarda por vértice en `COLOR_0`, sin sumar triángulos ni texturas. Si reemplazas el material en Godot, activa «Vertex Color → Use As Albedo». En Blender, el material del pelo también simula fibras con relieve. Los archivos que ya exportaste conservan su aspecto hasta que los regeneres con su receta.
+Los personajes nuevos llevan variaciones de color en mejillas, párpados, iris, labios y pelo. Siguen al personaje al animarlo. El GLB guarda el color por vértice en `COLOR_0` y conserva los mapas del acabado elegido. Si reemplazas el material en Godot, activa «Vertex Color → Use As Albedo». En Blender, el material del pelo también simula fibras con relieve. Los archivos que ya exportaste conservan su aspecto hasta que los regeneres con su receta.
 
 Para comprobar los colores en Godot, agrega `--portrait` después de la ruta del GLB en el comando de verificación. Los GLB antiguos se siguen validando sin esa opción.
 

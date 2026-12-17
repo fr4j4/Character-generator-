@@ -81,6 +81,10 @@ def head_pre(s,v,recipe):
  v[:,0]=(v[:,0]+1)*recipe['face']*(1+chin*(recipe['jaw']-1))-1
  nose=g((v[:,0]+1)/2.1)*g((v[:,2]-164)/2.25)*smooth((v[:,1]-9)/3)
  v[:,1]+=(recipe['nose']-1)*nose*2.05
+ if recipe.get('finish')=='natural' and s.startswith(('01','02')):
+  # The whole lip seam and the neighbouring skin tilt together by less than a millimetre.
+  asym=.063 if recipe['seed']%2 else -.063
+  v[:,2]+=asym*np.tanh((v[:,0]+1)/1.7)*g((v[:,2]-161)/1.9)*smooth((v[:,1]-7)/2)
  if s.startswith('03') and recipe['cap']:
   # Keep the upper locks under the cap even at coarse LODs.
   v[:,2]-=.94*smooth((v[:,2]-172)/5)
@@ -150,4 +154,7 @@ def build(config,limit,destination):
   from atlas import make_atlas
   data,uv=make_atlas(data,mats,mode,Path(destination).with_name('atlas.png'),config)
  groom.save(recipe,limit,Path(destination).parent)
+ if recipe.get('finish')=='natural':
+  import dermis
+  dermis.bake(Path(destination).parent,recipe['seed'],limit)
  with gzip.open(destination,'wt',compresslevel=1) as file:json.dump([recipe,mats,data,dict(joints=digits,dorsal=dorsal,frame=hand_frame),uv,FACE],file,separators=(',',':'))

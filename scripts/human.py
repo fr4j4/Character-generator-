@@ -77,7 +77,9 @@ for s in [-1,1]:
   # Preserve the shared pupil/iris boundary and vary only the outer iris rings.
   return r*(recipe['pupil_size'] if r<=.27 else recipe['iris_size'])
  rings=[(dark,.55,.63,.015),(iris,.26,.56,.023),(honey,.235,.345,.026),(black,.0001,.27,.04)]
- shines=[(-.19,.28,.081),(.16,-.17,.03)]
+ shines=[(-.21,.22,.061),(.12,-.16,.021)] if natural else [(-.19,.28,.081),(.16,-.17,.03)]
+ def dome(r):
+  return .018*g(r/.52) if natural else 0.
  if basic:
   # A real globe: a sphere turning on its own centre (the eye bone). The iris and pupil are concentric
   # discs on it, so they stay round in every gaze direction and the lids never cut into them; the sclera
@@ -88,16 +90,16 @@ for s in [-1,1]:
   curl=np.concatenate([fc.on_globe(s,f*cap,t),fc.on_globe(s,cap+A([.05,.1])[:,None],t,-A([.15,.5])[:,None])])
   grid(white,curl,True,False,s==-1)
   for k,ri,ro,bias in rings:
-   r=L(iris_radius(ri),iris_radius(ro),7)[:,None];grid(k,fc.on_globe(s,r/Rg,t,bias+.03*(1-r)),True,False,s==-1)
+   r=L(iris_radius(ri),iris_radius(ro),7)[:,None];grid(k,fc.on_globe(s,r/Rg,t,bias+.03*(1-r)+dome(r)),True,False,s==-1)
   for dx,dz,rr in shines:
-   ball(shine,fc.on_globe(s,np.hypot(dx,dz-.025)/Rg,np.arctan2(dz-.025,s*dx),.074),[rr,.031,rr],n=12,h=9)
+   ball(shine,fc.on_globe(s,np.hypot(dx,dz-.025)/Rg,np.arctan2(dz-.025,s*dx),.09 if natural else .074),[rr,.031,rr],n=12,h=9)
  else:
   x,z=eye(t,L(.001,1,16)[:,None]);ball_y=eY(x,z)
   grid(white,xyz(x,ball_y,z),True,False,s==-1)
   for k,ri,ro,bias in rings:
-   r=L(iris_radius(ri),iris_radius(ro),7)[:,None];x=s*3.08+r*cos(t);z=clip(.085+r*sin(t),-.416+.08*(x*s-3.12),.576+.08*(x*s-3.12));grid(k,xyz(x,eY(x,z)+bias+.03*(1-r),z),True,False,False)
+   r=L(iris_radius(ri),iris_radius(ro),7)[:,None];x=s*3.08+r*cos(t);z=clip(.085+r*sin(t),-.416+.08*(x*s-3.12),.576+.08*(x*s-3.12));grid(k,xyz(x,eY(x,z)+bias+.03*(1-r)+dome(r),z),True,False,False)
   for dx,dz,rr in shines:
-   x=s*3.08+dx;z=.06+dz;ball(shine,[x,eY(x,z)+.074,z],[rr,.031,rr],n=12,h=9)
+   x=s*3.08+dx;z=.06+dz;ball(shine,[x,eY(x,z)+(.09 if natural else .074),z],[rr,.031,rr],n=12,h=9)
  if basic:
   # Anatomical lids: a margin with thickness, pretarsal skin over the globe, a crease groove and the
   # orbital fold above it (upper lid only), a flat lower lid with a soft lid-cheek groove, flat corners.
@@ -123,6 +125,12 @@ for s in [-1,1]:
   for a,b,k,w in [(0,pi,hair,[.012,.068,.057,.023]),(pi,2*pi,blush,[.019,.038,.021])]:
    x,z=eye(L(a,b,38));tube(k,xyz(x,eY(x,z)+.067,z),A(w)*(.4 if natural else 1.),n=8)
   t=L(.12,3.08,40);x,z=eye(t);x+=s*.46*cos(t);z+=(.48+1.65*(recipe["lid_crease"]-1))*sin(t);tube(crease,xyz(x,.43*eY(*eye(t))+.57*front(x,z)+.125,z),[.01,.036,.027,.007])
+ if natural:
+  wet=mat('Menisco','b68068',.14)
+  t=L(3.24,6.17,49 if fine else 27)
+  x,z=eye(t)
+  depth=fc.gY(s,x,z)+fc.LID_EDGE+.002 if basic else eY(x,z)+.093
+  tube(wet,xyz(x,depth,z-.019),[.004,.021,.018,.005],n=5,cap=False)
  # brows
  t=L(0,1,44)
  def brow(t):
@@ -267,8 +275,8 @@ if natural and recipe['cut']!='bald' and not recipe['cap']:
   u=L(0,1,9 if fine else 6 if medium_hair else 4)[:,None]
   t=a+L(-1,1,4 if medium_hair else 3)[None,:]*pi*1.65/count+np.sign(a)*.19*u
   shell=cap(t,-.018+.6*u)
-  shell[...,2]-=(.52+.14*sin(a*22))*(1-u)**8
-  shell+=xyz(sin(t),cos(t),.36*u)*(.12+.31*sin(pi*u))[:,:,None]
+  shell[...,2]-=(.72+.17*sin(a*22))*(1-u)**8
+  shell+=xyz(sin(t),cos(t),.36*u)*(.21+.31*sin(pi*u))[:,:,None]
   groom.card(strands,shell,'edge',True,i%2==1)
 def strand(p,nrm,width,depth,k,amount):
  nrm=unit(nrm);tang=unit(np.gradient(p,axis=0));side=unit(np.cross(tang,nrm));nrm=unit(np.cross(side,tang))
@@ -292,13 +300,34 @@ for i in range(min(198,max(0,(budget-18000)//1400))):
  p=gaussian_filter1d(p,1.32,axis=0,mode="nearest");nrm=p-[0,-1,3.5];strand(p,unit(nrm),R(.23,.62),R(.12,.38),rng.choice([hair,hair,lock]),5)
 # sweeping forelock
 count=min(54,6+budget//2600) if recipe["cut"]=="swept" and not recipe["cap"] else 0
+forelock=[]
 for i in range(count):
  rng=np.random.default_rng(recipe["seed"]+733+round(i*54/count));R=rng.uniform
  a=(i+R(-.28,.28))/count;u=L(0,1,29);start=cap(.84-1.87*a,.007)
  h=R(-.3,.45)
  pts=[start,start+[-.48,.48,1.54], [3.84-10.28*a,7.24-1.78*a*a,10.37+h-3.15*a**3],[-.75-6.9*a,4.1-1.6*a,12.6+h-3.21*a**3],[-4.18-3.6*a,.57,11.92+h-4*a**2],[-5.8-1.36*a,-4.1,8.35+h-3*a*a],[-4.3,-7,5.7]]
  p=path(pts,29);p[:,0]+=.18*sin(8*u+4*a)
+ if natural:
+  p[:,2]+=.19*sin(pi*u)*sin(i*2.37+u*5)
+  p[:,1]+=.11*sin(i*1.7)*sin(pi*u)
+  forelock.append(p)
  strand(p,p-[0,-1,4.7],R(.43,.92),R(.28,.58),rng.choice([hair,lock,lock]),10)
+if natural and forelock and medium_hair:
+ # A continuous fine layer bridges adjacent roots. Directions follow the combed guides.
+ rows=15 if fine else 8
+ bands=10 if fine else 5
+ guides=gaussian_filter1d(A(forelock),1.,axis=0,mode='nearest')
+ u=L(0,1,rows)[:,None]
+ for j in range(bands):
+  cols=L(j-.34,j+1.34,6 if fine else 4)
+  coords=clip(cols/bands,0,1)*(count-1)
+  indices=np.minimum(coords.astype(int),count-2)
+  f=(coords-indices)[:,None,None]
+  layer=guides[indices]*(1-f)+guides[indices+1]*f
+  layer=layer[:,np.linspace(0,18,rows).round().astype(int)].transpose(1,0,2)
+  y=.23+.51*sin(pi*u)**.5
+  layer+=xyz(.065*sin(6*u+cols),y*cos(2.05*u),.82*sin(2.6*u)-.22*(1-u)**6)
+  groom.card(strands,layer,'lock',mirror=j%2==1)
 if recipe['cut']=='ponytail':
  # Soft face-framing locks above the temples.
  for side in [-1,1]:
@@ -306,7 +335,8 @@ if recipe['cut']=='ponytail':
   if feminine:guide[3:,0]+=[.09,.28,.44,.31]
   guide[:,0]*=side
   if side<0:guide[:3,0]+=1.14
-  line(hair,guide,[.64,1.61,1.34,.85,.49,.28,.017],[.65,1.26,.97,.67,.39,.22,.015],n=16,h=33,ref=[1,0,0])
+  core=.75 if natural and not recipe['cap'] else 1.
+  line(hair,guide,A([.64,1.61,1.34,.85,.49,.28,.017])*core,A([.65,1.26,.97,.67,.39,.22,.015])*core,n=16,h=33,ref=[1,0,0])
   if natural and not recipe['cap']:
    u=L(0,1,19 if fine else 11 if medium_hair else 6)[:,None]
    for i in range(3 if medium_hair else 1):
@@ -314,7 +344,12 @@ if recipe['cut']=='ponytail':
     f=L(-1,1,6 if medium_hair else 3)[None,:]
     spread=val([1.22,1.76,1.32,1.04,.64,.42,.045],u)
     lift=val([.7,1.29,1.,.71,.43,.27,.015],u)
-    p=p+xyz(side*(f+.32*(i-1))*spread,lift*(1-.46*f*f)+.12*i,.13*sin(8*u+f)-.33*u*i)
+    # Fan out along the normal of the projected guide instead of collapsing horizontally at the part.
+    dx,_,dz=np.gradient(p[:,0],axis=0).T
+    norm=np.maximum(1e-6,np.hypot(dx,dz))[:,None]
+    width=(f+.28*(i-1))*spread
+    p=p+xyz(-side*dz[:,None]/norm*width,lift*(1-.46*f*f)+.1*i,
+            side*dx[:,None]/norm*width+.13*sin(8*u+f)-.33*u*i)
     groom.card(strands,p,'lock' if i==0 else 'wisp',side<0,i==2)
    if medium_hair:
     # Light individual flyaways, anchored on either side of the temple lock.
@@ -363,7 +398,18 @@ neck=[(141,0,0,10,7),(147,0,0,8.2,6.9),(151,-.4,.6,6.29,6.15),(155,-.76,1.33,5.9
 # With the face rig the mouth opens: the neck ends under the jaw (inside the face skin), so it never shows
 # inside the mouth or through the cheeks when the jaw drops.
 if basic:neck=neck[:4]+[(157.6,-.9,1.4,5.7,5.3),(158.6,-.95,.9,4.6,4.0)]
-loft(skin,neck,80)
+def throat(p,t,z):
+ # Paired sternocleidomastoids run from the sternum to just below the ears.
+ theta=abs(np.arctan2(sin(t),cos(t)))
+ u=clip((z-145.5)/12,0,1)
+ band=.22+.91*u
+ tendon=.31*g((theta-band)/.17)*sin(pi*u)**.65
+ hollow=.13*g((theta-band-.26)/.21)*g((z-151)/4.1)
+ cartilage=(.27 if feminine else .45)*g((theta-.047)/.22)*g((z-152.8)/1.2)
+ clavicle=.26*g((z-146-1.98*sin(theta))/.68)*g((theta-1.)/.84)
+ bulge=tendon-hollow+cartilage+clavicle
+ return p+xyz(bulge*sin(t),bulge*cos(t),0)
+loft(skin,neck,80,deform=throat if natural else None)
 part('05 Polera')
 tor=PC([88,92,98,103,110,119,126,134,140,144,147,149,151,152],[
 [0,.1,18.2,12.44],[0,.2,17.9,12.1],[0,0,17.2,11.7],[0,.24,16.62,11.56],[0,.42,15.78,11.3],[0,.43,16.65,11.56],[0,0,18.07,12.2],[0,-.24,19.45,13.06],[0,-.49,20.2,11.99],[0,-.84,19.82,10.42],[0,-.61,17.84,8.82],[0,-.22,13.75,7.99],[0,0,8.5,7.53],[0,0,7.64,7.1]])
@@ -374,6 +420,11 @@ def folds(z,t):
    dist=np.arctan2(sin(t-s*b),cos(t-s*b))
    p=(z-a-s*c*dist-1.7*s)/d
    y+=f*g(dist/.76)*(g(p)-.76*g(p-1.39))
+ if natural:
+  # Smaller tension wrinkles radiate diagonally away from each shoulder.
+  arc=np.arctan2(sin(t),cos(t))
+  distance=z-144+4.5*(abs(arc)-.8)+.42*sin(4*arc)
+  y=y*.76+.22*(g(distance/.72)-.55*g((distance-1.05)/.82))*g((abs(arc)-.84)/.52)
  return y
 def body(t,z,out=0):
  x,y,w,d=np.moveaxis(tor(z),-1,0)
@@ -389,7 +440,14 @@ if recipe['top']=='tee':
   inside=xyz(-.39+7.58*sin(t),.41+7.62*cos(t),151.74-5.77*np.maximum(cos(t),0)**2.5)
   return out+(inside-out)*f[...,None]+xyz(0,0,.14*sin(f*pi))
  grid(tee,neckband(t,L(0,1,20)[:,None]),True,False,True)
- v=neckband(t[0],np.ones(128));tube(tee,close(v),.62,n=12);tube(tee2,close(v+xyz(.62*sin(t[0]),.62*cos(t[0]),.06)),.072)
+ v=neckband(t[0],np.ones(128))
+ if natural:
+  tube(tee,close(v),.145,n=8)
+  for f in (.28,.41):
+   seam=neckband(t[0],np.full(128,f))
+   tube(tee2,close(seam+[0,0,.041]),.026,n=5)
+ else:
+  tube(tee,close(v),.62,n=12);tube(tee2,close(v+xyz(.62*sin(t[0]),.62*cos(t[0]),.06)),.072)
  tube(tee,close(p[0]),.24);tube(tee2,close(p[0]+[0,.04,.85]),.06)
 else:clothes.top(recipe,body,btn)
 if recipe['outer']=='overshirt':
@@ -433,7 +491,9 @@ if recipe['outer']=='overshirt':
   b=path([[9.67*s,12.33,138.08+s*.44],[11.21*s,10.72,144.72],[11.25*s,7.31,149],[11.82*s,0,150.89],[8.13*s,-7.61,150.15],[0,-9.36,149.13]],33)
   p=a[None,:,:]*(1-v[...,None])+b[None,:,:]*v[...,None]+xyz(0,.83*sin(pi*v)*cos(pi*u),.53*sin(pi*v))
   grid(facing,p,False,False,s<0)
-  for a in [p[:,0],p[0],p[-1]]:tube(facing,a,.21);stitches(edge,a+xyz(0,.15,.12))
+  if natural:
+   tube(edge,p[-2]+xyz(0,.034*cos(pi*u[0]),.029),.024,n=5)
+  for a in [p[:,0],p[0],p[-1]]:tube(facing,a,.082 if natural else .21);stitches(edge,a+xyz(0,.15,.12))
 elif recipe['outer']!='none':clothes.outer(recipe,body,btn)
 sole=mat('Goma','d9c7aa',.66,0,.19);rubber=mat('Caucho','433730',.72,0,.14);suede=mat('Gamuza','9f6344',.88,0,.33);canvas=mat('Lona cruda','ece1c7',.74,0,.31)
 bottom=recipe['bottom']

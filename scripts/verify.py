@@ -44,7 +44,7 @@ def verify(path,cap,demo,items=None,level=None,clips=(),phone_action=None):
   if not ok:raise ValueError(path.name+' '+msg)
  check(not any('uri' in r for field in ['buffers','images'] for r in doc.get(field,[])),'recurso externo')
  parents={j:i for i,node in enumerate(nodes) for j in node.get('children',[])}
- external={};atlas_sources=set();groom_sources=set()
+ external={};atlas_sources=set();groom_sources=set();skin_sources=set()
  accessories={};anchors={};stature=0;soles=[]
  total=0;hierarchy={};influenced=set();maxerr=0;vertices=0;morphs={}
  for node in nodes:
@@ -78,6 +78,12 @@ def verify(path,cap,demo,items=None,level=None,clips=(),phone_action=None):
    elif not node['name'].startswith('ACC/'):
     stature=max(stature,float(v[:,1].max())*100)
    if node['name'].startswith(('08 ','EXT/shoes/')):soles.append(v)
+   if node['name'] in ('01 Rostro · Piel','01 Rostro · Labio','01 Rostro · Bermellón'):
+    mat=doc['materials'][p['material']]
+    if 'normalTexture' in mat:
+     check('TEXCOORD_0' in at and np.isfinite(acc(at['TEXCOORD_0'])).all(),'UV de piel')
+     for tex in (mat['normalTexture'],mat['pbrMetallicRoughness']['metallicRoughnessTexture']):
+      skin_sources.add(doc['textures'][tex['index']]['source'])
    if node['name'] in ('01 Rostro · Cejas','02 Barba y bigote · Vello de barba','03 Cabello · Hebras'):
     hair=doc['materials'][p['material']]
     texture=hair['pbrMetallicRoughness'].get('baseColorTexture')
@@ -140,7 +146,7 @@ def verify(path,cap,demo,items=None,level=None,clips=(),phone_action=None):
  if items is not None:
   check(set(items)==set(accessories),'accesorios distintos de la receta')
   if items and level!='high':
-   check(len(atlas_sources)==1 and (external or len(doc.get('images',[]))==1+len(groom_sources)),'debe haber un solo atlas')
+   check(len(atlas_sources)==1 and (external or len(doc.get('images',[]))==1+len(groom_sources)+len(skin_sources)),'debe haber un solo atlas')
    view=doc['bufferViews'][doc['images'][next(iter(atlas_sources))]['bufferView']]
    start=28+n+view.get('byteOffset',0)
    image=raw[start:start+view['byteLength']]
