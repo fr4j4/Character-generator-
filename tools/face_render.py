@@ -40,8 +40,11 @@ def frame(angle, size=None, region=None):
     """Orthographic camera on the face (brows to chin), the eyes, the left eye or the mouth, turned `angle` degrees."""
     span = eye.z-chin.z
     z = {'eyes': eye.z+.08*span, 'eye': eye.z, 'mouth': chin.z+.38*span}.get(region, (eye.z+chin.z)/2+.01)
-    size = size or {'eyes': .9*span, 'eye': .38*span, 'mouth': .9*span}.get(region, 2.15*span)
+    size = size or {'eyes': 1.2*span, 'eye': .44*span, 'mouth': .9*span}.get(region, 2.15*span)
     t = Vector((eye.x if region == 'eye' else 0, (head.y+chin.y)/2, z))
+    # Aim at the front of the eyeballs so oblique close-ups keep the far eye in frame.
+    if region in ('eyes', 'eye'):
+        t.y = eye.y - .15*span
     a = math.radians(angle)
     cam.location = t+4*Vector((math.sin(a), -math.cos(a), .06))
     cam.rotation_euler = (t-cam.location).to_track_quat('-Z', 'Y').to_euler()
