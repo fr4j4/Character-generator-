@@ -1,6 +1,6 @@
 // Mezcla por capas de ejemplo: desenvainar corriendo, frenar y cortar.
 //
-//   node examples/Movimiento/mezclas/desenvainar_corriendo.mjs --glb personaje.glb --clips <carpeta horneada> --out salida.json
+//   node examples/Movimiento/mezclas/desenvainar_corriendo.mjs --glb personaje.glb --clips <carpeta horneada> --out salida.json [--rival rival.json]
 //
 // Piernas, cadera y torso salen de dos clips capturados (correr_arma_baja y frenado_brusco_arma_baja
 // de combate.json). Encima:
@@ -10,6 +10,8 @@
 //   - dedos: agarre;
 //   - vaina en la cadera izquierda, que la mano libre tira hacia atrás al desenvainar.
 // La salida es un clip con frames {hips, q} y "props" (katana y vaina) para tools/motion_props.py.
+// Con --rival sale también el rival: espera en guardia frente a ella y, cuando la hoja le cruza el
+// cuerpo, entra una caída capturada (caer_rodillas_desplomarse), ya puesto en el lugar del encuentro.
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -37,6 +39,7 @@ const T_STOP = 1.9; // start braking
 const T_RAISE = T_STOP + 0.35;
 const T_CUT = T_RAISE + 0.3; // furikaburi -> diagonal cut (0.24 s through a forward middle key)
 const T_CUT_MID = T_CUT + 0.11;
+const T_HIT = T_CUT_MID + 0.04; // the blade crosses the rival: his fall starts a beat later
 const T_CUT_END = T_CUT + 0.24;
 const T_BACK = T_CUT_END + 0.6;
 const T_END = T_BACK + 0.5;
@@ -164,6 +167,8 @@ frames.forEach((pose, i) => {
   const w = weaponFromHand(rig, pose, 'Right');
   frames[i] = { ...pose, q: closer.solve(pose, { pos: V.sub(w.pos, V.mul(V.unit(w.axis), 0.1)), axis: w.axis, edge: w.edge }).pose.q };
 });
+// and a light pass on that arm alone (the IK answer can still jerk at the wrist in the cut)
+frames.splice(0, frames.length, ...smoothTrack(rig, frames, bonesOf(rig, 'armL'), { fps, caps: { hand: 2100, arm: 1330, leg: 900, spine: 475 }, accel: { hand: 25000, arm: 20000, leg: 12000, spine: 8000 } }));
 const frameOf = (w) => {
   const y = V.unit(w.axis);
   const z = V.unit(V.sub(w.edge, V.mul(y, V.dot(w.edge, y))));
@@ -183,9 +188,45 @@ frames.forEach((f, i) => checkBody(rig, f).forEach((x) => { body[`${x.kind}:${x.
 console.log(JSON.stringify({ counts: rep.counts, body, worst: rep.worst.slice(0, 6).map((w) => `${w.kind} ${w.bone} @${(w.frame / fps).toFixed(2)}s ${w.value.toFixed(1)}`) }));
 const out = {
   schema: 'character-motion-clip', version: 1, fps, loop: false, en_sitio: false, duracion_s: N / fps, avance_m: 0,
-  meta: { id: path.basename(args.out, '.json'), mezcla: 'correr_arma_baja + frenado_brusco_arma_baja + brazos de katana', eventos: { T_GRAB, T_DRAWN, T_JOIN, T_STOP, T_CUT, T_CUT_END } },
+  meta: { id: path.basename(args.out, '.json'), mezcla: 'correr_arma_baja + frenado_brusco_arma_baja + brazos de katana', eventos: { T_GRAB, T_DRAWN, T_JOIN, T_STOP, T_CUT, T_HIT, T_CUT_END } },
   huesos: Object.keys(frames[0].q),
   frames: frames.map((f) => ({ hips: f.hips.map((x) => +x.toFixed(5)), q: Object.fromEntries(Object.entries(f.q).map(([k, q]) => [k, q.map((x) => +x.toFixed(5))])), contactos: f.contactos })),
   props: { katana: { shape: 'katana', blade: BLADE, frames: props.katana }, vaina: { shape: 'vaina', length: BLADE + 0.04, frames: props.vaina } },
 };
 fs.writeFileSync(args.out, JSON.stringify(out));
+
+// --- the rival: waits in guard in front of where she stops, falls when the cut lands -------------
+if (args.rival) {
+  const guard = load('guardia_espera');
+  const fall = load('caer_rodillas_desplomarse');
+  // facing her (yaw 180 deg) where she ends up: hips 1.6 m apart, the tip of the blade reaches him
+  const at = frames[frames.length - 1].hips;
+  const yaw = Q.axisAngle([0, 1, 0], Math.PI);
+  const place = [at[0], 0, at[2] + 1.6 * h];
+  const rp = new MotionPlayer({ blend: 0.15 });
+  rp.play(guard, { at: 0, match: false });
+  const rival = [];
+  let falling = false;
+  const T_RIVAL_END = Math.max(T_END, T_HIT + fall.frames.length / fall.fps);
+  for (let i = 0; i <= Math.round(T_RIVAL_END * fps); i++) {
+    const t = i / fps;
+    if (!falling && t >= T_HIT) {
+      rp.play(fall, { at: 0, match: false, blend: 0.12 });
+      falling = true;
+    }
+    const p = rp.update(i === 0 ? 0 : 1 / fps);
+    const local = V.sub(p.hips, [guard.frames[0].hips[0], 0, guard.frames[0].hips[2]]);
+    const q = { ...p.q, Hips: Q.norm(Q.mul(yaw, p.q.Hips || rig.restQ.Hips)) };
+    rival.push({ hips: V.add(place, Q.rotate(yaw, local)), q, contactos: p.contactos });
+  }
+  // the captured fall has a pop in the left wrist (hand hitting the floor) and in the toes
+  rival.splice(0, rival.length, ...smoothTrack(rig, rival, [...bonesOf(rig, 'armL', 'armR'), 'LeftToes', 'RightToes'].filter((n) => rig.has(n)), { fps }));
+  const rrep = checkTrack(rig, rival, { fps });
+  console.log(JSON.stringify({ rival: rrep.counts, worst: rrep.worst.slice(0, 3).map((w) => `${w.kind} ${w.bone} @${(w.frame / fps).toFixed(2)}s ${w.value.toFixed(1)}`) }));
+  fs.writeFileSync(args.rival, JSON.stringify({
+    schema: 'character-motion-clip', version: 1, fps, loop: false, en_sitio: false, duracion_s: (rival.length - 1) / fps, avance_m: 0,
+    meta: { id: path.basename(args.rival, '.json'), mezcla: 'guardia_espera + caer_rodillas_desplomarse', eventos: { T_HIT } },
+    huesos: Object.keys(rival[0].q),
+    frames: rival.map((f) => ({ hips: f.hips.map((x) => +x.toFixed(5)), q: Object.fromEntries(Object.entries(f.q).map(([k, v]) => [k, v.map((x) => +x.toFixed(5))])), contactos: f.contactos })),
+  }));
+}
