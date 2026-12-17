@@ -153,6 +153,12 @@ python scripts/create.py --out salida-manos --preset ana --poses examples/Manos/
 
 Un preset es un punto de partida: cualquier instancia puede cambiar un dedo o un ángulo, y los presets propios se suman con `--pose-presets`. Ocho controles de identidad ajustan la mano en la receta, del ancho de la palma a la proporción entre índice y anular, y `joint_laxity` escala los rangos de esa persona. El informe agrega los ejes anatómicos de cada hueso, el ángulo del reposo y cuánto se tocan los dedos en cada pose. Ver [la skill de manos](skills/hands/SKILL.md), [la guía de poses de mano](skills/hands/references/poses.md) y el [archivo de ejemplo](examples/Manos/poses.json).
 
+## Piel, ojos y cabello
+
+Los personajes nuevos llevan variaciones de color en mejillas, párpados, iris, labios y pelo. Siguen al personaje al animarlo. El GLB las guarda por vértice en `COLOR_0`, sin sumar triángulos ni texturas. Si reemplazas el material en Godot, activa «Vertex Color → Use As Albedo». En Blender, el material del pelo también simula fibras con relieve. Los archivos que ya exportaste conservan su aspecto hasta que los regeneres con su receta.
+
+Para comprobar los colores en Godot, agrega `--portrait` después de la ruta del GLB en el comando de verificación. Los GLB antiguos se siguen validando sin esa opción.
+
 ## Rig facial opcional
 
 `--face-rig basic` añade mandíbula y ojos (56 huesos), una boca con interior anatómico (dientes, encías, lengua), párpados con grosor y pliegue, y 31 morfos ARKit (parpadeo, ojos, mejillas, nariz, cejas, labios) con 47 expresiones listas en `presets/face_expressions.json`, incluidos visemas del español. `scripts/lipsync.py` y `tools/face_talk.sh` lo hacen hablar con una voz, con labios sincronizados, expresión por palabra y gestos de cejas, mirada y cabeza. Por defecto es `none` y el resultado es idéntico al anterior. Ver [references/cara.md](references/cara.md).

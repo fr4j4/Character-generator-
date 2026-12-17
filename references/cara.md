@@ -31,6 +31,8 @@ Para personalizar sin tocar el repositorio, crear un JSON con sus propios preset
 
 `scripts/lipsync.py` convierte palabras con tiempos (`[{"text", "start", "end"}]`, como las entregan los servicios de voz) en una pista por cuadro: visemas del español con coarticulación, un guion de actuación que cambia la expresión en palabras concretas y gestos automáticos de cejas, mirada, cabeza y parpadeo. `tools/face_talk.sh` genera el personaje, la pista, los cuadros y el MP4 con el audio. Ejemplo en `examples/Habla/` y guía en [skills/face/references/habla.md](../skills/face/references/habla.md).
 
+El video de habla usa 48 fps por defecto. La mirada se adelanta al giro de la cabeza, el parpadeo abre más lento de lo que cierra y la mandíbula amortigua los cambios entre sonidos. Se calcula cada pose en su instante del audio. Para una prueba rápida usa `FPS=24` antes de `bash`. Se admiten 24, 25, 30, 48, 50 y 60 fps. A 48 fps se renderiza el doble de cuadros que a 24. Las pistas manuales de `lipsync.py` siguen usando 24 fps salvo que indiques `--fps`.
+
 ```bash
 bash tools/face_talk.sh salida/habla examples/Habla/voz_sombria.mp3 examples/Habla/palabras.json mateo worried 64 720 10 examples/Habla/actuacion.json
 ```

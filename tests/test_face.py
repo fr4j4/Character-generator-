@@ -252,7 +252,7 @@ class Character(unittest.TestCase):
             return
         (glb.parent/'project.godot').write_text('config_version=5\n')
         result = subprocess.run(['godot', '--headless', '--path', str(glb.parent), '--script',
-                                 str(ROOT/'scripts/check_godot.gd'), '--', str(glb)],
+                                 str(ROOT/'scripts/check_godot.gd'), '--', str(glb), '--portrait'],
                                 check=True, capture_output=True, text=True, timeout=60)
         self.assertIn(f'{bones} bones, {shapes} facial shapes', result.stdout)
 
