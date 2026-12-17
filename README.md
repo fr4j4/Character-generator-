@@ -1,6 +1,6 @@
 # Character-generator-
 
-Generador de hombres y mujeres animables para Blender y Godot. Parte de una receta JSON y conserva una misma familia visual y una jerarquía de **53 huesos** entre variantes. Permite cambiar un rasgo por vez y generar varios niveles de detalle en una sola ejecución.
+Generador de hombres y mujeres animables para Blender y Godot. Parte de una receta JSON y conserva una misma familia visual y una jerarquía de **53 huesos base** (56 con animación facial) entre variantes. Permite cambiar un rasgo por vez y generar varios niveles de detalle en una sola ejecución.
 
 ![Mateo en reposo, en movimiento y de espaldas](examples/Mateo/vistas.jpg)
 
@@ -31,7 +31,7 @@ Al pedir `browse` o `read` se incluye también `Prueba_movimiento` como diagnós
 
 El teléfono descansa en diagonal sobre la palma izquierda. El índice apoya el dorso del equipo, el medio y el anular sujetan el borde y el meñique sostiene la base. Solo el pulgar pasa sobre la pantalla. Tras simplificar la malla, el generador calcula el ángulo de contacto a partir de la superficie de la yema. Para actualizar un personaje existente, vuelve a generarlo desde su receta. La pose de reposo de las falanges cambió.
 
-Cada gesto dura seis segundos a 24 fps, con el fotograma 145 igual al primero para cerrar el ciclo. Las rotaciones quedan grabadas en los 53 huesos existentes. La pantalla es una imagen fija de una conversación. El deslizamiento ocurre entre los fotogramas 65 y 78 y el toque entre el 96 y el 98. El personaje inclina la cabeza y el cuello, sin seguimiento ocular independiente.
+Cada gesto dura seis segundos a 24 fps, con el fotograma 145 igual al primero para cerrar el ciclo. Las rotaciones se graban en el esqueleto base de 53 huesos. La pantalla es una imagen fija de una conversación. El deslizamiento ocurre entre los fotogramas 65 y 78 y el toque entre el 96 y el 98. El personaje inclina la cabeza y el cuello, sin seguimiento ocular independiente.
 
 Para validar el gesto, conservar la receta junto al archivo y ejecutar `blender -b navegacion/Tomas-80000.blend -t 4 --python-exit-code 1 -P tests/check_phone_action.py`. La prueba revisa las dos manos y el equipo en cada fotograma, el cierre del ciclo, la orientación de la pantalla, la flexión de la muñeca, el espacio visible de lectura y la distancia de la yema al vidrio. Revisar aparte ropas holgadas, accesorios y cuerpos extremos.
 
@@ -152,6 +152,17 @@ python scripts/create.py --out salida-manos --preset ana --poses examples/Manos/
 ```
 
 Un preset es un punto de partida: cualquier instancia puede cambiar un dedo o un ángulo, y los presets propios se suman con `--pose-presets`. Ocho controles de identidad ajustan la mano en la receta, del ancho de la palma a la proporción entre índice y anular, y `joint_laxity` escala los rangos de esa persona. El informe agrega los ejes anatómicos de cada hueso, el ángulo del reposo y cuánto se tocan los dedos en cada pose. Ver [la skill de manos](skills/hands/SKILL.md), [la guía de poses de mano](skills/hands/references/poses.md) y el [archivo de ejemplo](examples/Manos/poses.json).
+
+## Rig facial opcional
+
+`--face-rig basic` añade mandíbula y ojos (56 huesos), una boca con interior anatómico (dientes, encías, lengua), párpados con grosor y pliegue, y 31 morfos ARKit (parpadeo, ojos, mejillas, nariz, cejas, labios) con 47 expresiones listas en `presets/face_expressions.json`, incluidos visemas del español. `scripts/lipsync.py` y `tools/face_talk.sh` lo hacen hablar con una voz, con labios sincronizados, expresión por palabra y gestos de cejas, mirada y cabeza. Por defecto es `none` y el resultado es idéntico al anterior. Ver [references/cara.md](references/cara.md).
+
+```bash
+python scripts/create.py --out salida --preset ana --face-rig basic
+python scripts/face.py smile
+```
+
+El GLB incluye los huesos y los morfos faciales para animarlos en Godot. La sincronización de voz genera una pista JSON y un video en Blender. La pista de habla no se exporta como clip del GLB. Usar una carpeta nueva para cada video.
 
 ## Doce personajes y seis formas de rostro
 
@@ -293,13 +304,13 @@ printf 'config_version=5\n' > "$CHECK/project.godot"
 godot --headless --path "$CHECK" --script "$PWD/scripts/check_godot.gd" -- "$PWD/examples/Mateo/Mateo-Rig-30000.glb" --demo
 ```
 
-El resultado esperado incluye `OK`, 29.773 triángulos y 53 huesos. Para un personaje sin clip, omitir `--demo`. Revisar visualmente los contactos de la ropa, manos, hombros y pies al añadir nuevas poses.
+El resultado esperado incluye `OK`, 29.773 triángulos y 53 huesos. Con `--face-rig basic`, el verificador exige 56 huesos, los tres nuevos bajo `Head` y 31 morfos en la piel del rostro. Para un personaje sin clip, omitir `--demo`. Revisar visualmente los contactos de la ropa, manos, hombros y pies al añadir nuevas poses.
 
 Ejecutar `python -m unittest discover -s tests` para verificar poses de mano, recetas, cambios individuales, umbrales, proporciones y formas de rostro de las doce plantillas y los GLB de Ana y Mateo.
 
 ## Alcance
 
-Las bases son adultos en pose A relajada con ropa casual. Cada personaje incluye un esqueleto corporal de cinemática directa (FK) con los diez dedos articulados y poses de mano anatómicas. Los controles faciales, la cinemática inversa, el agarre automático y la simulación de tela quedan fuera de esta versión.
+Las bases son adultos en pose A relajada con ropa casual. Cada personaje incluye un esqueleto corporal de cinemática directa (FK) con los diez dedos articulados y poses de mano anatómicas. La cinemática inversa, el agarre automático y la simulación de tela quedan fuera de esta versión.
 
 [Licencia MIT](LICENSE)
 

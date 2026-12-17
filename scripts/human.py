@@ -5,14 +5,16 @@ from anatomy import legs, TOE_OUT, leg_gain, fit_arm, fit_sleeve, WRIST, ELBOW, 
 import geometry as geo
 import clothes
 import grip as phone_grip
+import face as fc
 feminine=recipe['sex']=='female'
+basic=recipe.get('face_rig','none')=='basic'
 
 skin=mat('Piel','c48260',.53,0,.09); blush=mat('Pómulo','ba7255',.56,0,.08); crease=mat('Pliegues','985138')
 lip=mat('Labio','aa574a',.47);rose=mat('Bermellón','bc6759',.45)
 ink=mat('Comisuras','4a211e');black=mat('Pupila','140f12',.25)
 white=mat('Esclerótica','e3d4c2',.25);shine=mat('Reflejo','fff9eb',.12)
 iris=mat('Avellana','6b492e',.28);dark=mat('Limbo','32201a',.27);honey=mat('Miel','a16c35',.37)
-hair=mat('Cabello','251a19',.49,0,.14);lock=mat('Mechones','33231e',.49,0,.14);glint=mat('Castaño','463029',.51);tip=mat('Puntas','583e2f',.5)
+hair=mat('Cabello','251a19',.49,0,.14);lash=mat('Pestañas','251a19',.49,0,.14);lock=mat('Mechones','33231e',.49,0,.14);glint=mat('Castaño','463029',.51);tip=mat('Puntas','583e2f',.5)
 beard=mat('Barba','36231f',.67,0,.25);stubble=mat('Sombra de barba','734533',.67,0,.25)
 steel=mat('Acero','a5a4a0',.29,.82);brass=mat('Latón','c99053',.32,.73)
 
@@ -33,7 +35,13 @@ def front(x,z):
 def skull(t,z):
  w,c,d=np.moveaxis(prof(z),-1,0);x=w*sin(t);y=c+d*np.where(cos(t)>0,sqrt(clip(1-abs(sin(t))**2.55,0,1)),cos(t))+detail(x,z)*smooth(cos(t)*4)
  return xyz(x,y,z)
-grid(skin,skull(polar(240)[None,:],L(-11.8,11.65,215)[:,None]),True,True,True)
+if basic:
+ # Full-density skin so the mouth opening exists at every LOD.
+ T=polar(240)[None,:];P=skull(T,L(-11.8,11.65,215)[:,None])
+ # The skin under each lid ring sinks out of the way: only the ring is seen there, in every pose.
+ P[...,1]-=sum(fc.lid_sink(s,P[...,0],P[...,2]) for s in (1,-1))*(cos(T)>0)
+ grid(skin,P,True,True,True,thin=False,drop=fc.mouth_hole(P[...,0],P[...,2],cos(T)>.3))
+else:grid(skin,skull(polar(240)[None,:],L(-11.8,11.65,215)[:,None]),True,True,True)
 def on(x,z,off=.02):return xyz(x,front(x,z)+off,z)
 for s in [-1,1]:
  # nostrils, alar folds
@@ -55,24 +63,59 @@ for s in [-1,1]:
   for j in range(first,len(chunks)):
    chunks[j]=ear_points(chunks[j],recipe)
  # eye surface and eyelids
- def eye(t,f=1):
-  dx=1.49*cos(t)*f;dz=(.494+.071*sin(t))*sin(t)*f+.083*dx-.035*dx*dx+.026
-  return s*(3.12+dx),dz
- def eY(x,z):return 8.39-.342*(s*x-3.12)**2-.29*z*z-.17*(s*x-3.12)
- t=polar(88)[None,:];x,z=eye(t,L(.001,1,16)[:,None]);grid(white,xyz(x,eY(x,z),z),True,False,s==-1)
- for k,ri,ro,bias in [(dark,.55,.63,.015),(iris,.26,.56,.023),(honey,.235,.345,.026),(black,.0001,.27,.04)]:
+ def eye(t,f=1):return fc.eye(s,t,f)
+ def eY(x,z):return fc.eY(s,x,z)
+ t=polar(88)[None,:]
+ def iris_radius(r):
   # Preserve the shared pupil/iris boundary and vary only the outer iris rings.
-  def iris_radius(r):
-   return r*(recipe['pupil_size'] if r<=.27 else recipe['iris_size'])
-  r=L(iris_radius(ri),iris_radius(ro),7)[:,None];x=s*3.08+r*cos(t);z=clip(.085+r*sin(t),-.416+.08*(x*s-3.12),.576+.08*(x*s-3.12));grid(k,xyz(x,eY(x,z)+bias+.03*(1-r),z),True,False,False)
- for dx,dz,rr in [(-.19,.28,.081),(.16,-.17,.03)]:
-  x=s*3.08+dx;z=.06+dz;ball(shine,[x,eY(x,z)+.074,z],[rr,.031,rr],n=12,h=9)
- x,z=eye(t);y=eY(x,z);f=L(0,1,15)[:,None];xx=x+s*.89*f*cos(t);zz=z+f*(.88*sin(t))
- yy=(1-smooth(f))*(y+.028)+smooth(f)*(front(xx,zz)-.055)+.13*sin(pi*f)+.067*g((f-.15)/.15)
- grid(skin,xyz(xx,yy,zz),True,False,s==-1)
- for a,b,k,w in [(0,pi,hair,[.012,.068,.057,.023]),(pi,2*pi,blush,[.019,.038,.021])]:
-  x,z=eye(L(a,b,38));tube(k,xyz(x,eY(x,z)+.067,z),w,n=8)
- t=L(.12,3.08,40);x,z=eye(t);x+=s*.46*cos(t);z+=(.48+1.65*(recipe["lid_crease"]-1))*sin(t);tube(crease,xyz(x,.43*eY(*eye(t))+.57*front(x,z)+.125,z),[.01,.036,.027,.007])
+  return r*(recipe['pupil_size'] if r<=.27 else recipe['iris_size'])
+ rings=[(dark,.55,.63,.015),(iris,.26,.56,.023),(honey,.235,.345,.026),(black,.0001,.27,.04)]
+ shines=[(-.19,.28,.081),(.16,-.17,.03)]
+ if basic:
+  # A real globe: a sphere turning on its own centre (the eye bone). The iris and pupil are concentric
+  # discs on it, so they stay round in every gaze direction and the lids never cut into them; the sclera
+  # runs far under the lids, so no gap opens when the eye turns.
+  c,Rg=fc.globe(s)
+  # The sclera reaches .38 cm past the opening in every direction and then curls back into the head.
+  cap=fc.globe_cap(s,t);f=L(.001,1,30)[:,None]
+  curl=np.concatenate([fc.on_globe(s,f*cap,t),fc.on_globe(s,cap+A([.05,.1])[:,None],t,-A([.15,.5])[:,None])])
+  grid(white,curl,True,False,s==-1)
+  for k,ri,ro,bias in rings:
+   r=L(iris_radius(ri),iris_radius(ro),7)[:,None];grid(k,fc.on_globe(s,r/Rg,t,bias+.03*(1-r)),True,False,s==-1)
+  for dx,dz,rr in shines:
+   ball(shine,fc.on_globe(s,np.hypot(dx,dz-.025)/Rg,np.arctan2(dz-.025,s*dx),.074),[rr,.031,rr],n=12,h=9)
+ else:
+  x,z=eye(t,L(.001,1,16)[:,None]);ball_y=eY(x,z)
+  grid(white,xyz(x,ball_y,z),True,False,s==-1)
+  for k,ri,ro,bias in rings:
+   r=L(iris_radius(ri),iris_radius(ro),7)[:,None];x=s*3.08+r*cos(t);z=clip(.085+r*sin(t),-.416+.08*(x*s-3.12),.576+.08*(x*s-3.12));grid(k,xyz(x,eY(x,z)+bias+.03*(1-r),z),True,False,False)
+  for dx,dz,rr in shines:
+   x=s*3.08+dx;z=.06+dz;ball(shine,[x,eY(x,z)+.074,z],[rr,.031,rr],n=12,h=9)
+ if basic:
+  # Anatomical lids: a margin with thickness, pretarsal skin over the globe, a crease groove and the
+  # orbital fold above it (upper lid only), a flat lower lid with a soft lid-cheek groove, flat corners.
+  # The ring meets the face skin tangentially, so no edge shows where it ends.
+  xx,yy,zz=fc.lid_ring(s,t,front,recipe['lid_crease'])
+  if budget<80000:
+   # Keep the two close rows at the eyelid margin even when the rest is sampled sparsely.
+   nt=22 if budget<24000 else 24
+   cols=np.rint(np.arange(nt)*xx.shape[1]/nt).astype(int)
+   lid=xyz(xx,yy,zz)[[0,1,5,10,15,20]][:,cols]
+   start=geo.meshes[geo.sec,skin][2]
+   geo.FACE.setdefault('lid_edges',[]).extend(range(start,start+len(lid)*nt))
+   grid(skin,lid,True,False,s==-1,resample=False)
+  else:
+   grid(skin,xyz(xx,yy,zz),True,False,s==-1)
+  for a,b,k,w in [(0,pi,lash,[.01,.05,.045,.018]),(pi,2*pi,blush,[.012,.025,.014])]:
+   x,z=eye(L(a,b,38));tube(k,xyz(x,fc.gY(s,x,z)+fc.LID_EDGE-.01,z),w,n=8)
+  # No drawn crease line: the groove in the ring (fc._lid_y) shades the real lid crease.
+ else:
+  x,z=eye(t);y=eY(x,z);f=L(0,1,15)[:,None];xx=x+s*.89*f*cos(t);zz=z+f*(.88*sin(t))
+  yy=(1-smooth(f))*(y+.028)+smooth(f)*(front(xx,zz)-.055)+.13*sin(pi*f)+.067*g((f-.15)/.15)
+  grid(skin,xyz(xx,yy,zz),True,False,s==-1)
+  for a,b,k,w in [(0,pi,hair,[.012,.068,.057,.023]),(pi,2*pi,blush,[.019,.038,.021])]:
+   x,z=eye(L(a,b,38));tube(k,xyz(x,eY(x,z)+.067,z),w,n=8)
+  t=L(.12,3.08,40);x,z=eye(t);x+=s*.46*cos(t);z+=(.48+1.65*(recipe["lid_crease"]-1))*sin(t);tube(crease,xyz(x,.43*eY(*eye(t))+.57*front(x,z)+.125,z),[.01,.036,.027,.007])
  # brows
  t=L(0,1,44)
  def brow(t):
@@ -88,17 +131,55 @@ for s in [-1,1]:
   a=R(0,.98);u=L(a,min(a+.126,1.02),6);x,z=brow(u);z+=brow_scale*R(-.32,.14)*(1-a)+L(-.03,.24*(1-a),6);tube(rng.choice([lock,hair,glint]),on(x,z,.19-.09*a),[.017,.024,.002],n=4,cap=False)
 # lips
 t=L(-1,1,93)[None,:];f=L(0,1,14)[:,None];x=2.57*t
-z=-6.72+.25*t**2+.079*g(t/.19)-.06*g((abs(t)-.45)/.33)+.08*t
+z=fc.seam(t)
 for up in [1,-1]:
  dz=(1-t**2)*(.52+.21*g((abs(t)-.23)/.17) if up==1 else .78)
  zz=z+up*dz*f
  yy=front(x,zz)+(.27*(1-f)+.24*sin(pi*f))*(1-t**2)-.015
  grid(lip if up==1 else rose,xyz(x,yy,zz),False,False,up>0)
-tube(ink,on(x,z,.288*(1-t*t))[0],[.014,.038,.046,.034,.01],n=8)
+if basic:
+ # Two thin lip edges instead of one tube across the seam: each follows its own lip when the jaw opens.
+ for up in (1,-1):tube(ink,on(.94*x,fc.seam(.94*t)+up*.03,.2*(1-t*t))[0],[.01,.02,.022,.018,.006],n=6)
+else:tube(ink,on(x,z,.288*(1-t*t))[0],[.014,.038,.046,.034,.01],n=8)
+if basic:
+ cavity=mat('Boca','2a1012',.7);teeth=mat('Dientes','e9e2cf',.3);lower=mat('Dientes inferiores','f2ebdc',.28);gum=mat('Encía','b4585a',.36);tongue=mat('Lengua','ae5257',.45)
+ behind=[]
+ def inside(p,first=0):
+  # Everything in the mouth stays behind the skin surface: y < front-.2.
+  fr=front(p[...,0],p[...,2]);p[...,1]=np.minimum(p[...,1],fr-.2);behind.append((fr-p[...,1])[first:].min());return p
+ for ap in fc.arches(front,6 if budget>=50000 else 4):
+  up=ap['side']>0
+  # Inner lip (mucosa) from the lip edge back to the vestibule, then gum and palate (or floor).
+  t=ap['t'];x=ap['lip_x'];zs=fc.seam(t);F=front(x,zs)
+  edge=xyz(x,F+.27*(1-t**2)-.015,zs);end=ap['profile'][0]
+  # The inner lip turns towards the vestibule right away, hugging the teeth: no shelf in front of them.
+  f=L(0,1,7)[:,None];mid=edge+xyz(0*x,-.5+0*x,ap['side']*.45+0*x)
+  sheet=(1-f)[...,None]**2*edge+2*(f*(1-f))[...,None]*mid+(f[...,None]**2)*end
+  grid(lip if up else rose,inside(sheet,1),False,False,up)
+  grid(gum,inside(ap['profile']),False,False,not up)
+  for c,r,ang in ap['teeth']:
+   grid(teeth if up else lower,inside(fc.tooth(c,r,ang,ap['side'])),True,True,up)
+ tg=fc.tongue(front)
+ grid(tongue,inside(tg),True,True)
+ grid(cavity,inside(fc.cavity(front)),True,False,True,thin=False)
+ geo.FACE['interior_margin']=float(min(behind))
+ geo.FACE['landmarks']={'Jaw':(A([0,.65,-1.9])+geo.D,A([0,front(0,-10.4),-10.4])+geo.D)}
+ for s,n in [(1,'Left'),(-1,'Right')]:geo.FACE['landmarks'][n+'Eye']=(fc.globe(s)[0]+geo.D,fc.globe(s)[0]+A([0,1.6,0])+geo.D)
 for s in [-1,1]:
  for i in range(min(53,budget//7000)):
   t=R(.18,2.91);x,z=eye(t);u=L(0,1,5);length=R(.18,.38)*(1-t/5)*(1+3.8*(recipe["lash_length"]-1))
-  tube(hair,xyz(x+s*length*.55*u,eY(x,z)+.055+u*length,z+.025+.42*length*u*u),[.018,.012,.003],n=4,cap=False)
+  if not basic:tube(hair,xyz(x+s*length*.55*u,eY(x,z)+.055+u*length,z+.025+.42*length*u*u),[.018,.012,.003],n=4,cap=False)
+ if basic:
+  # Real lash lengths (upper .55-.85 cm, longest in the lateral third; lower .3-.45 cm), rooted on the
+  # anterior lid edge. Own random stream: the rest of the character keeps its random draws.
+  lr=np.random.default_rng(recipe['seed']*7+(s>0));scale=1+3.8*(recipe["lash_length"]-1)
+  for i in range(min(96,budget//2500)):
+   t=lr.uniform(.12,3.02);x,z=eye(t);u=L(0,1,6);lat=smooth((s*(x-s*3.12)+.4)/1.3)
+   length=lr.uniform(.5,.62)*(.85+.4*lat)*scale;sp=lr.uniform(-.06,.06)
+   tube(lash,xyz(x+s*length*(.25+.3*lat)*u+sp*u,fc.gY(s,x,z)+fc.LID_EDGE-.02+u*length*.8,z+.01+.55*length*u*u),[.014,.01,.003],n=4,cap=False)
+  for i in range(min(40,budget//6000)):
+   t=lr.uniform(3.4,6.0);x,z=eye(t);u=L(0,1,5);length=lr.uniform(.28,.42)*scale
+   tube(lash,xyz(x+s*length*.2*u,fc.gY(s,x,z)+fc.LID_EDGE-.03+u*length*.75,z-.01-.4*length*u*u),[.01,.007,.002],n=4,cap=False)
 from scipy.ndimage import gaussian_filter1d
 part('02 Barba y bigote',geo.D,geo.M)
 bt=PC([0,.15,.28,.37,.49,.64,.9,1.13,1.29,1.44,1.51,1.68],[-8,-8.18,-8.77,-8.4,-6.84,-6.03,-5.28,-4.28,-2.48,.32,-.07,-6.37])
@@ -196,7 +277,11 @@ def btn(pos,r=.71,m=I):
  t=polar(29);tube(leather2,close(xyz(.78*r*cos(t),.184,.78*r*sin(t)))@m.T+pos,.046,n=6)
  for s in [-1,1]:tube(thread,xyz([-.14,.14],.21,[s*.14,-s*.14])@m.T+pos,.035,n=6)
 part('04 Cuello')
-loft(skin,[(141,0,0,10,7),(147,0,0,8.2,6.9),(151,-.4,.6,6.29,6.15),(155,-.76,1.33,5.91,5.9),(160,-.94,2.4,6.01,6.3),(163,-1,2.7,5.47,6.24)],80)
+neck=[(141,0,0,10,7),(147,0,0,8.2,6.9),(151,-.4,.6,6.29,6.15),(155,-.76,1.33,5.91,5.9),(160,-.94,2.4,6.01,6.3),(163,-1,2.7,5.47,6.24)]
+# With the face rig the mouth opens: the neck ends under the jaw (inside the face skin), so it never shows
+# inside the mouth or through the cheeks when the jaw drops.
+if basic:neck=neck[:4]+[(157.6,-.9,1.4,5.7,5.3),(158.6,-.95,.9,4.6,4.0)]
+loft(skin,neck,80)
 part('05 Polera')
 tor=PC([88,92,98,103,110,119,126,134,140,144,147,149,151,152],[
 [0,.1,18.2,12.44],[0,.2,17.9,12.1],[0,0,17.2,11.7],[0,.24,16.62,11.56],[0,.42,15.78,11.3],[0,.43,16.65,11.56],[0,0,18.07,12.2],[0,-.24,19.45,13.06],[0,-.49,20.2,11.99],[0,-.84,19.82,10.42],[0,-.61,17.84,8.82],[0,-.22,13.75,7.99],[0,0,8.5,7.53],[0,0,7.64,7.1]])
