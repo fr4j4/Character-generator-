@@ -1,0 +1,115 @@
+{
+ "format": "character-mocap-sources v1",
+ "notes": "Registro de fuentes de captura. tools/mocap_library.py lo usa para crear la carpeta de cada fuente, su FUENTE.md y el README de la biblioteca. uso: motor = se puede usar, modificar y redistribuir lo derivado (con la atribución); proyecto = se puede usar en un video o proyecto propio pero no repartir los archivos (nunca al repo ni al pack); no = no usar.",
+ "sources": {
+  "cmu": {
+   "name": "CMU Graphics Lab Motion Capture Database",
+   "page": "https://mocap.cs.cmu.edu/",
+   "license": "Uso libre: copiar, modificar y redistribuir sin permiso, también en productos comerciales; no revender la base tal cual",
+   "license_url": "https://mocap.cs.cmu.edu/faqs.php",
+   "attribution": "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.",
+   "use": "motor",
+   "format": "asf_amc",
+   "fps": 120,
+   "downloads": [
+    {
+     "url": "http://mocap.cs.cmu.edu/allasfamc.zip",
+     "file": "allasfamc.zip",
+     "note": "base completa (~2600 tomas)"
+    }
+   ],
+   "per_take": {
+    "amc": "http://mocap.cs.cmu.edu/subjects/{subject}/{take}.amc",
+    "asf": "http://mocap.cs.cmu.edu/subjects/{subject}/{subject}.asf"
+   },
+   "contents": "Caminar, correr, saltos, caídas, artes marciales, esgrima simple, acrobacias, gestos, deportes"
+  },
+  "100style": {
+   "name": "100STYLE Dataset (Ian Mason, 2022)",
+   "page": "https://www.ianxmason.com/100style/",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "The 100STYLE Dataset - Ian Mason",
+   "use": "motor",
+   "format": "bvh",
+   "downloads": [],
+   "contents": "Caminar, correr, arrancar, frenar y estar de pie en 100 estilos",
+   "manual": "El zip de BVH está en Zenodo (enlace en la página del dataset). Zenodo a veces da 5xx: bajar con reintentos y curl -C -, dejarlo en original/ y correr add con --from."
+  },
+  "accad": {
+   "name": "ACCAD Open Motion Project (The Ohio State University)",
+   "page": "https://accad.osu.edu/research/motion-lab/system-data",
+   "license": "CC BY 3.0",
+   "license_url": "https://creativecommons.org/licenses/by/3.0/",
+   "attribution": "Motion capture data from the ACCAD Open Motion Project, The Ohio State University (CC BY 3.0)",
+   "use": "motor",
+   "format": "bvh",
+   "downloads": [],
+   "manual": "Los zip de cada conjunto (Male 2 Martial Arts, Female 1 Gestures, etc.) se bajan desde la página; dejarlos en original/ y correr add con --from.",
+   "contents": "Artes marciales (guardias, patadas, puños, giros), gestos, caminar, correr, baile"
+  },
+  "hdm05": {
+   "name": "HDM05 Motion Capture Database (Universität Bonn / MPI)",
+   "page": "https://resources.mpi-inf.mpg.de/HDM05/index.html",
+   "license": "CC BY-SA 3.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+   "attribution": "M. Müller, T. Röder, M. Clausen, B. Eberhardt, B. Krüger, A. Weber: Documentation Mocap Database HDM05, Universität Bonn, 2007 (CC BY-SA 3.0)",
+   "use": "motor",
+   "share_alike": true,
+   "format": "asf_amc",
+   "downloads": [],
+   "manual": "Bajar la parte ASF/AMC desde la página; dejar los archivos en original/ y correr add con --from.",
+   "contents": "Más de 3 h en 70 clases rotuladas: saltos, patadas, puños, lanzar, sentarse, acostarse"
+  },
+  "quaternius-ual1": {
+   "name": "Quaternius Universal Animation Library (Standard)",
+   "page": "https://quaternius.com/packs/universalanimationlibrary.html",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attribution": "Animations by Quaternius (CC0, crédito opcional)",
+   "use": "motor",
+   "format": "glb",
+   "downloads": [
+    {
+     "url": "https://opengameart.org/sites/default/files/universal_animation_librarystandard.zip",
+     "file": "universal_animation_librarystandard.zip"
+    }
+   ],
+   "contents": "46 animaciones hechas a mano (no captura): locomoción, saltos, rodar, golpes recibidos, muerte, espada a una mano, pistola"
+  },
+  "quaternius-ual2": {
+   "name": "Quaternius Universal Animation Library 2 (Standard)",
+   "page": "https://quaternius.com/packs/universalanimationlibrary2.html",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attribution": "Animations by Quaternius (CC0, crédito opcional)",
+   "use": "motor",
+   "format": "glb",
+   "downloads": [
+    {
+     "url": "https://opengameart.org/sites/default/files/universal_animation_library_2standard.zip",
+     "file": "universal_animation_library_2standard.zip"
+    }
+   ],
+   "contents": "43 animaciones hechas a mano: espada a una mano (ataques, bloqueo, embestida), salto ninja, deslizarse, trepar, golpe con retroceso, levantarse del suelo"
+  },
+  "mixamo": {
+   "name": "Adobe Mixamo",
+   "page": "https://www.mixamo.com/",
+   "license": "Términos de Adobe: uso en videos y juegos, también comercial; prohibido repartir los archivos de animación",
+   "license_url": "https://community.adobe.com/questions-696/mixamo-faq-licensing-royalties-ownership-eula-and-tos-589400",
+   "attribution": "",
+   "use": "proyecto",
+   "format": "fbx",
+   "downloads": [],
+   "manual": "Se baja con una cuenta de Adobe. Solo en la máquina del proyecto; nunca al repo, al pack ni a un archivo compartido.",
+   "contents": "Miles de animaciones, con packs de espada a dos manos"
+  }
+ },
+ "rejected": {
+  "sfu": "SFU Motion Capture Database: solo investigación, sin uso comercial (tiene kendo)",
+  "bandai-namco": "Bandai Namco Research Motion Dataset: CC BY-NC-ND (sin uso comercial ni modificaciones)",
+  "lafan1": "Ubisoft LaFAN1: CC BY-NC-ND",
+  "amass": "AMASS: licencia de investigación (cuerpos SMPL)"
+ }
+}

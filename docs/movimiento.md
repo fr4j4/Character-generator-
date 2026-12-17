@@ -52,13 +52,14 @@ Las tomas no van en el repositorio. Se bajan de la fuente con el nombre de archi
 
 ## Fuentes y licencias
 
-Cada clip lleva su fuente, licencia y atribución en `meta`.
+Cada clip lleva su fuente, licencia y atribución en `meta`. Las tomas se guardan en una biblioteca con una carpeta por fuente, su licencia y su manifiesto: ver [mocap_biblioteca.md](mocap_biblioteca.md). El registro completo de fuentes (también ACCAD, HDM05 y Quaternius) está en `presets/mocap_sources.json`.
 
 | Fuente | Licencia | Uso |
 |---|---|---|
 | CMU Graphics Lab Motion Capture Database | Uso libre: se puede copiar, modificar y redistribuir, también dentro de productos comerciales. No se puede revender la base tal cual | Por defecto (sujetos 16, 35 y 104) |
 | 100STYLE (Ian Mason) | CC BY 4.0, con atribución "The 100STYLE Dataset - Ian Mason" | Estilos, tomas largas, transiciones (perfil `100style`) |
-| Mixamo, AMASS, LaFAN1, Bandai Namco | No redistribuibles o no comerciales | No usar |
+| Mixamo | Uso en videos permitido, archivos no redistribuibles | Solo dentro de un proyecto propio, nunca en el repo |
+| AMASS, LaFAN1, Bandai Namco, SFU | No comerciales o solo investigación | No usar |
 
 ## Añadir clips o fuentes
 

@@ -23,9 +23,34 @@ import retarget as RT  # noqa: E402
 import locomotion as L  # noqa: E402
 
 
+_INDEX = {}
+
+
+def resolve_file(entry, root):
+    """Path of a take. `root` is either a plain folder (paths relative to it) or a mocap library
+    (tools/mocap_library.py: has fuentes.json), where the take is looked up by file name inside
+    fuentes/<source>/datos/, whatever subfolders the source uses."""
+    root = Path(root)
+    if not (root / 'fuentes.json').exists():
+        return root / entry['file']
+    sid = entry.get('source', 'cmu')
+    datos = root / 'fuentes' / sid / 'datos'
+    if sid not in _INDEX:
+        idx = {}
+        for p in datos.rglob('*'):
+            if p.is_file():
+                idx.setdefault(p.name, p)
+                idx.setdefault(str(p.relative_to(datos)), p)
+        _INDEX[sid] = idx
+    f = _INDEX[sid].get(entry['file']) or _INDEX[sid].get(Path(entry['file']).name)
+    if f is None:
+        raise FileNotFoundError(f"{entry['file']} no está en {datos} (bajar con tools/mocap_library.py add)")
+    return f
+
+
 def load_source(entry, root):
     fmt = entry.get('format', 'cmu')
-    f = Path(root) / entry['file']
+    f = resolve_file(entry, root)
     if fmt == 'cmu':
         subject = f.name.split('_')[0]
         return mocap.load_asf_amc(f.with_name(subject + '.asf'), f, entry.get('fps', 120)), 'cmu'
@@ -107,7 +132,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--glb', required=True)
     ap.add_argument('--spec', required=True)
-    ap.add_argument('--mocap', required=True, help='carpeta raíz de las tomas (rutas del spec relativas a ella)')
+    ap.add_argument('--mocap', required=True, help='biblioteca de captura (tools/mocap_library.py) o carpeta con las tomas (rutas del spec relativas a ella)')
     ap.add_argument('--out', required=True)
     ap.add_argument('--only', nargs='*', help='ids de clips a hornear')
     ap.add_argument('--fps', type=float, default=60.0)
