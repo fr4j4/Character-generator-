@@ -610,8 +610,8 @@ for grip in ([False,True] if recipe['phone'] else [False]):
     points=[A(q) if n<2 else A(points[1])+(A(q)-points[1])*.83 for n,q in enumerate(points)]
   else:
    points=phone_grip.finger_path(x,z,j,recipe)
-   # Same finger lengths as the free hand: 5 % shorter, and the little finger at about 75 % of the middle one.
-   shrink=.95*(.83 if j==3 else 1)
+   # Shorter fingers like the free hand (5 %); the little finger shrinks less because it wraps the case edge.
+   shrink=.95 if j<3 else .9
    points=[A(q) if n<2 else A(points[1])+(A(q)-points[1])*shrink for n,q in enumerate(points)]
   finger(points,r,[1,0,0])
  if not grip:
