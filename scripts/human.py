@@ -495,6 +495,12 @@ nail=mat('Uñas','dfa58f',.22);moon=mat('Borde ungueal','e1b399',.42);wrinkle=ma
 HAND=dict(palm=recipe['palm_width'],girth=recipe['finger_girth'],knuckle=recipe['knuckle_size'],nail=recipe['nail_length'])
 def finger(points,r,ref,thumb=False):
  p=path(points,51)
+ if not thumb:
+  # The spline is parametrised by control point, not by length, so the joints at samples 5, 22 and 35 used to fall at 42 / 35 / 23 % of the
+  # finger: a middle phalanx far too long. Put them at the proportions of a real finger (proximal 51, middle 29, distal 20 %).
+  arc=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]
+  goal=np.interp(np.arange(51),[0,5,22,35,50],[0,arc[5],arc[5]+.51*(arc[50]-arc[5]),arc[5]+.80*(arc[50]-arc[5]),arc[50]])
+  p=np.stack([np.interp(goal,arc,p[:,k]) for k in range(3)],axis=1)
  # Straight phalanges: the spline only sets the joints, each segment between
  # them is a rigid bone and the bend gathers in a short rounded corner.
  rigid=p.copy()
@@ -587,7 +593,7 @@ for grip in [False]:
  ball(skin,[2.21*pw,-1.11,4.54],[2.38*pw,1.68,3.88],rot(0,22,0),32,24)
  # Index and ring lengths diverge with the 2D:4D ratio; the middle finger keeps its length.
  ratio=recipe['digit_ratio']**.5
- scales=[recipe['finger_length']*ratio,recipe['finger_length'],recipe['finger_length']/ratio,recipe['finger_length']]
+ scales=[f*recipe['finger_length'] for f in (ratio*.95,.95,.95/ratio,.95)]   # base .95: the digits came out 5 % long against the palm
  for j,(x,z,length,r) in enumerate([(3.11,9.72,8.21,1.025),(.99,9.92,8.93,1.032),(-1.17,9.37,8.37,.98),(-3.21,8.73,6.83,.864)]):
   x*=pw
   kn=r*HAND['girth']*HAND['knuckle']
@@ -598,13 +604,8 @@ for grip in [False]:
    points=[[x*.92,.02,z-1.15],[x,.06,z+.45],[x+a*2,-.13-k,z+.27*length],[x+a*3,-k*3.68,z+.51*length],[x+a*4,-.58-k*5.64,z+.73*length],[x+a*4.15,-1.46-k*6.02,z+.88*length],[x+a*4.36,-2.26-k*6.51,z+.96*length]]
    points=[q if i<2 else A(points[1])+(A(q)-points[1])*scales[j] for i,q in enumerate(points)]
    if j==3:
-    # The little finger is shorter than the ring finger in every phalanx, most of all the middle and distal ones.
-    # Without this its chain came out only 9 % shorter than the ring finger's and read as an overlong pinky.
-    base=A(points[1]);knuckle=A(points[3])
-    points=[A(q) for q in points]
-    for i in (2,3):points[i]=base+(points[i]-base)*.93
-    knuckle=points[3]
-    for i in (4,5,6):points[i]=knuckle+(points[i]-knuckle)*.74
+    # A real little finger is about 73 % of the middle one; the bare 2D:4D scales left it at 90 %.
+    points=[A(q) if n<2 else A(points[1])+(A(q)-points[1])*.83 for n,q in enumerate(points)]
   else:
    points=[[x*.93,.04,z-1.41],[x,.07,z],[x+.06,-.59,z+1.86],[x+.1,-1.91,z+3.14],[x+.08,-3.73,z+3.43],[x+.03,-5.31,z+2.4],[x,-5.62,z+.86]]
    if j==3:points=[[a,b*.88,z+(c-z)*.84] for a,b,c in points]
