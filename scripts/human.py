@@ -599,6 +599,14 @@ for grip in ([False,True] if recipe['phone'] else [False]):
    a=[.27,.03,-.15,-.29][j];k=[.22,.31,.42,.52][j]
    points=[[x*.92,.02,z-1.15],[x,.06,z+.45],[x+a*2,-.13-k,z+.27*length],[x+a*3,-k*3.68,z+.51*length],[x+a*4,-.58-k*5.64,z+.73*length],[x+a*4.15,-1.46-k*6.02,z+.88*length],[x+a*4.36,-2.26-k*6.51,z+.96*length]]
    points=[q if i<2 else A(points[1])+(A(q)-points[1])*scales[j] for i,q in enumerate(points)]
+   if j==3:
+    # The little finger is shorter than the ring finger in every phalanx, most of all the middle and distal ones.
+    # Without this its chain came out only 9 % shorter than the ring finger's and read as an overlong pinky.
+    base=A(points[1]);knuckle=A(points[3])
+    points=[A(q) for q in points]
+    for i in (2,3):points[i]=base+(points[i]-base)*.93
+    knuckle=points[3]
+    for i in (4,5,6):points[i]=knuckle+(points[i]-knuckle)*.74
   else:
    points=phone_grip.finger_path(x,z,j,recipe)
   finger(points,r,[1,0,0])
