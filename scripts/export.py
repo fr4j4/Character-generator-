@@ -3,6 +3,7 @@ from pathlib import Path
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import rig
+import portrait,groom
 import face as fc
 from anatomy import design_height
 from options import compact_pleats
@@ -12,7 +13,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene
 sc.render.engine='CYCLES';sc.cycles.samples=int(os.getenv('SAMPLES','5'));sc.cycles.use_denoising=False;sc.cycles.max_bounces=4;sc.cycles.diffuse_bounces=2;sc.cycles.glossy_bounces=2
 sc.render.resolution_percentage=100;sc.render.image_settings.file_format='PNG';sc.view_settings.view_transform='AgX';sc.view_settings.look='AgX - Medium High Contrast';sc.view_settings.exposure=-.16
-world=bpy.data.worlds.new('Luz ambiental');sc.world=world;world.use_nodes=True;world.node_tree.nodes.get('Background').inputs[0].default_value=(.49,.55,.67,1);world.node_tree.nodes.get('Background').inputs[1].default_value=.37
+world=bpy.data.worlds.new('Luz ambiental');sc.world=world;world.use_nodes=True;world.node_tree.nodes.get('Background').inputs[0].default_value=(.40,.52,.65,1);world.node_tree.nodes.get('Background').inputs[1].default_value=.26
 def color(hex):return [((int(hex[i:i+2],16)/255+.055)/1.055)**2.4 for i in [0,2,4]]+[1]
 def make(k,c,r,met,bump):
  m=bpy.data.materials.new(k);m.diffuse_color=color(c);m.use_nodes=True;nodes=m.node_tree.nodes;link=m.node_tree.links.new;bs=nodes.get('Principled BSDF')
@@ -24,14 +25,24 @@ def make(k,c,r,met,bump):
  if k in ("Dientes","Dientes inferiores"):bs.inputs['Emission Color'].default_value=color(c);bs.inputs['Emission Strength'].default_value=.22 if k=='Dientes inferiores' else .08
  if k=="Reflejo":bs.inputs['Emission Color'].default_value=color(c);bs.inputs['Emission Strength'].default_value=1.6
  if bump:
-  tex=nodes.new('ShaderNodeTexNoise');tex.location=(-600,-200);tex.inputs['Scale'].default_value=1450 if bump<.2 else 950;tex.inputs['Detail'].default_value=3
-  uv=nodes.new('ShaderNodeTexCoord');uv.location=(-850,-200);link(uv.outputs['Object'],tex.inputs[0])
+  tex=nodes.new('ShaderNodeTexNoise');tex.location=(-600,-200);tex.inputs['Scale'].default_value=185 if k in ('Piel','Pómulo') else (1450 if bump<.2 else 950);tex.inputs['Detail'].default_value=3
+  uv=nodes.new('ShaderNodeTexCoord');uv.location=(-850,-200);link(uv.outputs['Generated'] if k in ('Piel','Pómulo') else uv.outputs['Object'],tex.inputs[0])
   b=nodes.new('ShaderNodeBump');b.location=(-240,-230);b.inputs['Distance'].default_value=.00028;b.inputs['Strength'].default_value=bump;link(tex.outputs['Fac'],b.inputs['Height']);link(b.outputs[0],bs.inputs['Normal'])
  return m
 
 cap=int(args[1]);demo=bool(int(args[2]));sc.cycles.samples=int(args[3])
 with gzip.open('data.gz','rt') as file:recipe,mats,objs,hand,uv,face=json.load(file)
+natural=recipe.get('finish')=='natural'
+sc['acabado_natural']=natural
 mt={k:make(k,*v) for k,v in mats.items()}
+if natural:
+ for key in ('Pupila','Menisco'):
+  bs=mt[key].node_tree.nodes.get('Principled BSDF')
+  bs.inputs['Coat Weight'].default_value=.66
+  bs.inputs['Coat Roughness'].default_value=.067
+  bs.inputs['Roughness'].default_value=.16
+  bs.inputs['Coat IOR'].default_value=1.38
+cards=groom.bind(mt)
 if uv:
  atlas=bpy.data.images.load(os.path.abspath('atlas.png'));atlas.pack()
  material=make('Atlas','ffffff',.66,0,0);mt['Atlas']=material
@@ -68,6 +79,9 @@ for s,k,v,f in objs:
  mesh=bpy.data.meshes.new(s+' · '+k)
  mesh.from_pydata((np.array(v)*scale).tolist(),[],f);mesh.flip_normals();mesh.update()
  mesh.materials.append(mt[k]);ob=bpy.data.objects.new(mesh.name,mesh);coll.objects.link(ob)
+ if k in cards:
+  layer=mesh.uv_layers.new(name='UVMap')
+  for loop in mesh.loops:layer.data[loop.index].uv=cards[k][loop.vertex_index]
  if s in uv:
   layer=mesh.uv_layers.new(name='UVMap')
   for loop in mesh.loops:layer.data[loop.index].uv=uv[s][loop.vertex_index]
@@ -85,6 +99,7 @@ for s,k,v,f in objs:
   bx,lo,hi=2.6,-1.6,2.2
   for n in (('LeftEye','RightEye') if cap>=80000 else ()):
    d=vv-np.array(face['bones'][n][0]);ring|=set(np.flatnonzero((abs(d[:,0])<bx)&(d[:,2]>lo)&(d[:,2]<hi)&(d[:,1]>-2)).tolist())
+  ring.update(face.get('lid_edges',()))
   ob.vertex_groups.new(name='protect').add(sorted(ring),1.,'REPLACE')
  if s.startswith('10') and k=='Piel':
   select(ob)
@@ -99,6 +114,9 @@ reports={}
 if recipe.get('assets'):
  import asset_fit
  reports,refs=asset_fit.attach(parts,root,scale,make)
+if 'nedo' in recipe:
+ import drape
+ drape_report=drape.run(parts,scale[2],recipe['nedo'],args[5])
 # Allocate more faces to facial landmarks and articulated regions than to small trim.
 counts=np.array([tri(ob) for ob,s,k in parts])
 priorities=np.array([{'01':1.7,'02':.7,'03':.73,'04':.5,'05':.75,'06':1.04,'07':1.15,'08':.62,'09':1.1,'10':.44 if k=='Piel' else .36,'11':.38,'AC':1.12}[s[:2]] for ob,s,k in parts])
@@ -113,9 +131,12 @@ if cap<32000:
   if s=='06 Bomber' and k=='Vista':priorities[i]=2.8
   if s=='07 Falda' and k=='Chino':priorities[i]=2.6
 # Reserve the exact panel cost before allocating the remaining triangles.
-fixed=np.array([compact_pleats(recipe,cap) and s=='07 Falda' and k=='Chino'
+fixed=np.array([k in cards or (recipe.get('finish')=='natural' and k=='Pestañas') or compact_pleats(recipe,cap) and s=='07 Falda' and k=='Chino'
                 for _,s,k in parts])
 for i,(ob,s,k) in enumerate(parts):
+ if face and s=='01 Rostro' and k=='Piel' and face.get('lid_edges'):
+  # Offset the cost of the fixed lid rings so the rest of the face can still deform.
+  priorities[i]*=1+4000/cap
  # The unthinned face skin must not take budget from the rest of the character.
  if face and s+'|'+k in face.get('equivalent',{}):priorities[i]*=face['equivalent'][s+'|'+k]/counts[i]
 if sum(counts)>cap:
@@ -164,6 +185,7 @@ def face_setup(ob,s,k):
 rig.seat_phone(parts,scale,recipe)
 bones=rig.skeleton(hand['joints'],recipe,face)
 arm=rig.rig_scene(root,bones,scale)
+if 'nedo' in recipe:drape.clear_layers(parts,scale[2],drape_report)
 extra_weights=asset_fit.transfer(parts,scale,bones,refs) if reports else {}
 for ob,s,k in parts:
  ob.data.validate(verbose=False)
@@ -190,15 +212,30 @@ skeleton=dict(scale=scale.tolist(),bones={n:[h.tolist(),t.tolist(),p] for n,(h,t
  frames={n:dict(flex_axis=v['flex_axis'].tolist(),abd_axis=v['abd_axis'].tolist(),rest_flex=float(v['rest_flex']),rest_abd=float(v['rest_abd'])) for n,v in frames.items()})
 Path('skeleton.json').write_text(json.dumps(skeleton))
 bpy.context.view_layer.update()
+mobile=recipe.get('phone_action') in ('read','browse')
+if mobile:
+ import mobile_motion
+ motion=mobile_motion.animate(arm,bones,scale,parts,recipe,recipe['phone_action'])
+ Path('mobile.json').write_text(json.dumps(motion))
+if 'nedo' in recipe:drape.audit(parts,drape_report,demo,scale[2])
 if reports:asset_fit.inspect_fit(parts,reports,demo)
+portrait.paint(parts,recipe['seed'],natural)
 bpy.ops.export_scene.gltf(filepath=os.path.abspath(fn+'.glb'),export_format='GLB',export_yup=True,export_materials='EXPORT',export_skins=True,export_morph=True,export_animations=demo or bool(clips),export_def_bones=False,export_animation_mode='ACTIONS')
 import joints
 arm['joint_limits']=json.dumps(joints.table(joints.from_glb(skeleton,fn+'.glb',recipe['joint_laxity']),recipe['joint_laxity']),separators=(',',':'))
+portrait.fibers(parts)
 studio=bpy.data.collections.new('Estudio');sc.collection.children.link(studio)
 def aim(ob,t):ob.rotation_euler=(Vector(t)-ob.location).to_track_quat('-Z','Y').to_euler()
 def light(name,loc,energy,sz,col):
  a=bpy.data.lights.new(name,'AREA');a.energy=energy;a.shape='DISK';a.size=sz;a.color=col;o=bpy.data.objects.new(name,a);studio.objects.link(o);o.location=loc;aim(o,(0,0,1.28))
-light('Ventana',(-2.4,-2.35,3.87),213,2.1,(1,.86,.74));light('Rebote',(2.1,-2.1,2.3),66,2,(.77,.87,1));light('Contorno',(1.6,1.25,3.2),310,1.55,(1,.86,.7))
+if natural:
+ # Broad key camera-left, gentle fill and a warm backlight grazing the hair.
+ light('Ventana',(-2.48,-1.75,3.32),218,2.38,(1,.924,.875))
+ light('Rebote',(1.44,-2.1,1.76),38,2.6,(.72,.84,1))
+ light('Contorno',(1.26,1.46,2.67),174,1.55,(1,.83,.69))
+ light('Reflejo ocular',(.36,-2.38,2.28),10,.48,(.9,.96,1))
+else:
+ light('Ventana',(-2.6,-2.1,3.35),252,2.55,(1,.91,.84));light('Rebote',(1.6,-2.35,2.0),46,2.6,(.70,.83,1));light('Contorno',(1.65,1.0,2.75),165,1.4,(1,.85,.72))
 ca=bpy.data.cameras.new('Retrato');cam=bpy.data.objects.new('Cámara',ca);studio.objects.link(cam);sc.camera=cam;ca.type='ORTHO'
 bpy.ops.mesh.primitive_plane_add(size=200);plane=bpy.context.object;plane.name='Fondo';plane.data.materials.append(make('Estudio','b4b6b3',.84,0,0));sc.collection.objects.unlink(plane);studio.objects.link(plane)
 def shot(x,y,z,a,b,size,w,h):
@@ -206,6 +243,12 @@ def shot(x,y,z,a,b,size,w,h):
 
 def view(angle):
  shot(0,0,height*50,angle,4,height*116,800,1000)
+if natural:
+ # Keep full-body orthographic views for QA and an editable portrait camera in the studio.
+ portrait_cam=cam.copy();portrait_cam.data=ca.copy();studio.objects.link(portrait_cam)
+ portrait_cam.name='Retrato 78 mm'
+ target=Vector((0,-.035,164*scale[2]))
+ portrait.place_camera(portrait_cam,target,18,.435*height/1.8,.062)
 view(-12)
 for a in bpy.context.screen.areas:
  if a.type=='VIEW_3D':
@@ -213,13 +256,18 @@ for a in bpy.context.screen.areas:
 studio.hide_viewport=True
 bpy.context.view_layer.objects.active=arm;arm.select_set(True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(fn+'.blend'),compress=True)
-for suffix,angle,frame in [('frente',-12,1),('espalda',154,1)]+([('prueba',18,25)] if demo else []):
+for suffix,angle,frame in [('frente',-12,1),('espalda',154,1)]+([('prueba',18,71 if mobile else 25)] if demo else []):
  sc.frame_set(frame);view(angle);sc.render.filepath=os.path.abspath(fn+'-'+suffix+'.png')
  bpy.ops.render.render(write_still=True)
 if len(args)>4 and int(args[4]):
  # Use fixed design landmarks so portraits of different variants can be compared.
  sc.frame_set(1)
  for suffix,angle in [('rostro',0),('tres-cuartos',32)]:
-  shot(0,0,165.5*scale[2]*100,angle,0,37*scale[2]*100,640,720)
+  if natural:
+   plane.visible_camera=False
+   sc.camera=portrait_cam
+   portrait.place_camera(portrait_cam,target,angle if angle else 12,.45*height/1.8,.062)
+   sc.render.resolution_x=640;sc.render.resolution_y=720
+  else:shot(0,0,165.5*scale[2]*100,angle,0,37*scale[2]*100,640,720)
   sc.render.filepath=os.path.abspath(fn+'-'+suffix+'.png')
   bpy.ops.render.render(write_still=True)

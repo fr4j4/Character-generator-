@@ -30,7 +30,7 @@ def measure_rest(joints, stature, phone=False):
  return {k:round(float(v),2) for k,v in dict(upper_arm=upper,forearm=lower,thigh=thigh,
          shin=shin,hip_height=joints['Hips'][1],wrist_height=joints['LeftHand'][1]).items()}
 
-def verify(path,cap,demo,items=None,level=None,clips=()):
+def verify(path,cap,demo,items=None,level=None,clips=(),phone_action=None):
  raw=path.read_bytes()
  magic,ver,size,n,kind=struct.unpack_from('<4s4I',raw)
  if (magic,ver,size,kind)!=(b'glTF',2,len(raw),0x4E4F534A):raise ValueError('Cabecera GLB')
@@ -44,7 +44,7 @@ def verify(path,cap,demo,items=None,level=None,clips=()):
   if not ok:raise ValueError(path.name+' '+msg)
  check(not any('uri' in r for field in ['buffers','images'] for r in doc.get(field,[])),'recurso externo')
  parents={j:i for i,node in enumerate(nodes) for j in node.get('children',[])}
- external={};atlas_sources=set()
+ external={};atlas_sources=set();groom_sources=set();skin_sources=set()
  accessories={};anchors={};stature=0;soles=[]
  total=0;hierarchy={};influenced=set();maxerr=0;vertices=0;morphs={}
  for node in nodes:
@@ -78,6 +78,19 @@ def verify(path,cap,demo,items=None,level=None,clips=()):
    elif not node['name'].startswith('ACC/'):
     stature=max(stature,float(v[:,1].max())*100)
    if node['name'].startswith(('08 ','EXT/shoes/')):soles.append(v)
+   if node['name'] in ('01 Rostro · Piel','01 Rostro · Labio','01 Rostro · Bermellón'):
+    mat=doc['materials'][p['material']]
+    if 'normalTexture' in mat:
+     check('TEXCOORD_0' in at and np.isfinite(acc(at['TEXCOORD_0'])).all(),'UV de piel')
+     for tex in (mat['normalTexture'],mat['pbrMetallicRoughness']['metallicRoughnessTexture']):
+      skin_sources.add(doc['textures'][tex['index']]['source'])
+   if node['name'] in ('01 Rostro · Cejas','02 Barba y bigote · Vello de barba','03 Cabello · Hebras'):
+    hair=doc['materials'][p['material']]
+    texture=hair['pbrMetallicRoughness'].get('baseColorTexture')
+    check(texture is not None and hair.get('alphaMode') in ('BLEND','MASK') and hair.get('doubleSided'),'material de vello')
+    groom_sources.add(doc['textures'][texture['index']]['source'])
+    coords=acc(at['TEXCOORD_0'])
+    check(len(coords)==len(v) and np.isfinite(coords).all() and coords.min()>=0 and coords.max()<=1,'UV de vello')
    if node['name'].startswith('ACC/'):
     _,item,bone,area=node['name'].split('/',3)
     used={nodes[joints[k]]['name'] for k in np.unique(j[w>0])}
@@ -95,6 +108,7 @@ def verify(path,cap,demo,items=None,level=None,clips=()):
      check('bufferView' in img and mat.get('alphaMode') in ('BLEND','MASK'),'textura incompleta')
     else:check(tex is None,'geometría de alta esperada')
    maxerr=max(maxerr,float(err));total+=len(ix)//3;vertices+=len(v)
+ check(len(groom_sources)<=1 and not groom_sources.intersection(atlas_sources),'atlas de vello')
  check(0<total<=cap,'presupuesto excedido '+str(total))
  face_bones=('Jaw','LeftEye','RightEye');rigged=any(b in hierarchy for b in face_bones)
  check(len(hierarchy)==(56 if rigged else 53) and hierarchy.get('Hips')=='Root' and hierarchy.get('Head')=='Neck','jerarquía')
@@ -113,8 +127,12 @@ def verify(path,cap,demo,items=None,level=None,clips=()):
  moving=set()
  names={a.get('name') for a in doc.get('animations',[])}
  expected={'pose_'+c for c in clips}|({'Prueba_movimiento'} if demo else set())
+ mobile={'read':'Leer_telefono','browse':'Usar_telefono'}.get(phone_action)
+ if mobile:expected.add(mobile)
  check(names==expected,'clips distintos de lo pedido '+str(sorted(names)))
  for animation in doc.get('animations',[]):
+  # The phone action has its own channel and duration checks in mobile_motion.
+  if mobile and animation.get('name')==mobile:continue
   if animation.get('name')!='Prueba_movimiento':
    targets={nodes[ch['target']['node']]['name'] for ch in animation['channels']}
    check({'LeftIndexProximal','RightIndexProximal','LeftHand','RightThumbDistal'}<=targets,'clip de mano incompleto '+animation['name'])
@@ -128,7 +146,7 @@ def verify(path,cap,demo,items=None,level=None,clips=()):
  if items is not None:
   check(set(items)==set(accessories),'accesorios distintos de la receta')
   if items and level!='high':
-   check(len(atlas_sources)==1 and (external or len(doc.get('images',[]))==1),'debe haber un solo atlas')
+   check(len(atlas_sources)==1 and (external or len(doc.get('images',[]))==1+len(groom_sources)+len(skin_sources)),'debe haber un solo atlas')
    view=doc['bufferViews'][doc['images'][next(iter(atlas_sources))]['bufferView']]
    start=28+n+view.get('byteOffset',0)
    image=raw[start:start+view['byteLength']]

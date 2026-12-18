@@ -101,18 +101,8 @@ def make(recipe):
                 ball(mint,[x+1.65*d,6.4+s*4.6,57.67],[1.23,.15,3.24],rot(0,d*29,0))
     if recipe['phone']:
         group('phone','LeftHand','mobile')
-        from grip import phone_pose
-        origin,m=phone_pose(recipe)
-        def pt(x,y,z):return origin+m@A([x,y,z])
-        box(steel,origin,[3.64,.51,7.56],.21,m)
-        box(glass,pt(0,.46,0),[3.54,.13,7.44],.22,m)
-        box(trim,pt(0,-.46,0),[3.52,.14,7.37],.26,m)
-        box(ink,pt(-1.64,.62,5.53),[1.51,.19,1.47],.36,m)
-        for x,z in [(-2.25,6.1),(-1.03,4.9),(-2.25,4.9)]:
-            ball(steel,pt(x,.81,z),[.52,.14,.52],m,n=16,h=10)
-            ball(ink,pt(x,.94,z),[.37,.12,.37],m,n=16,h=10)
-        ball(ecru,pt(-1.03,.81,6.1),[.26,.16,.26],m)
-        box(ecru,pt(0,-.65,-6.91),[1,.043,.1],.5,m)
+        from smartphone import build
+        build(recipe)
     if recipe['jewelry']:
         for s in [-1,1]:
             group('jewelry','Head','ear'+str(s))

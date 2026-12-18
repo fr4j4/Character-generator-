@@ -123,3 +123,49 @@ class BakedPoses(TestCase):
                 other = axes['Right'+name[4:]]
                 self.assertAlmostEqual(axes[name]['rest_flex'], other['rest_flex'], 1, name)
                 self.assertAlmostEqual(axes[name]['rest_abd'], other['rest_abd'], 1, name)
+
+
+@skipUnless(shutil.which('blender'), 'Requiere Blender')
+class PhoneWithGestures(TestCase):
+    def test_free_hand_and_phone_actions(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            poses = folder/'gesto.json'
+            out = folder/'out'
+            command = [sys.executable, '-B', str(ROOT/'scripts/create.py'), '--out', str(out),
+                       '--preset', 'ana', '--triangles', '25000', '--samples', '2',
+                       '--smartphone', 'standard', '--phone-action', 'browse',
+                       '--poses', str(poses), '--strict']
+            poses.write_text(json.dumps({'clips': {'gesto': {'keys': [
+                {'frame': 1, 'both': 'fist'}]}}}))
+            bad = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertIn('mano izquierda', bad.stderr)
+            poses.write_text(json.dumps({'clips': {'gesto': {'keys': [
+                {'frame': 1, 'right': 'open', 'left': 'rest'},
+                {'frame': 14, 'right': 'point'}]}}}))
+            subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
+            report = json.loads((out/'Ana-control.json').read_text())[0]
+            self.assertEqual(set(report['clips']), {'pose_gesto', 'Usar_telefono', 'Prueba_movimiento'})
+            self.assertEqual(len(report['hierarchy']), 53)
+            self.assertEqual(set(report['hands']['contacts']['gesto@14']), {'right'})
+            subprocess.run(['blender', '-b', str(out/'Ana-25000.blend'), '--disable-autoexec',
+                            '-t', '3', '--python-exit-code', '1',
+                            '-P', str(ROOT/'tests/check_phone_action.py')], check=True,
+                           stdout=subprocess.DEVNULL)
+
+
+@skipUnless(shutil.which('bash'), 'Requiere bash')
+class OutputSafety(TestCase):
+    def test_preserve_existing_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for name in ['modelo', 'frames', 'catalog']:
+                (folder/name).mkdir()
+                (folder/name/'keep').write_text('ok')
+            for script,args in [('hand_scenes',['catalog']),('hand_scenes',['otro']),('hand_video',[])]:
+                result = subprocess.run(['bash', str(ROOT/'tools'/(script+'.sh')), *args, tmp],
+                                        capture_output=True, timeout=5)
+                self.assertNotEqual(result.returncode, 0)
+                for name in ['modelo', 'frames', 'catalog']:
+                    self.assertEqual((folder/name/'keep').read_text(),'ok')

@@ -13,6 +13,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'scripts'))
 import face
+import face_clip
+import lipsync
 import geometry
 from create import DEFAULT, PRESETS
 from verify import verify
@@ -38,7 +40,7 @@ class Neutral(unittest.TestCase):
         expected = {('mateo', 30000): '6ce03e1bad619b22', ('ana', 30000): '6bf980a83b16bcc4',
                     ('tomas', 80000): '2c31f7b1c5baaf6b'}
         for (preset, limit), value in expected.items():
-            self.assertEqual(digest(surfaces(preset, limit)), value, preset)
+            self.assertEqual(digest(surfaces(preset, limit, finish='classic')), value, preset)
         self.assertEqual(DEFAULT['face_rig'], 'none')
         self.assertEqual(geometry.FACE, {})
 
@@ -61,7 +63,7 @@ class Neutral(unittest.TestCase):
         neck = lambda items: next(v for s, k, v, _ in items if s.startswith('04'))
         self.assertLess(neck(basic)[:, 2].max(), 159)
         names = {(s, k) for s, k, _, _ in basic}-{(s, k) for s, k, _, _ in none}
-        self.assertEqual(names, {('01 Rostro', k) for k in (*face.MOUTH_INNER, 'Pestañas')})
+        self.assertEqual(names, {('01 Rostro', k) for k in face.MOUTH_INNER})
 
 
 class Basic(unittest.TestCase):
@@ -229,8 +231,60 @@ class Expressions(unittest.TestCase):
         self.assertEqual(json.loads(out)['values']['mouthSmileLeft'], .35)
 
 
+@unittest.skipUnless(shutil.which('bash'), 'requiere bash')
+class Outputs(unittest.TestCase):
+    def test_protect_existing_renders(self):
+        for script, path in [('face_talk', 'modelo'), ('face_review', 'video')]:
+            with self.subTest(script=script), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp)/path
+                folder.mkdir()
+                original = folder/'anterior.txt'
+                original.write_text('conservar')
+                result = subprocess.run(['bash', str(ROOT/'tools'/f'{script}.sh'), tmp, 'voz', 'palabras'],
+                                        capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('Ya existe', result.stderr)
+                self.assertEqual(original.read_text(), 'conservar')
+
+
 @unittest.skipUnless(shutil.which('blender'), 'requiere Blender en PATH')
 class Character(unittest.TestCase):
+    def check_godot(self, glb, bones, shapes, *args):
+        if not shutil.which('godot'):
+            return
+        (glb.parent/'project.godot').write_text('config_version=5\n')
+        result = subprocess.run(['godot', '--headless', '--path', str(glb.parent), '--script',
+                                 str(ROOT/'scripts/check_godot.gd'), '--', str(glb), '--portrait', *args],
+                                check=True, capture_output=True, text=True, timeout=60)
+        self.assertIn(f'{bones} bones, {shapes} facial shapes', result.stdout)
+
+    def inspect_face(self, blend):
+        out = subprocess.run(['blender', '-b', str(blend), '--disable-autoexec', '--python-exit-code', '1',
+                              '-P', str(ROOT/'tests/check_face.py')], check=True, capture_output=True, text=True)
+        return json.loads(out.stdout.split('FACECHECK ')[1].splitlines()[0])
+
+    def test_low_detail_blink_with_phone_and_hand_clip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run([sys.executable, '-B', str(ROOT/'scripts/create.py'), '--out', tmp, '--preset', 'tomas',
+                            '--triangles', '18000', '--samples', '2', '--face-rig', 'basic', '--smartphone', 'pro',
+                            '--phone-action', 'browse', '--poses', str(ROOT/'examples/Manos/showcase.json')],
+                           check=True, capture_output=True)
+            info = self.inspect_face(next(Path(tmp).glob('*.blend')))
+            original = next(Path(tmp).glob('*.glb'))
+            self.check_godot(original, 56, 31)
+            track = dict(fps=48, frames=lipsync.track([dict(text='Mapa.', start=.1, end=.6)], fps=48))
+            animated = Path(tmp)/'animado.glb'
+            data = face_clip.bake(original.read_bytes(), track)
+            animated.write_bytes(data)
+            self.check_godot(animated, 56, 31, '--speech', '--demo')
+            with self.assertRaisesRegex(ValueError, 'ya tiene'):
+                face_clip.bake(data, track)
+            with self.assertRaises(ValueError):
+                face_clip.bake(original.read_bytes(), dict(fps=0, frames=[]))
+        self.assertGreaterEqual(info['closed_checked'], 4)
+        self.assertEqual(info['eyes_visible_when_closed'], {})
+        self.assertEqual(info['eyes_poking'], [])
+
     def test_basic_character(self):
         with tempfile.TemporaryDirectory() as tmp:
             subprocess.run([sys.executable, '-B', str(ROOT/'scripts/create.py'), '--out', tmp, '--triangles', '30000',
@@ -241,10 +295,9 @@ class Character(unittest.TestCase):
             self.assertEqual(report['face']['morphs'], list(face.MORPHS))
             glb = next(Path(tmp).glob('*.glb'))
             self.assertEqual(len(verify(glb, 30000, False, None, 'medium')['hierarchy']), 56)
+            self.check_godot(glb, 56, 31)
             blend = next(Path(tmp).glob('*.blend'))
-            out = subprocess.run(['blender', '-b', str(blend), '--python-exit-code', '1', '-P', str(ROOT/'tests/check_face.py')],
-                                 check=True, capture_output=True, text=True).stdout
-            info = json.loads(out.split('FACECHECK ')[1].splitlines()[0])
+            info = self.inspect_face(blend)
         self.assertEqual(info['bones'], 56)
         self.assertEqual(info['parents'], dict.fromkeys(face.BONES, 'Head'))
         self.assertEqual(info['morphs'], list(face.MORPHS))
@@ -266,6 +319,10 @@ class Character(unittest.TestCase):
             subprocess.run([sys.executable, '-B', str(ROOT/'scripts/create.py'), '--out', tmp, '--triangles', '10000', '--samples', '2'],
                            check=True, capture_output=True)
             report = json.loads(next(Path(tmp).glob('*-control.json')).read_text())[0]
+            glb = next(Path(tmp).glob('*.glb'))
+            self.check_godot(glb, 53, 0)
+            with self.assertRaisesRegex(ValueError, 'face-rig'):
+                face_clip.bake(glb.read_bytes(), dict(fps=24, frames=lipsync.track([], duration=.1)))
         self.assertEqual(len(report['hierarchy']), 53)
         self.assertEqual(report['face'], {'rig': 'none', 'bones': [], 'morphs': []})
 

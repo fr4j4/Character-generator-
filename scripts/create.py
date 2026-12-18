@@ -2,6 +2,8 @@
 import argparse, json, tempfile, subprocess, os, shutil, re, sys
 from pathlib import Path
 sys.dont_write_bytecode=True
+import fabric
+from smartphone import MODELS
 from controls import CONTROLS, validate, describe
 from faces import PROFILES
 from face import BONES as FACE_BONES
@@ -9,7 +11,7 @@ from options import ITEMS,LEVELS,level,selected,GARMENTS,OUTFITS
 ROOT=Path(__file__).resolve().parent
 FACE_RIGS=('none','basic')
 DEFAULT=dict(name='Mateo',sex='male',detail='auto',seed=42,cut='swept',
-             face_shape='oval',
+             face_shape='oval',finish='natural',
              beard=True,watch=True,cap=False,backpack=False,purse=False,bag=False,phone=False,jewelry=False,skin='c48260',hair='251a19',eyes='6b492e',
              shirt='245051',tee='eddfc6',pants='966042',face_rig='none',triangles=[80000])
 DEFAULT.update({k:v[0] for k,v in GARMENTS.items()})
@@ -43,7 +45,7 @@ def recipe(args):
  c={**DEFAULT,**PRESETS[args.preset]}
  if args.base:
   new=json.loads(Path(args.base).read_text())
-  if not isinstance(new,dict) or set(new)-set(DEFAULT)-{'assets'}:raise ValueError('Usar una receta .json creada por este generador')
+  if not isinstance(new,dict) or set(new)-set(DEFAULT)-{'assets','nedo','smartphone','case_color','phone_action'}:raise ValueError('Usar una receta .json creada por este generador')
   c.update(new)
  if args.sex and args.sex!=c['sex']:
   if args.sex=='female':
@@ -68,9 +70,30 @@ def recipe(args):
  if getattr(args,'assets',None) or 'assets' in c:
   from assets import configure
   configure(c,getattr(args,'assets',None),args.base)
+ action=getattr(args,'phone_action',None)
+ if action or getattr(args,'smartphone',None) or getattr(args,'case_color',None):
+  if args.phone is False:raise ValueError('No combinar --no-phone con un modelo, acción o color de teléfono')
+  c['phone']=True
+ if c['phone']:
+  c['smartphone']=getattr(args,'smartphone',None) or c.get('smartphone','standard')
+  if c['smartphone'] not in MODELS:raise ValueError('Modelo de teléfono no válido')
+  if action or 'phone_action' in c or getattr(args,'demo',False):
+   mode=action or c.get('phone_action','read' if c['bag'] else 'browse')
+   if mode not in ('read','browse','hold'):raise ValueError('Acción de teléfono no válida')
+   c['phone_action']=mode
+  if getattr(args,'case_color',None):c['case_color']=args.case_color
+  if 'case_color' in c:
+   if not isinstance(c['case_color'],str) or not re.fullmatch('#?[a-fA-F0-9]{6}',c['case_color']):raise ValueError('Usa RRGGBB para --case-color')
+   c['case_color']=c['case_color'].lstrip('#').lower()
+ else:
+  c.pop('smartphone',None)
+  c.pop('case_color',None)
+  c.pop('phone_action',None)
+ fabric.configure(c,args)
  validate(c)
  if type(c['seed'])!=int or not 0<=c['seed']<=2**32-1:raise ValueError('Semilla fuera de rango')
  if c['face_shape'] not in PROFILES:raise ValueError('Usar una forma de rostro válida: '+', '.join(PROFILES))
+ if c['finish'] not in ('classic','natural'):raise ValueError('Acabado inválido')
  if c['face_rig'] not in FACE_RIGS:raise ValueError('face_rig debe ser uno de '+', '.join(FACE_RIGS))
  if c['sex'] not in ('female','male') or c['detail'] not in LEVELS:raise ValueError('Revisar sex o detail')
  if type(c['seed'])!=int or c['cut'] not in ['swept','short','bald','ponytail'] or any(type(c[k])!=bool for k in ('beard',*ITEMS)):raise ValueError('Revisar seed, cut, beard y accesorios')
@@ -82,6 +105,13 @@ def main():
  ap.add_argument('--list-controls',action='store_true',help='Mostrar los controles anatómicos y sus límites')
  ap.add_argument('--list-outfits',action='store_true',help='Mostrar conjuntos y cortes')
  ap.add_argument('--outfit',choices=OUTFITS,help='Aplicar el conjunto antes de las prendas y colores individuales')
+ ap.add_argument('--phone-action',choices=('read','browse','hold'),help='Leer, deslizar y tocar con el pulgar o solo sostener el teléfono')
+ ap.add_argument('--smartphone',choices=MODELS,help='Modelo de teléfono en la mano izquierda')
+ ap.add_argument('--case-color',help='Color de la funda RRGGBB')
+ ap.add_argument('--nedo',choices=('off',*fabric.SLOTS),help='Simular la caída en reposo antes de crear los niveles de detalle')
+ ap.add_argument('--nedo-root',type=Path,help='Repositorio local de NeDO de confianza. También admite NEDO_ROOT')
+ ap.add_argument('--fabric',choices=fabric.MATERIALS,help='Material de la prenda simulada')
+ ap.add_argument('--settle',type=int,help='Fotogramas de asentamiento NeDO (2–120)')
  ap.add_argument('--assets',type=Path,help='Lista JSON de prendas y accesorios externos')
  ap.add_argument('--out',type=Path)
  src=ap.add_mutually_exclusive_group()
@@ -96,6 +126,7 @@ def main():
    spec=CONTROLS[key]
    ap.add_argument('--'+key.replace('_','-'),type=type(value),help=f'{spec.label} ({spec.low}–{spec.high})')
   elif key=='sex':ap.add_argument('--sex',choices=['male','female'])
+  elif key=='finish':ap.add_argument('--finish',choices=['natural','classic'])
   elif key=='detail':ap.add_argument('--detail',choices=LEVELS)
   elif key=='triangles':ap.add_argument('--triangles',type=int,nargs='+')
   else:ap.add_argument('--'+key,type=type(value))
@@ -124,7 +155,10 @@ def main():
   if args.poses:
    import hand
    clips=hand.clips(json.loads(args.poses.read_text()),c['joint_laxity'],hand.load_presets(*args.pose_presets),args.strict)
+   if c['phone'] and any(key['left'] is not None for clip in clips.values() for key in clip['keys']):
+    raise ValueError('El teléfono ocupa la mano izquierda. Usa right, deja left en rest o desactiva el teléfono con --no-phone.')
  except (OSError,ValueError) as e:ap.error(str(e))
+ if c.get('phone_action') in ('read','browse'):args.demo=True
  blender=shutil.which('blender')
  if not blender:raise SystemExit('Requiere Blender 4.3 en PATH')
  import geometry,joints
@@ -135,7 +169,9 @@ def main():
  with tempfile.TemporaryDirectory(dir=out) as tmp:
   tmp=Path(tmp)
   from assets import stage,portable
-  try:stage(c.get('assets',[]),tmp)
+  try:
+   addon=fabric.addon_root(args.nedo_root) if 'nedo' in c else None
+   stage(c.get('assets',[]),tmp)
   except (OSError,ValueError) as exc:ap.error(str(exc))
   (tmp/(name+'-receta.json')).write_text(json.dumps(portable(c,out),indent=2))
   if clips:(tmp/'poses.json').write_text(json.dumps(clips))
@@ -144,13 +180,14 @@ def main():
    stem=name+'-'+str(cap)
    geometry.build(c,cap,tmp/'data.gz')
    cmd=[blender,'-b','--factory-startup','--disable-autoexec','-t','6','--python-exit-code','1','-P',str(ROOT/'export.py'),'--',stem,str(cap),str(int(args.demo)),str(max(2,args.samples)),str(int(args.portrait))]
+   if addon:cmd.append(addon)
    logfile=tmp/'build.log'
    with logfile.open('w') as log:
     result=subprocess.run(cmd,cwd=tmp,stdout=log,stderr=subprocess.STDOUT)
    if result.returncode:raise SystemExit(logfile.read_text(errors='replace')[-3500:]+'\nFalló Blender')
    skeleton=json.loads((tmp/'skeleton.json').read_text())
    limits=joints.embed(skeleton,tmp/(stem+'.glb'),c['joint_laxity'])
-   report=verify(tmp/(stem+'.glb'),cap,args.demo,selected(c),level(c,cap),clips=list(clips))
+   report=verify(tmp/(stem+'.glb'),cap,args.demo,selected(c),level(c,cap),clips=list(clips),phone_action=c.get('phone_action'))
    if c.get('assets'):
     fit=json.loads((tmp/'fit.json').read_text())
     if set(fit)!=set(report['external']):raise ValueError('Faltan recursos externos en GLB')
@@ -160,9 +197,16 @@ def main():
    report['hands']=json.loads((tmp/'hands.json').read_text())
    report['hands']['warnings']=[w for clip in clips.values() for k in clip['keys'] for w in k.get('warnings',[])]
    report['clothes']={k:c[k] for k in GARMENTS}
+   if c['phone']:report['smartphone']=dict(model=c['smartphone'],case_color=c.get('case_color',MODELS[c['smartphone']][1]))
+   if c.get('phone_action') in ('read','browse'):
+    report['smartphone'].update(json.loads((tmp/'mobile.json').read_text()))
+    from mobile_motion import check_export
+    report['clips']=check_export(tmp/(stem+'.glb'),report['smartphone'])
+   if addon:report['nedo']=json.loads((tmp/'drape.json').read_text())
    report['sex']=c['sex']
    report['face_shape']=c['face_shape']
    report['face']=dict(rig=c['face_rig'],bones=[b for b in FACE_BONES if b in report['hierarchy']],morphs=report['morphs'].get('01 Rostro · Piel',[]))
+   if bool(report['face']['bones'])!=(c['face_rig']=='basic'):raise ValueError('El rig facial del GLB no coincide con la receta')
    if results and results[0]['hierarchy']!=report['hierarchy']:raise ValueError('Jerarquía inconsistente entre LOD')
    if results and results[0]['anatomy_cm']!=report['anatomy_cm']:raise ValueError('Cambió el reposo entre LOD')
    if results and results[0]['hands']['axes']!=report['hands']['axes']:raise ValueError('Cambiaron los ejes de la mano entre LOD')

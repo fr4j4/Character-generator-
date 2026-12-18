@@ -24,9 +24,13 @@ def setup(sc):
     except Exception:
         kind_used = None
     sc.cycles.use_denoising = True
-    if kind_used == 'OPTIX':
-        sc.cycles.denoiser = 'OPTIX'
-    else:
-        sc.cycles.denoiser = 'OPENIMAGEDENOISE'
-        sc.cycles.denoising_prefilter = 'FAST'
+    try:
+        if kind_used == 'OPTIX':
+            sc.cycles.denoiser = 'OPTIX'
+        else:
+            sc.cycles.denoiser = 'OPENIMAGEDENOISE'
+            sc.cycles.denoising_prefilter = 'FAST'
+    except TypeError:
+        # Some CPU-only Blender builds have no compiled denoiser.
+        sc.cycles.use_denoising = False
     return kind_used or 'CPU'

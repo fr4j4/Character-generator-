@@ -1,5 +1,5 @@
 """Parametric geometry. Author in centimetres, +Y forward. Export in metres."""
-import gzip,json,math
+import gzip,json,math,groom
 from shape import morph
 from features import deform, ear_offset
 from options import level, GARMENTS
@@ -81,6 +81,10 @@ def head_pre(s,v,recipe):
  v[:,0]=(v[:,0]+1)*recipe['face']*(1+chin*(recipe['jaw']-1))-1
  nose=g((v[:,0]+1)/2.1)*g((v[:,2]-164)/2.25)*smooth((v[:,1]-9)/3)
  v[:,1]+=(recipe['nose']-1)*nose*2.05
+ if recipe.get('finish')=='natural' and s.startswith(('01','02')):
+  # The whole lip seam and the neighbouring skin tilt together by less than a millimetre.
+  asym=.063 if recipe['seed']%2 else -.063
+  v[:,2]+=asym*np.tanh((v[:,0]+1)/1.7)*g((v[:,2]-161)/1.9)*smooth((v[:,1]-7)/2)
  if s.startswith('03') and recipe['cap']:
   # Keep the upper locks under the cap even at coarse LODs.
   v[:,2]-=.94*smooth((v[:,2]-172)/5)
@@ -94,7 +98,7 @@ def surfaces(config,limit):
  """Yield the exact rest surfaces before topology reduction and texture baking."""
  global rng,R,meshes,mats,recipe,budget
  meshes={};mats={};recipe={**{k:v[0] for k,v in GARMENTS.items()},**config};budget=limit
- digits.clear();dorsal.clear();hand_frame.clear();FACE.clear()
+ groom.UV.clear();digits.clear();dorsal.clear();hand_frame.clear();FACE.clear()
  rng=np.random.default_rng(recipe['seed']);R=rng.uniform
  part('00')
  import runpy
@@ -149,4 +153,8 @@ def build(config,limit,destination):
  if mode!='high' and any(d[0].startswith('ACC/') for d in data):
   from atlas import make_atlas
   data,uv=make_atlas(data,mats,mode,Path(destination).with_name('atlas.png'),config)
+ groom.save(recipe,limit,Path(destination).parent)
+ if recipe.get('finish')=='natural':
+  import dermis
+  dermis.bake(Path(destination).parent,recipe['seed'],limit)
  with gzip.open(destination,'wt',compresslevel=1) as file:json.dump([recipe,mats,data,dict(joints=digits,dorsal=dorsal,frame=hand_frame),uv,FACE],file,separators=(',',':'))

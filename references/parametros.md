@@ -1,4 +1,4 @@
-# Catálogo de los 100 controles
+# Catálogo de los 108 controles
 
 Los valores son intensidades. La estatura se expresa en centímetros. Los demás controles se centran en 1. El valor inicial de una plantilla puede diferir del neutro. Para conservar la identidad, leer la receta antes de sustituir un valor. La ropa cubre parte del cuerpo, por lo que algunos ajustes actúan sobre la silueta de las prendas.
 
@@ -121,7 +121,7 @@ Las claves con guion bajo en JSON usan un guion simple en el comando. Por ejempl
 
 ## Mano
 
-Ocho controles más, aparte de los 100 anteriores. Los siete primeros cambian la malla de las dos manos. `joint_laxity` no cambia la malla: escala los rangos articulares de todo el cuerpo: los que recortan las poses de mano ([guía de poses](../skills/hands/references/poses.md)) y los límites del GLB que respetan las animaciones ([skill de articulaciones](../skills/joints/SKILL.md)).
+Ocho controles más, aparte de los 100 anteriores. Los siete primeros cambian la malla de las manos libres. `joint_laxity` no cambia la malla: escala los rangos articulares de todo el cuerpo: los que recortan las poses de mano ([guía de poses](../skills/hands/references/poses.md)) y los límites del GLB que respetan las animaciones ([skill de articulaciones](../skills/joints/SKILL.md)).
 
 | Zona | Clave JSON | Efecto | Rango |
 |---|---|---|---|

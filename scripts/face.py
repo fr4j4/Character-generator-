@@ -12,7 +12,7 @@ from numpy import pi, sin, cos, sqrt, exp, abs, clip
 ROOT = Path(__file__).resolve().parents[1]
 D = np.array([-1., 3.7, 167.])
 EYEBALL = ('Esclerótica', 'Avellana', 'Limbo', 'Miel', 'Pupila', 'Reflejo')
-HAIR = ('Cabello', 'Mechones', 'Castaño', 'Puntas', 'Barba', 'Vello fino')
+HAIR = ('Cejas','Vello de barba','Cabello', 'Mechones', 'Castaño', 'Puntas', 'Barba', 'Vello fino')
 MOUTH_INNER = ('Boca', 'Dientes', 'Dientes inferiores', 'Encía', 'Lengua')
 MORPHS = ('eyeBlinkLeft', 'eyeBlinkRight', 'eyeWideLeft', 'eyeWideRight', 'browInnerUp', 'browDownLeft', 'browDownRight',
           'browOuterUpLeft', 'browOuterUpRight', 'mouthSmileLeft', 'mouthSmileRight',
@@ -233,9 +233,6 @@ LOWER_TEETH = ((.54, .9, .5), (.6, .92, .52), (.68, 1., .65), (.7, .8, .72), (.7
 # Gum profile (offset along the arch normal, height over the occlusal plane) from the vestibule to the
 # palate (upper) or the floor of the mouth (lower).
 UPPER_TIP, LOWER_TIP = .3, .1
-# Gum profile outside the arch: (forward offset, height from the lip seam). 'margin' = gingival margin,
-# which follows each tooth neck (covering .12 cm of it, so teeth never float).
-GUM = ((.55, 'margin+.75'), (.42, 'margin+.35'), (.24, 'margin'), (-.3, 'margin'), (-.9, 1.6), (-1.9, 1.95))
 # Dental arches as half ellipses (half width a, depth b): narrow and deep like real ones. The canines
 # fall under the mouth corners and the molars sit behind the cheek, not next to the corner.
 ARCH = {1: (3.0, 3.0), -1: (2.8, 2.85)}
@@ -291,8 +288,10 @@ def arches(front, count=6):
         necks.sort()
         margin = np.interp(np.sign(t)*abs(t)*(last+.35), [p for p, _ in necks], [m for _, m in necks])
         rows = []
-        for off, dz in GUM:
-            h = eval(dz, {'margin': abs(margin)}) if isinstance(dz, str) else dz
+        # Follow the necks of the teeth on the outside of the dental arch.
+        height = abs(margin)
+        for off, h in ((.55, height+.75), (.42, height+.35), (.24, height),
+                       (-.3, height), (-.9, 1.6), (-1.9, 1.95)):
             rows.append(_xyz(x+off*nx, y+off*ny, z0+side*h+0*x)[0])
         rows = np.array(rows)
         profile = CubicSpline(np.linspace(0, 1, len(rows)), rows)(np.linspace(0, 1, 11))

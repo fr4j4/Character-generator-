@@ -1,6 +1,6 @@
 ---
 name: crear-personajes-3d
-description: Crear hombres y mujeres 3D animables de una misma familia visual con 100 parámetros anatómicos, doce plantillas, seis formas de rostro, vestuario combinable con camisas, poleras, faldas, abrigos y pantalones, gorras, mochilas, carteras, bolsas, teléfonos, relojes y joyería, importación de ropa y contenido personalizado de Los Sims 4 (.package, .simgeom), OBJ, FBX, GLB y Blender, NPC para simuladores, variantes del personaje Mateo, personajes con rig y pesos, niveles de detalle o presupuestos de triángulos. Usar para generar y verificar archivos Blender y GLB compatibles con Godot, conservar identidad visual y variar parámetros sin rediseñar el cuerpo.
+description: Crear hombres y mujeres 3D animables de una misma familia visual con 108 controles de anatomía y movilidad, doce plantillas, seis formas de rostro, vestuario combinable con camisas, poleras, faldas, abrigos y pantalones, gorras, mochilas, carteras, bolsas, smartphones con animación de lectura y uso, relojes y joyería, simulación opcional de caída de tela con NeDO, importación de ropa y contenido personalizado de Los Sims 4 (.package, .simgeom), OBJ, FBX, GLB y Blender, NPC para simuladores, variantes del personaje Mateo, personajes con rig y pesos, niveles de detalle o presupuestos de triángulos. Usar para generar y verificar archivos Blender y GLB compatibles con Godot, conservar identidad visual y variar parámetros sin rediseñar el cuerpo.
 ---
 
 # Crear personajes 3D animables
@@ -8,6 +8,12 @@ description: Crear hombres y mujeres 3D animables de una misma familia visual co
 Usar el generador incluido. Resolver pedidos sencillos sin escribir código 3D. El generador ya incorpora las mallas, proporciones, materiales, esqueleto, reparto de pesos, estudio y verificación. Trabajar en una carpeta nueva fuera de esta skill.
 
 Si el usuario aporta ropa, pelo o accesorios externos, sigue [importación de recursos](references/importacion.md) antes de generar. Identifica la categoría, conserva la procedencia, usa `--assets` y revisa contactos en movimiento.
+
+Si se pide NeDO, caída física de la ropa o asentar una prenda, sigue [la guía de simulación](references/nedo.md). Selecciona una prenda con `--nedo` y usa `--demo`. Comprueba los contactos y compara con la misma receta y `--nedo off`. En los demás casos conserva el flujo habitual.
+
+## Acabado y retratos
+
+Para retratos elegir `--finish natural --face-rig basic --portrait --samples 32` y, salvo otro presupuesto, `--triangles 150000`. Se generan hebras y cejas con transparencias, pestañas, ojos húmedos y mapas de piel. Revisar el nacimiento del pelo, la barba, los párpados y la unión del cuello en las dos vistas. Usar `--finish classic` si se pide el aspecto anterior o se deben evitar los mapas adicionales. Indicar el acabado al reutilizar una receta antigua. Para juegos comprobar el GLB con sus colores de vértice, mapas de normales, rugosidad y transparencias. La iluminación y la cámara de retrato de 78 mm son del estudio de Blender.
 
 ## Camino rápido
 
@@ -19,6 +25,8 @@ Si el usuario aporta ropa, pelo o accesorios externos, sigue [importación de re
 | Mismo personaje con un cambio | `--base /ruta/Mateo-receta.json --name Bruno --shirt 784434` |
 | Mujer de cara redonda con retratos | `--preset ines --portrait` |
 | Hombre de cara alargada con pómulos más llenos | `--preset leo --cheeks 1.04 --portrait` |
+| Usa el celular, desliza y toca la pantalla | `--smartphone pro --phone-action browse` |
+| Lee el celular mientras lleva una bolsa | `--preset ana --bag --smartphone compact --phone-action read` |
 | Mujer con cartera, teléfono y joyas | `--preset ana --accessories purse phone jewelry` |
 | Hombre con gorra, mochila y reloj | `--preset tomas --accessories cap backpack watch` |
 | Mujer de pelo corto con bolsa | `--preset sofia --accessories bag` |
@@ -35,7 +43,7 @@ Si el usuario aporta ropa, pelo o accesorios externos, sigue [importación de re
 python3 -B "$SKILL/scripts/create.py" --out "$PWD/salida" --preset mateo --triangles 80000
 ```
 
-4. Usar `--demo` si se solicita una animación, una prueba de funcionamiento o un ejemplo inicial con rig. Genera un clip de dos segundos que vuelve al reposo. Sin ese argumento también se genera el esqueleto completo y los pesos, sin clips. Para otra acción animar el rig en una copia y comprobar la nueva acción.
+4. Usar `--demo` si se solicita una animación, una prueba de funcionamiento o un ejemplo inicial con rig. Genera un diagnóstico de dos segundos que vuelve al reposo. Si el pedido incluye usar el celular, elegir la acción de la tabla. `read` y `browse` activan la animación por sí mismas y añaden un clip de seis segundos. Sin acciones ni `--demo` se conserva el esqueleto completo con pesos. Para otra acción animar el rig en una copia y comprobar la nueva acción.
 5. Leer el resultado de la consola y el archivo `*-control.json`. Comprobar que `anatomy_cm` coincida en todos los niveles de cada personaje. Abrir las imágenes de frente, espalda y prueba si existe. Revisar silueta, ojos, pelo, continuidad de hombros y ropa, manos, rodillas y contacto de los pies. Comparar variantes a igual encuadre. Corregir los defectos visibles y repetir la verificación antes de entregar. Para Godot, presupuestos ajustados, cambios de anatomía o errores consultar [references/controles.md](references/controles.md).
 6. Guardar y entregar los archivos solicitados. Por defecto incluir GLB, Blender, vista y receta reutilizable. En lotes grandes agrupar por identidad. Informar el número real de triángulos de cada GLB, si hay un clip y las limitaciones pertinentes. No incluir archivos temporales ni carpetas del motor.
 
@@ -69,7 +77,7 @@ Elegir un conjunto con `--outfit` o combinar prendas. Funciona en todas las plan
 
 ## Ajustar anatomía sin escribir código
 
-Usar el [catálogo de 100 controles](references/parametros.md) o ejecutar `python3 -B "$SKILL/scripts/create.py" --list-controls`. Hay 24 de cuerpo, 36 de rostro y 40 de detalle. Empezar por una plantilla o una receta anterior. Aplicar solo los cambios pedidos, con un directorio de salida distinto. Las claves JSON como `head_scale` se escriben `--head-scale` en el comando. El valor central general es 1 salvo la estatura en centímetros. Revisar los valores de la plantilla antes de cambiar un control.
+Usar el [catálogo de 108 controles](references/parametros.md) o ejecutar `python3 -B "$SKILL/scripts/create.py" --list-controls`. Hay 24 de cuerpo, 36 de rostro, 40 de detalle y 8 de manos. Empezar por una plantilla o una receta anterior. Aplicar solo los cambios pedidos, con un directorio de salida distinto. Las claves JSON como `head_scale` se escriben `--head-scale` en el comando. El valor central general es 1 salvo la estatura en centímetros. Revisar los valores de la plantilla antes de cambiar un control.
 
 | Objetivo | Argumentos sugeridos |
 |---|---|
@@ -82,6 +90,8 @@ Usar el [catálogo de 100 controles](references/parametros.md) o ejecutar `pytho
 En una variante nueva, mover pocos controles a la vez y conservar la semilla. Para cambios pequeños usar pasos de 0.02 a 0.04. Guardar la receta resuelta con todos sus valores. Para detalles de ojos, cejas, nariz, boca u orejas, revisar retratos de frente y tres cuartos, preferiblemente con 100.000 triángulos o más. En baja se pierden detalles pequeños. La edición define la geometría en reposo. El rig corporal anima el resultado.
 
 ## Manos
+
+Con teléfono, la izquierda conserva la forma de agarre y el recorrido del pulgar. Los siete ajustes de forma de la mano se aplican a las manos libres. Para añadir gestos de la derecha, usar `right` y omitir `left` o dejarlo en `rest`. El gesto y el uso del teléfono quedan en clips separados. Si se necesita una pose de ambas manos, generar una variante con `--no-phone`.
 
 Para poses, gestos, animación o videos de manos, usar la skill [skills/hands/SKILL.md](skills/hands/SKILL.md). En resumen: escribir un archivo de clips y pasarlo con `--poses`, partir de un preset (`--list-poses`) y cambiar solo lo pedido, probar la pose sin Blender con `python3 -B "$SKILL/scripts/hand.py" '<pose>'` y revisar `hands.warnings` y `hands.contacts` del informe. Un recorte significa que se pidió algo imposible; un contacto sobre 3 mm entre dedos, 6 mm del pulgar o 4 mm contra la palma significa que la pose atraviesa la piel. Corregir la pose, no los límites. `joint_laxity` en la receta escala los rangos articulares de todo el cuerpo, no solo los de la mano. Las skills específicas están listadas en [skills/README.md](skills/README.md).
 
@@ -129,7 +139,7 @@ Elegir una plantilla de la tabla para empezar. Cada fila ofrece una forma de car
 
 ## Rig facial opcional
 
-`--face-rig basic` (receta `face_rig`) añade los huesos `Jaw`, `LeftEye` y `RightEye` (56 en total), una boca con interior anatómico (dientes, encías, lengua), párpados con grosor y pliegue, y 31 morfos ARKit con 47 expresiones (emociones, gestos y visemas del español). Para usarlos, y para hacer hablar al personaje con una voz y actuar la línea, ver [skills/face](skills/face/SKILL.md). Revisión visual: `bash tools/face_review.sh <salida>`. Las expresiones se resuelven con `python scripts/face.py <preset>` desde `presets/face_expressions.json`, que se puede ampliar con `--presets`. Sin la opción, la salida no cambia (53 huesos). Detalles en `references/cara.md`.
+`--face-rig basic` (receta `face_rig`) añade los huesos `Jaw`, `LeftEye` y `RightEye` (56 en total), una boca con interior anatómico (dientes, encías, lengua), párpados con grosor y pliegue, y 31 morfos ARKit con 47 expresiones (emociones, gestos y visemas del español). Para usarlos, y para hacer hablar al personaje con una voz y actuar la línea, ver [skills/face](skills/face/SKILL.md). Revisión visual: `bash tools/face_review.sh <salida>`. Las expresiones se resuelven con `python scripts/face.py <preset>` desde `presets/face_expressions.json`, que se puede ampliar con `--presets`. Sin la opción, la salida no cambia (53 huesos). El GLB guarda huesos y morfos. Para animar el habla en Godot, usar `python scripts/face_clip.py modelo.glb pista.json modelo-habla.glb` y reproducir el clip `Hablar` junto con el audio original. Detalles en `references/cara.md`.
 
 ## Accesorios y resolución
 
@@ -142,6 +152,10 @@ Elegir una plantilla de la tabla para empezar. Cada fila ofrece una forma de car
 | Teléfono con agarre en la mano izquierda | `--phone` | `--no-phone` |
 | Reloj en la muñeca derecha | `--watch` | `--no-watch` |
 | Aros y collar | `--jewelry` | `--no-jewelry` |
+
+Para elegir un smartphone de una, dos o tres cámaras usa `--smartphone compact`, `standard` o `pro`. El modelo activa el teléfono. Cambia solo la funda con `--case-color 537a83`. La pantalla y las cámaras tienen texturas distintas en detalle bajo y medio.
+
+Si el personaje usa el teléfono, elegir `--phone-action browse` para levantarlo, inclinar la cabeza, deslizar el pulgar izquierdo y tocar. Si solo lee, usar `--phone-action read`. Para deslizar con una bolsa en la derecha elegir `--bag --phone-action browse`. Con teléfono y `--demo` se elige automáticamente según la bolsa. Para sostenerlo en reposo elegir `--phone-action hold` sin `--demo`. La acción se conserva en la receta. En Godot seleccionar `Usar_telefono` o `Leer_telefono`. Revisar los fotogramas 65 a 78 y 96 a 98 en Blender cuando se use el pulgar. Inspeccionar desde detrás del hombro y de perfil. El meñique debe quedar bajo la base del equipo, los demás dedos detrás o al borde y la muñeca alineada con el antebrazo. La zona superior de la pantalla debe quedar despejada. La conversación es fija. Regenerar modelos antiguos desde su receta para actualizar el agarre.
 
 Con `--phone`, la mano izquierda tiene una pose de agarre específica. La prueba de movimiento mantiene ese agarre y mueve los dedos libres de la derecha. Al importar otro clip, revisar las rotaciones de las falanges. Para abrir la mano y quitar el teléfono usar `--no-phone`.
 

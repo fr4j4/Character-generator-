@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/'scripts'), str(ROOT/'tools')]
 import face as fc
 import render_device
+import portrait
 
 args = sys.argv[sys.argv.index('--')+1:]
 out, mode, samples, side = Path(args[0]), args[1], int(args[2]), int(args[3])
@@ -37,11 +38,23 @@ cam = sc.camera
 
 
 def frame(angle, size=None, region=None):
-    """Orthographic camera on the face (brows to chin), the eyes, the left eye or the mouth, turned `angle` degrees."""
+    """Frame a portrait or an orthographic inspection of the eyes, left eye or mouth."""
     span = eye.z-chin.z
     z = {'eyes': eye.z+.08*span, 'eye': eye.z, 'mouth': chin.z+.38*span}.get(region, (eye.z+chin.z)/2+.01)
-    size = size or {'eyes': .9*span, 'eye': .38*span, 'mouth': .9*span}.get(region, 2.15*span)
+    size = size or {'eyes': 1.2*span, 'eye': .44*span, 'mouth': .9*span}.get(region, 2.15*span)
     t = Vector((eye.x if region == 'eye' else 0, (head.y+chin.y)/2, z))
+    # Aim at the front of the eyeballs so oblique close-ups keep the far eye in frame.
+    if region in ('eyes', 'eye'):
+        t.y = eye.y - .15*span
+    if region is None and sc.get('acabado_natural'):
+        # Close-up inspection stays orthographic. Performance shots use the portrait lens.
+        t.y = eye.y+.028
+        t.z = eye.z-.023
+        floor = bpy.data.objects.get('Fondo')
+        if floor:
+            floor.visible_camera = False
+        portrait.place_camera(cam, t, angle, 3.3*span, .044)
+        return
     a = math.radians(angle)
     cam.location = t+4*Vector((math.sin(a), -math.cos(a), .06))
     cam.rotation_euler = (t-cam.location).to_track_quat('-Z', 'Y').to_euler()

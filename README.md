@@ -1,8 +1,61 @@
 # Character-generator-
 
-Generador de hombres y mujeres animables para Blender y Godot. Parte de una receta JSON y conserva una misma familia visual y una jerarquía de **53 huesos** entre variantes. Permite cambiar un rasgo por vez y generar varios niveles de detalle en una sola ejecución.
+Generador de hombres y mujeres animables para Blender y Godot. Parte de una receta JSON y conserva una misma familia visual y una jerarquía de **53 huesos base** (56 con animación facial) entre variantes. Permite cambiar un rasgo por vez y generar varios niveles de detalle en una sola ejecución.
 
 ![Mateo en reposo, en movimiento y de espaldas](examples/Mateo/vistas.jpg)
+
+## Smartphones
+
+### Animar el uso del teléfono
+
+Con teléfono, la izquierda conserva la forma de agarre y el recorrido del pulgar. Los siete ajustes de forma de la mano se aplican a las manos libres. Para añadir gestos de la derecha, usar `right` y omitir `left` o dejarlo en `rest`. El gesto y el uso del teléfono quedan en clips separados. Si se necesita una pose de ambas manos, generar una variante con `--no-phone`.
+
+```sh
+python -B scripts/create.py --preset tomas --smartphone pro --phone-action browse --poses examples/Manos/showcase.json --triangles 105000 18000 --out manos-celular
+```
+
+![Comparación de la postura anterior y el nuevo agarre en el fotograma 71](examples/Smartphones/Agarre.jpg)
+
+```sh
+python -B scripts/create.py --preset tomas --smartphone pro --phone-action browse --out navegacion
+python -B scripts/create.py --preset ana --bag --smartphone compact --phone-action read --out lectura
+```
+
+| Acción | Clip en Blender y Godot | Movimiento |
+|---|---|---|
+| `browse` | `Usar_telefono` | Levanta el teléfono, mira la pantalla, desliza el pulgar izquierdo en arco, lo separa del vidrio, toca y vuelve al reposo. |
+| `read` | `Leer_telefono` | Lee con una mano. La derecha conserva su posición para llevar una bolsa. |
+| `hold` | Sin clip de uso | Mantiene el agarre inicial. Con `--demo` incluye solo la prueba del esqueleto. |
+
+Al pedir `browse` o `read` se incluye también `Prueba_movimiento` como diagnóstico independiente. La acción se guarda en la receta. Con teléfono y `--demo` se elige `browse` salvo que haya una bolsa en la derecha. En ese caso se usa `read`. Para deslizar mientras se lleva una bolsa, indica `--bag --phone-action browse`. La mano derecha permanece libre durante el gesto. `--no-phone` quita el dispositivo y la acción de una receta.
+
+El teléfono descansa en diagonal sobre la palma izquierda. El índice apoya el dorso del equipo, el medio y el anular sujetan el borde y el meñique sostiene la base. Solo el pulgar pasa sobre la pantalla. Tras simplificar la malla, el generador calcula el ángulo de contacto a partir de la superficie de la yema. Para actualizar un personaje existente, vuelve a generarlo desde su receta. La pose de reposo de las falanges cambió.
+
+Cada gesto dura seis segundos a 24 fps, con el fotograma 145 igual al primero para cerrar el ciclo. Las rotaciones se graban en el esqueleto base de 53 huesos. La pantalla es una imagen fija de una conversación. El deslizamiento ocurre entre los fotogramas 65 y 78 y el toque entre el 96 y el 98. El personaje inclina la cabeza y el cuello, sin seguimiento ocular independiente.
+
+Para validar el gesto, conservar la receta junto al archivo y ejecutar `blender -b navegacion/Tomas-80000.blend -t 4 --python-exit-code 1 -P tests/check_phone_action.py`. La prueba revisa las dos manos y el equipo en cada fotograma, el cierre del ciclo, la orientación de la pantalla, la flexión de la muñeca, el espacio visible de lectura y la distancia de la yema al vidrio. Revisar aparte ropas holgadas, accesorios y cuerpos extremos.
+
+### Elegir el equipo
+
+Usa `--smartphone compact`, `standard` o `pro` para seleccionar un equipo de una, dos o tres cámaras. Cada modelo activa el agarre izquierdo. Con `--phone` se elige el estándar. Elige una funda con `--case-color 547369`. Usa `--no-phone` para volver a la mano libre al cambiar una receta.
+
+```sh
+python -B scripts/create.py --preset ana --smartphone pro --case-color 90442d --triangles 105000 45000 15000 --out telefonos
+```
+
+La pantalla representa una conversación ficticia. En detalle alto el cuerpo, los lentes y la interfaz tienen geometría propia. Los niveles medio y bajo usan dos caras distintas de una misma textura y un borde con espesor, con 12 triángulos en total por equipo.
+
+## Caída opcional con NeDO
+
+Para calcular la forma de la tela antes de simplificar y asignar pesos, configura `NEDO_ROOT` según la [guía de NeDO](references/nedo.md). Prueba una falda en dos niveles de detalle.
+
+```sh
+python -B scripts/create.py --preset ana --outfit knit --nedo skirt --fabric cotton --triangles 45000 15000 --demo --out con-tela
+```
+
+Admite falda, polera, abrigo y chaleco importado. Calcula una prenda en reposo por receta y reutiliza su deformación en todos los niveles. El juego anima con el esqueleto sin ejecutar el simulador. El informe separa los cruces de las superficies de simulación de los contactos de la malla final en las poses de prueba. El modo predeterminado sigue funcionando sin NeDO.
+
+Para comprobar la integración desde el repositorio, ejecuta `python -B tests/check_nedo.py` con Blender y NeDO disponibles.
 
 ## Diez conjuntos y 96 combinaciones de prendas
 
@@ -52,9 +105,9 @@ python -B tests/test_clothes.py
 
 La prueba de Blender detecta cruces entre la falda y las piernas en cada fotograma del clip. La auditoría de Python compara las coordenadas de las prendas en reposo para las 96 combinaciones de Ana y Mateo y revisa sus índices de malla. Los colores se excluyen de la comparación. La auditoría en reposo no evalúa colisiones.
 
-## 100 controles anatómicos
+## 108 controles de anatomía y movilidad
 
-El [catálogo](references/parametros.md) reúne 24 controles corporales, 36 faciales y 40 de detalle. Cada clave se puede ajustar desde la línea de comandos o en la receta JSON. Las doce plantillas y las seis formas de cara son puntos de partida adicionales. Las recetas anteriores heredan valores neutros en las claves nuevas.
+El [catálogo](references/parametros.md) reúne 24 controles corporales, 36 faciales, 40 de detalle y 8 de manos. Cada clave se puede ajustar desde la línea de comandos o en la receta JSON. Las doce plantillas y las seis formas de cara son puntos de partida adicionales. Las recetas anteriores heredan valores neutros en las claves nuevas.
 
 ![Rostros de Ana y Bruno en la base y dos variaciones](examples/Controles/Rostros-100.jpg)
 
@@ -84,7 +137,7 @@ python tests/audit_controls.py ana > ana.csv
 python tests/audit_controls.py mateo > mateo.csv
 ```
 
-La auditoría recorre los dos extremos de los 100 controles, detecta geometría no finita, falta de efecto y desplazamientos idénticos. Para probar un teléfono con la animación de diagnóstico, ejecutar `blender -b modelo.blend -t 4 --python-exit-code 1 -P tests/check_phone.py`. El generador calcula la separación respecto de la mano ya simplificada. Las poses propias pueden requerir ajustar el agarre. En combinaciones extremas revisar la ropa y los accesorios en movimiento.
+La auditoría recorre los dos extremos de los 107 controles que modifican la malla, detecta geometría no finita, falta de efecto y desplazamientos idénticos. Para probar un teléfono con la animación de diagnóstico, ejecutar `blender -b modelo.blend -t 4 --python-exit-code 1 -P tests/check_phone.py`. El generador calcula la separación respecto de la mano ya simplificada. Las poses propias pueden requerir ajustar el agarre. En combinaciones extremas revisar la ropa y los accesorios en movimiento.
 
 ## Manos con anatomía real
 
@@ -109,6 +162,32 @@ bash tools/joint_limits_sheet.sh salida/ "$PWD/limites"                         
 bash tools/joint_limits_sheet.sh salida/ "$PWD/limites_hq" --size 800 --samples 128   # calidad alta, GPU si hay
 ```
 
+## Acabado del pelo y la barba
+
+El acabado predeterminado `--finish natural` combina una base de volumen con tiras curvas que muestran hebras, cejas y barba con transparencia. Las pestañas superiores e inferiores tienen geometría propia. Las cejas siguen las expresiones y la barba acompaña la mandíbula. El color se toma de `--hair` y la distribución se repite con la misma semilla.
+
+Se reserva parte del presupuesto de triángulos para las tiras y las pestañas. El GLB y el archivo de Blender incluyen un mapa RGBA compartido, independiente de los accesorios. Mide 512 px por lado por debajo de 24.000 triángulos, 1.024 px desde 24.000 y 2.048 px desde 80.000. Conservar la transparencia y ambas caras al sustituir el material en el motor. El resultado puede variar según el orden en que el motor dibuje las transparencias.
+
+Usar `--finish classic` para conservar la geometría anterior y evitar el mapa adicional. Al abrir una receta antigua sin `finish`, se aplica el acabado natural.
+
+## Retrato y materiales de piel
+
+```bash
+python scripts/create.py --out retrato --preset ana --finish natural --face-rig basic --triangles 150000 --portrait --samples 32
+```
+
+El acabado natural añade dos mapas compartidos por el rostro y los labios. El mapa de normales reproduce poros, líneas suaves en frente y contorno de ojos y estrías labiales. El segundo regula la rugosidad de la zona T, mejillas y labios. Blender usa además el canal rojo para variar la dispersión de la luz bajo la piel en orejas, nariz y labios. Las dimensiones por lado son 384, 768 y 1.536 px para los mismos intervalos de triángulos que el pelo. Las líneas de expresión están en el material y se deforman con la superficie.
+
+El ojo tiene mayor curvatura sobre el iris, una capa especular y una línea de humedad en el párpado inferior. El sombreado del iris aproxima la sombra del párpado superior. La semilla controla una asimetría leve en los labios. También cambian el relieve del cuello, el ribete de la polera y el borde de los cuellos de camisa y sobrecamisa.
+
+Los retratos de Blender usan una cámara de 78 mm a f/7,1, enfocada a la altura de los ojos, con luz lateral y de contra. El estudio conserva las vistas ortográficas de cuerpo completo y las inspecciones de ojos y boca. El GLB contiene la geometría, los colores y los mapas. La cámara de retrato, la iluminación, las fibras procedurales y la dispersión bajo la piel dependen de Blender. En Godot conviene revisar los materiales bajo la luz de la escena de destino.
+
+## Piel, ojos y cabello
+
+Los personajes nuevos llevan variaciones de color en mejillas, párpados, iris, labios y pelo. Siguen al personaje al animarlo. El GLB guarda el color por vértice en `COLOR_0` y conserva los mapas del acabado elegido. Si reemplazas el material en Godot, activa «Vertex Color → Use As Albedo». En Blender, el material del pelo también simula fibras con relieve. Los archivos que ya exportaste conservan su aspecto hasta que los regeneres con su receta.
+
+Para comprobar los colores en Godot, agrega `--portrait` después de la ruta del GLB en el comando de verificación. Los GLB antiguos se siguen validando sin esa opción.
+
 ## Rig facial opcional
 
 `--face-rig basic` añade mandíbula y ojos (56 huesos), una boca con interior anatómico (dientes, encías, lengua), párpados con grosor y pliegue, y 31 morfos ARKit (parpadeo, ojos, mejillas, nariz, cejas, labios) con 47 expresiones listas en `presets/face_expressions.json`, incluidos visemas del español. `scripts/lipsync.py` y `tools/face_talk.sh` lo hacen hablar con una voz, con labios sincronizados, expresión por palabra y gestos de cejas, mirada y cabeza. Por defecto es `none` y el resultado es idéntico al anterior. Ver [references/cara.md](references/cara.md).
@@ -117,6 +196,15 @@ bash tools/joint_limits_sheet.sh salida/ "$PWD/limites_hq" --size 800 --samples 
 python scripts/create.py --out salida --preset ana --face-rig basic
 python scripts/face.py smile
 ```
+
+El GLB incluye los huesos y los morfos faciales para animarlos en Godot. La sincronización de voz genera una pista JSON y un video en Blender. Para reproducir esa misma actuación en Godot, añadir el clip opcional `Hablar` a una copia del GLB. Se conservan los clips existentes y el audio se reproduce por separado.
+
+```bash
+python scripts/lipsync.py examples/Habla/palabras.json pista.json --acting examples/Habla/actuacion.json --fps 48
+python scripts/face_clip.py salida/Ana-80000.glb pista.json Ana-habla.glb
+```
+
+Si ya generaste un video con `tools/face_talk.sh`, usa directamente su `pista.json`. Las [instrucciones de reproducción](references/cara.md) explican cómo mantener los tiempos al importar.
 
 ## Doce personajes y seis formas de rostro
 
@@ -201,7 +289,7 @@ python scripts/create.py --out salida-ana --base examples/Accesorios/Ana-receta.
 | Media | 30.000 a 99.999 | Texturas, 512 px por celda | [Ana 45k](examples/Accesorios/Ana-45000.glb) |
 | Baja | 10.000 a 29.999 | Texturas, 256 px por celda | [Ana 15k](examples/Accesorios/Ana-15000.glb) |
 
-`--detail auto` selecciona la representación por cada límite de triángulos. Usar `--detail high`, `--detail medium` o `--detail low` para imponer una en todos los niveles. En media y baja el generador proyecta los accesorios en un atlas RGBA compartido e integrado en el GLB y el archivo de Blender. Los recortes UV se mueven con los huesos y sus triángulos cuentan en el total. En perfil exacto algunos elementos planos, como la bolsa y el teléfono, pueden desaparecer. Para primeros planos laterales elegir alta. La mano izquierda adopta una pose de agarre específica con `--phone`. El teléfono sigue la palma y los dedos de la mano libre se mueven en la prueba. Al reutilizar clips externos, conserva las rotaciones de agarre de las falanges izquierdas o adapta la animación. Para volver a la pose abierta, regenera el personaje con `--no-phone`. No hay simulación dinámica de agarre.
+`--detail auto` selecciona la representación por cada límite de triángulos. Usar `--detail high`, `--detail medium` o `--detail low` para imponer una en todos los niveles. En media y baja el generador proyecta los accesorios en un atlas RGBA compartido e integrado en el GLB y el archivo de Blender. Los recortes UV se mueven con los huesos y sus triángulos cuentan en el total. En perfil exacto algunos elementos planos, como la bolsa, pueden desaparecer. Para primeros planos laterales elegir alta. La mano izquierda adopta una pose de agarre específica con `--phone`. El teléfono sigue la palma y los dedos de la mano libre se mueven en la prueba. Al reutilizar clips externos, conserva las rotaciones de agarre de las falanges izquierdas o adapta la animación. Para volver a la pose abierta, regenera el personaje con `--no-phone`. No hay simulación dinámica de agarre.
 
 ## Probar el personaje
 
@@ -258,7 +346,7 @@ printf 'config_version=5\n' > "$CHECK/project.godot"
 godot --headless --path "$CHECK" --script "$PWD/scripts/check_godot.gd" -- "$PWD/examples/Mateo/Mateo-Rig-30000.glb" --demo
 ```
 
-El resultado esperado incluye `OK`, 29.773 triángulos y 53 huesos. Para un personaje sin clip, omitir `--demo`. Revisar visualmente los contactos de la ropa, manos, hombros y pies al añadir nuevas poses.
+El resultado esperado incluye `OK`, 29.773 triángulos y 53 huesos. Con `--face-rig basic`, el verificador exige 56 huesos, los tres nuevos bajo `Head` y 31 morfos en la piel del rostro. Para un personaje sin clip, omitir `--demo`. Revisar visualmente los contactos de la ropa, manos, hombros y pies al añadir nuevas poses.
 
 Ejecutar `python -m unittest discover -s tests` para verificar poses de mano, recetas, cambios individuales, umbrales, proporciones y formas de rostro de las doce plantillas y los GLB de Ana y Mateo.
 

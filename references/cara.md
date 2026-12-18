@@ -31,9 +31,17 @@ Para personalizar sin tocar el repositorio, crear un JSON con sus propios preset
 
 `scripts/lipsync.py` convierte palabras con tiempos (`[{"text", "start", "end"}]`, como las entregan los servicios de voz) en una pista por cuadro: visemas del español con coarticulación, un guion de actuación que cambia la expresión en palabras concretas y gestos automáticos de cejas, mirada, cabeza y parpadeo. `tools/face_talk.sh` genera el personaje, la pista, los cuadros y el MP4 con el audio. Ejemplo en `examples/Habla/` y guía en [skills/face/references/habla.md](../skills/face/references/habla.md).
 
+El video de habla usa 48 fps por defecto. La mirada se adelanta al giro de la cabeza, el parpadeo abre más lento de lo que cierra y la mandíbula amortigua los cambios entre sonidos. Se calcula cada pose en su instante del audio. Para una prueba rápida usa `FPS=24` antes de `bash`. Se admiten 24, 25, 30, 48, 50 y 60 fps. A 48 fps se renderiza el doble de cuadros que a 24. Las pistas manuales de `lipsync.py` siguen usando 24 fps salvo que indiques `--fps`.
+
 ```bash
 bash tools/face_talk.sh salida/habla examples/Habla/voz_sombria.mp3 examples/Habla/palabras.json mateo worried 64 720 10 examples/Habla/actuacion.json
 ```
+
+## Reproducir el habla en Godot
+
+El comando `python scripts/face_clip.py modelo.glb pista.json modelo-habla.glb` crea otro archivo con un clip `Hablar`. Usar un GLB del generador con `--face-rig basic` y una pista completa de `lipsync.py` o `face_talk.sh`. No sobrescribe archivos existentes. Conserva la malla, los materiales y las animaciones previas. El clip mueve los ojos, el cuello, la cabeza, la mandíbula y los morfos de cada malla facial. Para combinarlo con otra acción que mueva la cabeza, elegir qué pista controla esos huesos al mezclar las animaciones.
+
+Configurar en Godot la frecuencia de importación de la animación según el campo `fps` de la pista (48 por defecto en los videos de habla). Usar `--speech` en el verificador de Godot para exigir el clip y comprobar las pistas de mandíbula y morfos. Iniciar el audio original y `Hablar` al mismo tiempo. El GLB no incluye audio.
 
 ## Personalizar más allá de los presets
 
@@ -46,6 +54,8 @@ bash tools/face_review.sh salida/rostro 64 720   # muestras, lado del video en p
 ```
 
 Genera a Ana y a Mateo con `basic`, una lámina de todas las expresiones de frente y a 30° (`lamina_expresiones.jpg`) y un video por personaje que recorre `examples/Rostro/expresiones.json` con transiciones suaves (`expresiones_<personaje>.mp4`, 24 fps). `tools/face_render.py` usa la GPU si Blender la encuentra y si no la CPU (`tools/render_device.py`). `tests/check_face.py` lanza rayos contra cada expresión con un ojo cerrado y falla si el globo asoma desde alguna de nueve direcciones.
+
+Por debajo de 80.000 triángulos, el generador conserva seis filas por párpado alrededor de la abertura del ojo. Esta geometría se descuenta del presupuesto total. Probar los guiños, el parpadeo y el bostezo desde varios ángulos con `tests/check_face.py`.
 
 ## Límites conocidos
 
