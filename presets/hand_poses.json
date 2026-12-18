@@ -2,7 +2,7 @@
   "relaxed": {"thumb": {"curl": 0.2, "opposition": 0.3}, "index": {"curl": 0.2, "spread": 0.1}, "middle": {"curl": 0.25, "spread": 0.1}, "ring": {"curl": 0.3, "spread": 0.1}, "little": {"curl": 0.35, "spread": 0.1}},
   "open": {"thumb": {"curl": 0.05, "opposition": 0.15}, "spread": 0.8, "index": {"curl": 0.05}, "middle": {"curl": 0.05}, "ring": {"curl": 0.05}, "little": {"curl": 0.07}},
   "flat": {"thumb": {"curl": 0.0, "opposition": 0.0}, "spread": 0.0, "index": {"curl": 0.0}, "middle": {"curl": 0.0}, "ring": {"curl": 0.0}, "little": {"curl": 0.0}},
-  "fist": {"spread": 0.0, "thumb": {"curl": 0.4, "opposition": 0.0}, "index": {"curl": 1.0}, "middle": {"curl": 1.0}, "ring": {"curl": 0.88}, "little": {"curl": 0.86}, "overrides": {"thumb_cmc_flex": 5, "thumb_cmc_abd": 40, "thumb_mcp_flex": 42, "thumb_ip_flex": 45}},
+  "fist": {"spread": 0.0, "thumb": {"curl": 0.4, "opposition": 0.0}, "index": {"curl": 1.0}, "middle": {"curl": 1.0}, "ring": {"curl": 0.88}, "little": {"curl": 0.86}, "overrides": {"thumb_cmc_flex": -8, "thumb_cmc_abd": 40, "thumb_mcp_flex": 42, "thumb_ip_flex": 45}},
   "point": {"preset": "fist", "index": {"curl": 0.02, "spread": 0.1}},
   "pinch": {"thumb": {"curl": 0.0, "opposition": 0.7}, "index": {"curl": 0.5, "spread": 0.2}, "middle": {"curl": 0.55}, "ring": {"curl": 0.6}, "little": {"curl": 0.65}},
   "ok": {"thumb": {"curl": 0.0, "opposition": 0.7}, "index": {"curl": 0.5, "spread": 0.2}, "middle": {"curl": 0.08, "spread": 0.3}, "ring": {"curl": 0.1, "spread": 0.4}, "little": {"curl": 0.12, "spread": 0.6}},
