@@ -34,9 +34,9 @@ def surfaces(preset='mateo', limit=30000, **changes):
 
 class Neutral(unittest.TestCase):
     def test_none_is_unchanged(self):
-        # Resúmenes calculados con el código de manos sin rig facial (misma geometría, mismas caras).
-        expected = {('mateo', 30000): '51e1d02c4ab85810', ('ana', 30000): '4cc5f9f80433a3b7',
-                    ('tomas', 80000): '91b199583371633f'}
+        # Resúmenes calculados con el código de manos sin rig facial (misma geometría, mismas caras); cambian si cambia la forma de la mano (p. ej. el meñique).
+        expected = {('mateo', 30000): '22652d4a4b7d28c8', ('ana', 30000): 'd1301a024d086aad',
+                    ('tomas', 80000): '746fe2c35c35a2b9'}
         for (preset, limit), value in expected.items():
             self.assertEqual(digest(surfaces(preset, limit)), value, preset)
         self.assertEqual(DEFAULT['face_rig'], 'none')
